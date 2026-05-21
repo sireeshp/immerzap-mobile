@@ -1,12 +1,14 @@
 /**
- * Flat 2D player wrapper around expo-video.
+ * Flat 2D player wrapper around expo-video (SDK 56).
  * Emits quartile + lifecycle events compatible with PlayerImmersive.
+ *
+ * SDK 56 note: `useEventListener` was removed from `expo`. We now subscribe
+ * directly with `player.addListener(eventName, handler)` inside a useEffect.
  */
 
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
-import { useEventListener } from 'expo';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { colors, radius } from '@/theme/tokens';
 import type { ImmersiveEvent } from './PlayerImmersive';
 
@@ -21,7 +23,8 @@ interface Props {
 
 export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent }: Props) {
   const [w, setW] = useState(0);
-  const fired = useRef({ q25: false, q50: false, q75: false });
+  const [intrinsic, setIntrinsic] = useState<{ width: number; height: number } | null>(null);
+  const fired = useRef({ q25: false, q50: false, q75: false, ended: false });
 
   const player = useVideoPlayer(uri, p => {
     p.loop = false;
@@ -29,46 +32,77 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent }:
     p.play();
   });
 
-  // Status / playback events
-  useEventListener(player, 'statusChange', ({ status, error }) => {
-    if (status === 'readyToPlay') onEvent?.({ kind: 'loaded' });
-    if (status === 'error' && error) onEvent?.({ kind: 'error' });
-  });
-  useEventListener(player, 'playingChange', ({ isPlaying }) => {
-    onEvent?.({ kind: isPlaying ? 'play' : 'pause' });
-  });
-  useEventListener(player, 'timeUpdate', ({ currentTime }) => {
-    const dur = player.duration ?? 0;
-    if (!dur || !isFinite(dur)) return;
-    const p = currentTime / dur;
-    onEvent?.({ kind: 'progress', current: currentTime, duration: dur });
-    if (!fired.current.q25 && p >= 0.25) {
-      fired.current.q25 = true;
-      onEvent?.({ kind: 'quartile', q: 25 });
-    }
-    if (!fired.current.q50 && p >= 0.5) {
-      fired.current.q50 = true;
-      onEvent?.({ kind: 'quartile', q: 50 });
-    }
-    if (!fired.current.q75 && p >= 0.75) {
-      fired.current.q75 = true;
-      onEvent?.({ kind: 'quartile', q: 75 });
-    }
-    if (p >= 0.98 && dur > 0) {
-      onEvent?.({ kind: 'ended' });
-    }
-  });
-
-  // Cleanup
+  // Subscribe to player events. addListener returns an EventSubscription
+  // with .remove(); we collect them and clean up on unmount.
   useEffect(() => {
+    const subs: Array<{ remove: () => void }> = [];
+
+    subs.push(
+      player.addListener('statusChange', payload => {
+        const status = (payload as any)?.status ?? payload;
+        const error = (payload as any)?.error;
+        if (status === 'readyToPlay') onEvent?.({ kind: 'loaded' });
+        if (status === 'error' && error) onEvent?.({ kind: 'error' });
+      }),
+    );
+
+    subs.push(
+      player.addListener('playingChange', payload => {
+        const isPlaying = (payload as any)?.isPlaying ?? false;
+        onEvent?.({ kind: isPlaying ? 'play' : 'pause' });
+      }),
+    );
+
+    subs.push(
+      player.addListener('timeUpdate', payload => {
+        const currentTime = (payload as any)?.currentTime ?? 0;
+        const dur = player.duration ?? 0;
+        if (!dur || !isFinite(dur)) return;
+        const p = currentTime / dur;
+        onEvent?.({ kind: 'progress', current: currentTime, duration: dur });
+
+        if (!fired.current.q25 && p >= 0.25) {
+          fired.current.q25 = true;
+          onEvent?.({ kind: 'quartile', q: 25 });
+        }
+        if (!fired.current.q50 && p >= 0.5) {
+          fired.current.q50 = true;
+          onEvent?.({ kind: 'quartile', q: 50 });
+        }
+        if (!fired.current.q75 && p >= 0.75) {
+          fired.current.q75 = true;
+          onEvent?.({ kind: 'quartile', q: 75 });
+        }
+        if (!fired.current.ended && p >= 0.98 && dur > 0) {
+          fired.current.ended = true;
+          onEvent?.({ kind: 'ended' });
+        }
+      }),
+    );
+
+    // Some SDK 56 builds expose 'sourceLoad' or 'videoSizeChange' for intrinsic size
+    subs.push(
+      player.addListener('sourceLoad' as any, (payload: any) => {
+        const vs = (payload as any)?.videoSize;
+        if (vs?.width && vs?.height) setIntrinsic({ width: vs.width, height: vs.height });
+      }),
+    );
+
     return () => {
+      subs.forEach(s => {
+        try {
+          s.remove();
+        } catch {
+          /* noop */
+        }
+      });
       try {
         player.pause();
       } catch {
         /* noop */
       }
     };
-  }, [player]);
+  }, [player, onEvent]);
 
   function onLayout(e: LayoutChangeEvent) {
     setW(e.nativeEvent.layout.width);
@@ -77,9 +111,7 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent }:
   // Derive height from intrinsic video size if known, else aspect prop, else 16:9
   const ratio =
     aspectRatio ??
-    (player.videoSize?.width && player.videoSize?.height
-      ? player.videoSize.height / player.videoSize.width
-      : 9 / 16);
+    (intrinsic ? intrinsic.height / intrinsic.width : 9 / 16);
   const h = w > 0 ? w * ratio : 220;
 
   return (
@@ -89,7 +121,6 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent }:
         style={StyleSheet.absoluteFill}
         contentFit="contain"
         nativeControls
-        allowsFullscreen
         allowsPictureInPicture
       />
     </View>

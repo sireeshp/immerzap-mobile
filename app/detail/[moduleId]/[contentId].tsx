@@ -285,8 +285,8 @@ function DetailBody({
     adState.kind === 'preroll'
       ? data.adSchedule?.preroll?.videoUrl ?? videoUri
       : adState.kind === 'postroll'
-      ? data.adSchedule?.postroll?.videoUrl ?? videoUri
-      : videoUri;
+        ? data.adSchedule?.postroll?.videoUrl ?? videoUri
+        : videoUri;
 
   // Ads play flat; content respects projection
   const playerInfo: ContentInfo =
@@ -545,7 +545,7 @@ function ActionRow({
             icon="view-in-ar"
             label="AR"
             onPress={onPlay}
-            sublabel="200\" screen"
+            sublabel={'200" screen'}
           />
         )}
         {(info.is360 || info.is180) && !info.canEnableAR && (
