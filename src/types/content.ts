@@ -102,12 +102,15 @@ export interface QualityTrack {
   label?: string;
   url?: string;
   bitrate?: number;
+  width?: number;
+  height?: number;
 }
 
 export interface CaptionTrack {
   lang?: string;
   label?: string;
   url?: string;
+  format?: string; // 'vtt' | 'srt'
 }
 
 export interface LiveFeed {
@@ -237,9 +240,31 @@ export interface StatsPayload {
   teamStats?: any[];
 }
 
+export interface Hotspot {
+  yaw?: number;
+  pitch?: number;
+  label?: string;
+  actionUrl?: string;
+}
+
+export interface CubeFace {
+  face?: string; // 'px' | 'nx' | 'py' | 'ny' | 'pz' | 'nz'
+  url?: string;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  CONTENT INFO / ITEM / MODULE
 // ─────────────────────────────────────────────────────────────────────────────
+
+export type ArMode = 'giant_screen' | 'palm' | 'table' | 'drop';
+export type Projection =
+  | 'flat'
+  | 'equirectangular'
+  | 'equirect360'
+  | 'equirect180'
+  | 'cubemap'
+  | 'stereo_tb'
+  | 'stereo_sbs';
 
 export interface ContentInfo {
   // Display
@@ -266,6 +291,12 @@ export interface ContentInfo {
   lockReason?: string | null;
   requiredTier?: string;
 
+  // Immersive / AR
+  canEnableAR?: boolean;
+  arDefaultMode?: ArMode;
+  arAnchorHint?: 'wall' | 'floor' | 'table' | 'hand' | 'auto';
+  arScreenSizeInches?: number;
+
   // Metadata
   viewCount?: number;
   durationSec?: number;
@@ -280,11 +311,14 @@ export interface ContentInfo {
   teams?: Team[];
 
   // Video
-  projection?: string;
+  projection?: Projection | string;
   qualityProfile?: string;
   qualities?: QualityTrack[];
   captionTracks?: CaptionTrack[];
   feeds?: LiveFeed[];
+  stereo?: boolean;
+  cubeFaces?: CubeFace[];
+  hotspots?: Hotspot[];
   isDrm?: boolean;
   liveTranslationEnabled?: boolean;
   availableLanguages?: string[];
@@ -384,6 +418,7 @@ export interface AdSchedule {
   enabled?: boolean;
   preroll?: AdVideoSlot;
   midrolls?: AdVideoSlot[];
+  postroll?: AdVideoSlot;
   frequencyCaps?: {
     maxAdsPerSession?: number;
     minSecsBetweenAds?: number;

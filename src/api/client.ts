@@ -5,29 +5,38 @@ import type {
   ContainerResponse,
   ContentDetail,
 } from '@/types/content';
+import { getSessionSync, getSession } from '@/state/session';
 
 const API_BASE: string =
   (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ??
   'https://immerzap-api-196947594622.us-central1.run.app/api';
 
 class ApiError extends Error {
-  constructor(public status: number, message: string, public body?: string) {
+  public status: number;
+  public body?: string;
+  constructor(status: number, message: string, body?: string) {
     super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.body = body;
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const url = `${API_BASE}${path}`;
+async function request<T>(path: string, init?: RequestInit & { signal?: AbortSignal }): Promise<T> {
+  // Hydrate from secure store on first call; cheap after.
+  const s = await getSession();
+  const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
   const res = await fetch(url, {
     ...init,
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
-      // Match Unity client headers so the server's region/tier filtering works
-      'X-User-Region': 'US',
-      'X-User-Tier': 'free',
-      'X-User-Age-Verified': '1',
-      'X-App-Version': '0.1.0',
+      'X-User-Token': s.token,
+      'X-User-Region': s.region,
+      'X-User-Tier': s.tier,
+      'X-User-Age-Verified': String(s.ageVerified),
+      'X-App-Version': Constants.expoConfig?.version ?? '0.1.0',
+      'X-App-Platform': 'mobile',
       ...(init?.headers ?? {}),
     },
   });
@@ -44,13 +53,21 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const api = {
-  getLayout: () => request<AppLayout>('/app/layout'),
-  getContainer: (containerId: string) =>
-    request<ContainerResponse>(`/containers/${encodeURIComponent(containerId)}`),
-  getContentDetail: (moduleId: string, contentId: string) =>
+  getLayout: (signal?: AbortSignal) => request<AppLayout>('/app/layout', { signal }),
+  getContainer: (containerId: string, signal?: AbortSignal) =>
+    request<ContainerResponse>(`/containers/${encodeURIComponent(containerId)}`, { signal }),
+  getContainerByUrl: (fullUrl: string, signal?: AbortSignal) =>
+    request<ContainerResponse>(fullUrl, { signal }),
+  getContentDetail: (moduleId: string, contentId: string, signal?: AbortSignal) =>
     request<ContentDetail>(
       `/content/${encodeURIComponent(moduleId)}/${encodeURIComponent(contentId)}/detail`,
+      { signal },
     ),
+  postEvents: (events: any[]) =>
+    request<{ ok: boolean }>('/events', {
+      method: 'POST',
+      body: JSON.stringify({ events }),
+    }),
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -60,7 +77,7 @@ export const api = {
 export function useLayout(options?: Partial<UseQueryOptions<AppLayout>>) {
   return useQuery<AppLayout>({
     queryKey: ['layout'],
-    queryFn: api.getLayout,
+    queryFn: ({ signal }) => api.getLayout(signal),
     staleTime: 5 * 60 * 1000,
     ...options,
   });
@@ -72,7 +89,7 @@ export function useContainer(
 ) {
   return useQuery<ContainerResponse>({
     queryKey: ['container', containerId],
-    queryFn: () => api.getContainer(containerId!),
+    queryFn: ({ signal }) => api.getContainer(containerId!, signal),
     enabled: !!containerId,
     staleTime: 60 * 1000,
     ...options,
@@ -86,9 +103,39 @@ export function useContentDetail(
 ) {
   return useQuery<ContentDetail>({
     queryKey: ['detail', moduleId, contentId],
-    queryFn: () => api.getContentDetail(moduleId!, contentId!),
+    queryFn: ({ signal }) => api.getContentDetail(moduleId!, contentId!, signal),
     enabled: !!moduleId && !!contentId,
     staleTime: 60 * 1000,
+    ...options,
+  });
+}
+
+/** Hook that refetches a panel's dataUrl at refreshSec interval. */
+export function usePanelData(
+  dataUrl: string | undefined,
+  refreshSec: number | undefined,
+  options?: Partial<UseQueryOptions<any>>,
+) {
+  return useQuery<any>({
+    queryKey: ['panel', dataUrl],
+    queryFn: async ({ signal }) => {
+      if (!dataUrl) return null;
+      const url = dataUrl.startsWith('http') ? dataUrl : `${API_BASE}${dataUrl}`;
+      const s = getSessionSync();
+      const res = await fetch(url, {
+        signal,
+        headers: {
+          Accept: 'application/json',
+          'X-User-Token': s.token,
+          'X-User-Region': s.region,
+          'X-User-Tier': s.tier,
+        },
+      });
+      if (!res.ok) throw new ApiError(res.status, `${res.status} on ${url}`);
+      return res.json();
+    },
+    enabled: !!dataUrl,
+    refetchInterval: refreshSec && refreshSec > 0 ? refreshSec * 1000 : false,
     ...options,
   });
 }

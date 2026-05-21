@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,6 +16,8 @@ import {
   typography,
 } from '@/theme/tokens';
 import type { ContentItem } from '@/types/content';
+import { useSession, tierMeets } from '@/state/session';
+import { track } from '@/analytics/tracker';
 import { Badge } from './Badge';
 
 interface FeaturedHeroProps {
@@ -23,16 +26,28 @@ interface FeaturedHeroProps {
 
 export function FeaturedHero({ item }: FeaturedHeroProps) {
   const info = item.info ?? {};
+  const session = useSession();
+  const [imgError, setImgError] = useState(false);
+
   const accent = accentForContent({
     isLive: info.isLive,
     is360: info.is360,
+    canEnableAR: info.canEnableAR,
     badgeLabel: info.badgeLabel,
+    badgeColor: info.badgeColor,
   });
-  const thumbnail = info.posterUrl || info.thumbnailUrl;
+  const thumbnail = !imgError ? (info.posterUrl || info.thumbnailUrl) : undefined;
   const duration = fmtDuration(info.durationSec);
+  const locked = !!info.isLocked && !tierMeets(session.tier, info.requiredTier);
 
   function onPress() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+    track({
+      type: 'content_click',
+      contentId: item.contentId,
+      moduleId: item.moduleId,
+      meta: { locked, variant: 'featured' },
+    });
     if (item.moduleId && item.contentId) {
       router.push({
         pathname: '/detail/[moduleId]/[contentId]',
@@ -41,8 +56,13 @@ export function FeaturedHero({ item }: FeaturedHeroProps) {
     }
   }
 
+  const ctaLabel = locked ? 'UNLOCK' : info.canEnableAR ? 'WATCH IN AR' : 'WATCH';
+  const ctaIcon = locked ? 'lock' : info.canEnableAR ? 'view-in-ar' : info.is360 ? 'vrpano' : 'play-arrow';
+
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${info.title ?? item.contentId ?? 'Featured content'}, ${locked ? 'locked' : 'play'}`}
       onPress={onPress}
       style={({ pressed }) => [styles.wrap, pressed && styles.pressed]}
     >
@@ -53,6 +73,7 @@ export function FeaturedHero({ item }: FeaturedHeroProps) {
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             transition={400}
+            onError={() => setImgError(true)}
           />
         ) : (
           <LinearGradient
@@ -77,6 +98,9 @@ export function FeaturedHero({ item }: FeaturedHeroProps) {
               size="md"
             />
           )}
+          {info.canEnableAR && (
+            <Badge label="AR" color={colors.ar} size="md" />
+          )}
           {duration && !info.isLive && (
             <Badge label={duration} color={colors.glassMed} variant="soft" size="md" />
           )}
@@ -95,8 +119,8 @@ export function FeaturedHero({ item }: FeaturedHeroProps) {
 
           <View style={styles.ctaRow}>
             <View style={[styles.cta, { backgroundColor: accent }]}>
-              <MaterialIcons name="play-arrow" size={20} color={colors.textInverse} />
-              <Text style={styles.ctaText}>WATCH</Text>
+              <MaterialIcons name={ctaIcon as any} size={20} color={colors.textInverse} />
+              <Text style={styles.ctaText}>{ctaLabel}</Text>
             </View>
             {info.description ? (
               <Text style={styles.descSnippet} numberOfLines={1}>
@@ -111,14 +135,8 @@ export function FeaturedHero({ item }: FeaturedHeroProps) {
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    marginHorizontal: spacing.l,
-    marginBottom: spacing.l,
-  },
-  pressed: {
-    opacity: 0.95,
-    transform: [{ scale: 0.995 }],
-  },
+  wrap: { marginHorizontal: spacing.l, marginBottom: spacing.l },
+  pressed: { opacity: 0.95, transform: [{ scale: 0.995 }] },
   media: {
     height: 380,
     borderRadius: radius.lg,
@@ -133,6 +151,7 @@ const styles = StyleSheet.create({
     right: spacing.l,
     flexDirection: 'row',
     gap: spacing.s,
+    flexWrap: 'wrap',
   },
   bottomBlock: {
     position: 'absolute',
@@ -141,11 +160,7 @@ const styles = StyleSheet.create({
     bottom: spacing.l,
     gap: spacing.s,
   },
-  eyebrow: {
-    color: colors.textMuted,
-    fontSize: sizes.s,
-    ...typography.eyebrow,
-  },
+  eyebrow: { color: colors.textMuted, fontSize: sizes.s, ...typography.eyebrow },
   title: {
     color: colors.text,
     fontSize: sizes.xxxl,
@@ -166,14 +181,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     gap: 4,
   },
-  ctaText: {
-    color: colors.textInverse,
-    fontSize: sizes.s,
-    ...typography.eyebrow,
-  },
-  descSnippet: {
-    flex: 1,
-    color: colors.textMuted,
-    fontSize: sizes.s,
-  },
+  ctaText: { color: colors.textInverse, fontSize: sizes.s, ...typography.eyebrow },
+  descSnippet: { flex: 1, color: colors.textMuted, fontSize: sizes.s },
 });

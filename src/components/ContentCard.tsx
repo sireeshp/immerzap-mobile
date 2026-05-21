@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
+import { Image, type ImageContentFit } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   Pressable,
@@ -20,19 +21,19 @@ import {
   typography,
 } from '@/theme/tokens';
 import type { ContentItem } from '@/types/content';
+import { useSession, tierMeets } from '@/state/session';
+import { track } from '@/analytics/tracker';
 import { Badge } from './Badge';
 
 interface ContentCardProps {
   item: ContentItem;
-  /** Card layout variant. */
   variant?: 'tile' | 'feature' | 'list';
-  /** Width override. Pass 'auto' to fill the parent. */
   width?: number | 'auto';
-  /** Disable navigation (for previews / disabled states). */
   disableNav?: boolean;
 }
 
 const BLUR_HASH = 'L6Pj0^jE.AyE_3t7t7R**0o#DgR4';
+const CONTENT_FIT: ImageContentFit = 'cover';
 
 export function ContentCard({
   item,
@@ -41,13 +42,19 @@ export function ContentCard({
   disableNav = false,
 }: ContentCardProps) {
   const info = item.info ?? {};
+  const session = useSession();
+  const [imgError, setImgError] = useState(false);
+
   const accent = accentForContent({
     isLive: info.isLive,
     is360: info.is360,
+    canEnableAR: info.canEnableAR,
     badgeLabel: info.badgeLabel,
+    badgeColor: info.badgeColor,
   });
   const duration = fmtDuration(info.durationSec);
-  const thumbnail = info.thumbnailUrl || info.posterUrl;
+  const thumbnail = !imgError ? (info.thumbnailUrl || info.posterUrl) : undefined;
+  const locked = !!info.isLocked && !tierMeets(session.tier, info.requiredTier);
 
   const cardWidth: number | `${number}%` | undefined =
     width === 'auto'
@@ -60,38 +67,60 @@ export function ContentCard({
       ? undefined
       : 180;
 
-  const cardHeight =
-    variant === 'feature' ? 180 : variant === 'list' ? 90 : 110;
+  const cardHeight = variant === 'feature' ? 180 : variant === 'list' ? 90 : 110;
 
   function onPress() {
     if (disableNav) return;
     Haptics.selectionAsync().catch(() => undefined);
-    if (item.moduleId && item.contentId) {
-      router.push({
-        pathname: '/detail/[moduleId]/[contentId]',
-        params: { moduleId: item.moduleId, contentId: item.contentId },
-      });
-    }
+
+    track({
+      type: 'content_click',
+      contentId: item.contentId,
+      moduleId: item.moduleId,
+      meta: { locked, variant },
+    });
+
+    if (!item.moduleId || !item.contentId) return;
+    // Always navigate — the detail screen enforces the lock and shows the upsell.
+    router.push({
+      pathname: '/detail/[moduleId]/[contentId]',
+      params: { moduleId: item.moduleId, contentId: item.contentId },
+    });
   }
+
+  const a11yLabel = [
+    info.title ?? item.contentId,
+    info.isLive ? 'live' : null,
+    info.is360 ? '360 degree' : null,
+    info.canEnableAR ? 'AR available' : null,
+    locked ? `locked, requires ${info.requiredTier ?? 'premium'}` : null,
+    duration ? duration : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   // Horizontal "list" variant for bet/shop where info-density matters
   if (variant === 'list') {
     return (
-      <Pressable onPress={onPress} style={({ pressed }) => [
-        styles.listRow,
-        pressed && styles.pressed,
-      ]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={a11yLabel}
+        accessibilityHint="Opens content details"
+        onPress={onPress}
+        style={({ pressed }) => [styles.listRow, pressed && styles.pressed]}
+      >
         <View style={[styles.listMedia, { borderColor: `${accent}40` }]}>
           {thumbnail ? (
             <Image
               source={{ uri: thumbnail }}
               style={StyleSheet.absoluteFill}
-              contentFit="cover"
+              contentFit={CONTENT_FIT}
               placeholder={BLUR_HASH}
               transition={250}
+              onError={() => setImgError(true)}
             />
           ) : (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]} />
+            <PlaceholderArt accent={accent} />
           )}
           <LinearGradient
             colors={['transparent', colors.scrim]}
@@ -123,6 +152,9 @@ export function ContentCard({
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11yLabel}
+      accessibilityHint="Opens content details"
       onPress={onPress}
       style={({ pressed }) => [
         containerStyle,
@@ -133,11 +165,7 @@ export function ContentCard({
       <View
         style={[
           styles.media,
-          {
-            height: cardHeight,
-            borderColor: `${accent}30`,
-            shadowColor: accent,
-          },
+          { height: cardHeight, borderColor: `${accent}30`, shadowColor: accent },
           shadows.card,
         ]}
       >
@@ -145,15 +173,15 @@ export function ContentCard({
           <Image
             source={{ uri: thumbnail }}
             style={StyleSheet.absoluteFill}
-            contentFit="cover"
+            contentFit={CONTENT_FIT}
             placeholder={BLUR_HASH}
             transition={300}
+            onError={() => setImgError(true)}
           />
         ) : (
           <PlaceholderArt accent={accent} />
         )}
 
-        {/* Bottom-up gradient for legibility */}
         <LinearGradient
           colors={['transparent', 'transparent', colors.scrim]}
           locations={[0, 0.45, 1]}
@@ -169,8 +197,11 @@ export function ContentCard({
               variant="solid"
             />
           )}
-          {info.isLocked && (
-            <Badge label="🔒" color={colors.warning} variant="solid" />
+          {info.canEnableAR && (
+            <Badge label="AR" color={colors.ar} variant="solid" />
+          )}
+          {locked && (
+            <Badge label="🔒" color={colors.locked} variant="solid" />
           )}
         </View>
 
@@ -207,7 +238,6 @@ export function ContentCard({
   );
 }
 
-/** Minimal geometric placeholder when no thumbnail is provided. */
 function PlaceholderArt({ accent }: { accent: string }) {
   return (
     <LinearGradient
@@ -220,15 +250,8 @@ function PlaceholderArt({ accent }: { accent: string }) {
 }
 
 const styles = StyleSheet.create({
-  cardBase: {
-    // marginRight applied inline based on width="auto" case
-  },
-  pressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.985 }],
-  },
-
-  // Media
+  cardBase: {},
+  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
   media: {
     width: '100%',
     borderRadius: radius.md,
@@ -243,14 +266,9 @@ const styles = StyleSheet.create({
     right: spacing.s,
     flexDirection: 'row',
     gap: spacing.xs,
+    flexWrap: 'wrap',
   },
-  mediaBottomRight: {
-    position: 'absolute',
-    right: spacing.s,
-    bottom: spacing.s,
-  },
-
-  // Live indicator
+  mediaBottomRight: { position: 'absolute', right: spacing.s, bottom: spacing.s },
   liveBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -260,48 +278,23 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: radius.sm,
   },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  liveText: {
-    color: colors.text,
-    fontSize: sizes.xs,
-    ...typography.eyebrow,
-  },
-
-  // Duration
+  liveDot: { width: 6, height: 6, borderRadius: 3 },
+  liveText: { color: colors.text, fontSize: sizes.xs, ...typography.eyebrow },
   durationPill: {
     backgroundColor: colors.scrim,
     paddingHorizontal: spacing.s,
     paddingVertical: 2,
     borderRadius: radius.sm,
   },
-  durationText: {
-    color: colors.text,
-    fontSize: sizes.xs,
-    ...typography.mono,
-  },
-
-  // Text block
-  textBlock: {
-    marginTop: spacing.s,
-    gap: 2,
-  },
+  durationText: { color: colors.text, fontSize: sizes.xs, ...typography.mono },
+  textBlock: { marginTop: spacing.s, gap: 2 },
   title: {
     color: colors.text,
     fontSize: sizes.m,
     ...typography.bodyStrong,
     lineHeight: 18,
   },
-  subtitle: {
-    color: colors.textMuted,
-    fontSize: sizes.s,
-    ...typography.body,
-  },
-
-  // List row variant
+  subtitle: { color: colors.textMuted, fontSize: sizes.s, ...typography.body },
   listRow: {
     flexDirection: 'row',
     gap: spacing.m,
@@ -316,18 +309,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: colors.surface,
   },
-  listText: {
-    flex: 1,
-    gap: 4,
-  },
-  listTitle: {
-    color: colors.text,
-    fontSize: sizes.m,
-    ...typography.bodyStrong,
-  },
-  listSubtitle: {
-    color: colors.textMuted,
-    fontSize: sizes.s,
-    ...typography.body,
-  },
+  listText: { flex: 1, gap: 4 },
+  listTitle: { color: colors.text, fontSize: sizes.m, ...typography.bodyStrong },
+  listSubtitle: { color: colors.textMuted, fontSize: sizes.s, ...typography.body },
 });

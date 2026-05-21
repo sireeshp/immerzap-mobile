@@ -24,16 +24,8 @@ export function SkeletonBlock({
   useEffect(() => {
     Animated.loop(
       Animated.sequence([
-        Animated.timing(shimmer, {
-          toValue: 1,
-          duration: 1200,
-          useNativeDriver: true,
-        }),
-        Animated.timing(shimmer, {
-          toValue: 0,
-          duration: 1200,
-          useNativeDriver: true,
-        }),
+        Animated.timing(shimmer, { toValue: 1, duration: 1200, useNativeDriver: true }),
+        Animated.timing(shimmer, { toValue: 0, duration: 1200, useNativeDriver: true }),
       ]),
     ).start();
   }, [shimmer]);
@@ -59,21 +51,28 @@ export function SkeletonBlock({
   );
 }
 
-/** Skeleton for a horizontal module row. */
 export function ModuleRowSkeleton() {
   return (
     <View style={styles.skelSection}>
-      <SkeletonBlock width={140} height={20} style={{ marginBottom: spacing.m, marginLeft: spacing.l }} />
+      <SkeletonBlock
+        width={140}
+        height={20}
+        style={{ marginBottom: spacing.m, marginLeft: spacing.l }}
+      />
       <View style={styles.skelRow}>
         {[0, 1, 2].map(i => (
-          <SkeletonBlock key={i} width={180} height={140} style={{ marginRight: spacing.m }} />
+          <SkeletonBlock
+            key={i}
+            width={180}
+            height={140}
+            style={{ marginRight: spacing.m }}
+          />
         ))}
       </View>
     </View>
   );
 }
 
-/** Container-loading screen scaffold. */
 export function ContainerSkeleton() {
   return (
     <View style={{ paddingTop: spacing.l }}>
@@ -122,7 +121,7 @@ export function ErrorState({ error, onRetry }: ErrorStateProps) {
   return (
     <View style={styles.empty}>
       <MaterialIcons name="cloud-off" size={48} color={colors.live} />
-      <Text style={styles.emptyTitle}>Couldn't load</Text>
+      <Text style={styles.emptyTitle}>Couldn&rsquo;t load</Text>
       <Text style={styles.emptyBody} numberOfLines={3}>
         {msg}
       </Text>
@@ -136,13 +135,8 @@ export function ErrorState({ error, onRetry }: ErrorStateProps) {
 }
 
 const styles = StyleSheet.create({
-  skelSection: {
-    marginTop: spacing.xl,
-  },
-  skelRow: {
-    flexDirection: 'row',
-    paddingHorizontal: spacing.l,
-  },
+  skelSection: { marginTop: spacing.xl },
+  skelRow: { flexDirection: 'row', paddingHorizontal: spacing.l },
   empty: {
     alignItems: 'center',
     paddingTop: spacing.xxxl,

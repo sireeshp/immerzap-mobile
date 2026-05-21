@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { useContainer } from '@/api/client';
+import { api, useContainer } from '@/api/client';
 import { FeaturedHero } from '@/components/FeaturedHero';
 import { ModuleRow } from '@/components/ModuleRow';
 import {
@@ -17,19 +17,67 @@ import {
   ErrorState,
 } from '@/components/States';
 import { colors, sizes, spacing, typography } from '@/theme/tokens';
+import { track } from '@/analytics/tracker';
+import type { ContainerModule, ContainerResponse } from '@/types/content';
 
 interface ContainerScreenProps {
   containerId: string;
   title: string;
 }
 
+// Floating tab bar height + safe area. Increased from 40 to ensure last row clears
+// the absolute-positioned BlurView tab bar (78px) on every device.
+const BOTTOM_INSET = 120;
+
 export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
   const { data, isLoading, isError, error, refetch, isRefetching } =
     useContainer(containerId);
 
+  // Pagination — append modules from nextPageUrl as user reaches near-bottom.
+  const [paged, setPaged] = useState<ContainerModule[]>([]);
+  const [nextUrl, setNextUrl] = useState<string | undefined>(undefined);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  // Reset paged state when container or fetched data changes
+  useEffect(() => {
+    setPaged([]);
+    setNextUrl(data?.nextPageUrl);
+  }, [containerId, data]);
+
+  useEffect(() => {
+    track({ type: 'screen_view', meta: { containerId, title } });
+  }, [containerId, title]);
+
   const onRefresh = useCallback(() => {
     refetch();
   }, [refetch]);
+
+  async function loadMore() {
+    if (!nextUrl || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const next: ContainerResponse = await api.getContainerByUrl(nextUrl);
+      setPaged(p => p.concat(next.modules ?? []));
+      setNextUrl(next.nextPageUrl);
+    } catch {
+      // swallow; next pull-to-refresh resets
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  function onScroll(e: any) {
+    const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+    const distanceFromEnd =
+      contentSize.height - (layoutMeasurement.height + contentOffset.y);
+    if (distanceFromEnd < 600) loadMore();
+  }
+
+  const combinedModules: ContainerModule[] =
+    (data?.modules ?? []).concat(paged);
+  const layoutHint = (data?.containerScope ?? '').toLowerCase();
+  // layoutHint controls whether featured tile renders. Schema "Grid" = no featured.
+  const showFeatured = !!data?.featured && !layoutHint.includes('grid_only');
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -48,6 +96,8 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
         <ScrollView
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
+          onScroll={onScroll}
+          scrollEventThrottle={400}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
@@ -56,20 +106,26 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
             />
           }
         >
-          {data?.featured && <FeaturedHero item={data.featured} />}
+          {showFeatured && data?.featured && <FeaturedHero item={data.featured} />}
 
-          {(!data?.modules || data.modules.length === 0) && (
+          {combinedModules.length === 0 && (
             <EmptyState
               title={data?.emptyMessage ?? 'Nothing here yet'}
               body="Pull down to refresh, or try another tab."
             />
           )}
 
-          {data?.modules?.map((mod, i) => (
+          {combinedModules.map((mod, i) => (
             <ModuleRow key={`${mod.moduleId}-${i}`} module={mod} />
           ))}
 
-          <View style={{ height: spacing.xxxl }} />
+          {loadingMore && (
+            <View style={styles.loadingMore}>
+              <Text style={styles.loadingMoreText}>Loading more…</Text>
+            </View>
+          )}
+
+          <View style={{ height: BOTTOM_INSET }} />
         </ScrollView>
       )}
     </SafeAreaView>
@@ -77,10 +133,7 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.void,
-  },
+  root: { flex: 1, backgroundColor: colors.void },
   header: {
     paddingHorizontal: spacing.l,
     paddingTop: spacing.s,
@@ -97,7 +150,14 @@ const styles = StyleSheet.create({
     fontSize: sizes.display,
     ...typography.display,
   },
-  scroll: {
-    paddingBottom: spacing.xl,
+  scroll: { paddingBottom: spacing.xl },
+  loadingMore: {
+    paddingVertical: spacing.l,
+    alignItems: 'center',
+  },
+  loadingMoreText: {
+    color: colors.textMuted,
+    fontSize: sizes.s,
+    ...typography.eyebrow,
   },
 });

@@ -4,12 +4,34 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { QueryProvider } from '@/api/QueryProvider';
 import { colors } from '@/theme/tokens';
+import { beginSession, endSession, track } from '@/analytics/tracker';
+import { getSession } from '@/state/session';
 
 export default function RootLayout() {
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.void).catch(() => undefined);
+
+    // Hydrate session, then start analytics
+    (async () => {
+      await getSession();
+      await beginSession();
+    })();
+
+    const sub = AppState.addEventListener('change', (state: AppStateStatus) => {
+      track({ type: 'screen_view', meta: { appState: state } });
+      if (state === 'background' || state === 'inactive') {
+        // Best-effort flush on backgrounding
+        endSession().catch(() => undefined);
+      }
+    });
+
+    return () => {
+      sub.remove();
+      endSession().catch(() => undefined);
+    };
   }, []);
 
   return (

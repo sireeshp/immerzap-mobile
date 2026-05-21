@@ -1,17 +1,56 @@
 import { Tabs } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
+import { MaterialIcons } from '@expo/vector-icons';
 import { StyleSheet, View } from 'react-native';
-import { colors, sizes, spacing, typography } from '@/theme/tokens';
+import { useLayout } from '@/api/client';
+import { iconFor } from '@/theme/icons';
+import { colors, spacing, typography } from '@/theme/tokens';
 
-/**
- * Six tabs matching AppLayout.navigation.items.
- *
- * We hard-code the tab structure (rather than driving it from the API)
- * because expo-router's tab definitions are file-system based. The labels,
- * icons, and routing inside each tab still come from the API.
- */
+// File-slug → server NavItem.itemId. Keep file routes stable; let server
+// drive labels, icons, badges, container IDs.
+const SLUG_TO_ITEM_ID: Record<string, string> = {
+  index: 'nav_home',
+  live: 'nav_live',
+  social: 'nav_social',
+  bet: 'nav_bet',
+  play: 'nav_play',
+  shop: 'nav_shop',
+};
+
+// Fallback when the server hasn't responded yet
+const FALLBACK: Record<string, { title: string; icon: string }> = {
+  index: { title: 'HOME', icon: 'home' },
+  live: { title: 'LIVE', icon: 'live-tv' },
+  social: { title: 'SOCIAL', icon: 'group' },
+  bet: { title: 'BET', icon: 'casino' },
+  play: { title: 'PLAY', icon: 'sports-esports' },
+  shop: { title: 'SHOP', icon: 'shopping-cart' },
+};
+
 export default function TabsLayout() {
+  const { data: layout } = useLayout();
+  const items = layout?.navigation?.items ?? [];
+  const byId = new Map(items.map(i => [i.itemId, i]));
+
+  function optionsForSlug(slug: string) {
+    const itemId = SLUG_TO_ITEM_ID[slug];
+    const item = byId.get(itemId);
+    const fb = FALLBACK[slug];
+    const icon = (item?.iconName ? iconFor(item.iconName) : (fb.icon as any));
+    const title = (item?.label ?? fb.title).toUpperCase();
+    // Hide tab entirely when server omits it
+    const href = items.length > 0 && !item ? null : undefined;
+
+    return {
+      title,
+      href,
+      tabBarBadge: item?.badgeCount ?? undefined,
+      tabBarIcon: ({ color }: { color: string }) => (
+        <MaterialIcons name={icon} size={22} color={color} />
+      ),
+    };
+  }
+
   return (
     <Tabs
       screenOptions={{
@@ -27,11 +66,7 @@ export default function TabsLayout() {
         tabBarStyle: styles.bar,
         tabBarBackground: () => (
           <View style={StyleSheet.absoluteFill}>
-            <BlurView
-              tint="dark"
-              intensity={70}
-              style={StyleSheet.absoluteFill}
-            />
+            <BlurView tint="dark" intensity={70} style={StyleSheet.absoluteFill} />
             <View
               style={[
                 StyleSheet.absoluteFill,
@@ -42,60 +77,12 @@ export default function TabsLayout() {
         ),
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'HOME',
-          tabBarIcon: ({ color }) => (
-            <MaterialIcons name="home" size={22} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="live"
-        options={{
-          title: 'LIVE',
-          tabBarIcon: ({ color }) => (
-            <MaterialIcons name="live-tv" size={22} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="social"
-        options={{
-          title: 'SOCIAL',
-          tabBarIcon: ({ color }) => (
-            <MaterialIcons name="group" size={22} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="bet"
-        options={{
-          title: 'BET',
-          tabBarIcon: ({ color }) => (
-            <MaterialIcons name="casino" size={22} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="play"
-        options={{
-          title: 'PLAY',
-          tabBarIcon: ({ color }) => (
-            <MaterialIcons name="sports-esports" size={22} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="shop"
-        options={{
-          title: 'SHOP',
-          tabBarIcon: ({ color }) => (
-            <MaterialIcons name="shopping-cart" size={22} color={color} />
-          ),
-        }}
-      />
+      <Tabs.Screen name="index" options={optionsForSlug('index')} />
+      <Tabs.Screen name="live" options={optionsForSlug('live')} />
+      <Tabs.Screen name="social" options={optionsForSlug('social')} />
+      <Tabs.Screen name="bet" options={optionsForSlug('bet')} />
+      <Tabs.Screen name="play" options={optionsForSlug('play')} />
+      <Tabs.Screen name="shop" options={optionsForSlug('shop')} />
     </Tabs>
   );
 }

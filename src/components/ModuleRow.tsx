@@ -1,4 +1,4 @@
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, sizes, spacing, typography } from '@/theme/tokens';
 import type { ContainerModule, ContentItem } from '@/types/content';
 import { ContentCard } from './ContentCard';
@@ -8,13 +8,13 @@ interface ModuleRowProps {
 }
 
 /**
- * Renders one ContainerModule as a horizontal scrolling row of ContentCards.
- * The card variant is picked based on moduleType:
- *   - Featured-style modules → larger feature cards
- *   - everything else → standard tiles
+ * Renders a ContainerModule as either a horizontal scroll of tiles, or for
+ * dense list-type modules (betting / shop / rooms / products) a vertical list
+ * of compact rows.
  *
- * For very dense list-y modules (Betting, Shop) we render a vertical list of
- * "list" variant cards instead — much more readable than a horizontal scroll.
+ * Replaces the original FlatList-inside-ScrollView pattern with a horizontal
+ * ScrollView to silence VirtualizedLists nesting warnings. Modules typically
+ * hold <30 items so virtualization isn't needed.
  */
 export function ModuleRow({ module }: ModuleRowProps) {
   const items: ContentItem[] = module.items ?? [];
@@ -38,30 +38,33 @@ export function ModuleRow({ module }: ModuleRowProps) {
         <View style={styles.vertList}>
           {items.slice(0, 8).map((item, i) => (
             <ContentCard
-              key={`${item.contentId}-${i}`}
+              key={`${item.contentId ?? i}-${i}`}
               item={item}
               variant="list"
             />
           ))}
         </View>
       ) : (
-        <FlatList
+        <ScrollView
           horizontal
-          data={items}
-          keyExtractor={(item, i) => `${item.contentId ?? i}`}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scroll}
-          renderItem={({ item }) => <ContentCard item={item} variant="tile" />}
-        />
+        >
+          {items.map((item, i) => (
+            <ContentCard
+              key={`${item.contentId ?? i}-${i}`}
+              item={item}
+              variant="tile"
+            />
+          ))}
+        </ScrollView>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: {
-    marginTop: spacing.xl,
-  },
+  section: { marginTop: spacing.xl },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -69,20 +72,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.l,
     marginBottom: spacing.m,
   },
-  title: {
-    color: colors.text,
-    fontSize: sizes.xl,
-    ...typography.title,
-  },
-  count: {
-    color: colors.textDim,
-    fontSize: sizes.s,
-    ...typography.mono,
-  },
-  scroll: {
-    paddingHorizontal: spacing.l,
-  },
-  vertList: {
-    paddingHorizontal: spacing.l,
-  },
+  title: { color: colors.text, fontSize: sizes.xl, ...typography.title },
+  count: { color: colors.textDim, fontSize: sizes.s, ...typography.mono },
+  scroll: { paddingHorizontal: spacing.l },
+  vertList: { paddingHorizontal: spacing.l },
 });

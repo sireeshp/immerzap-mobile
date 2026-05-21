@@ -20,6 +20,7 @@ const MAP: Record<string, MaterialIconName> = {
   person: 'person',
   settings: 'settings',
   logout: 'logout',
+  casino: 'casino',
 
   // Context panels
   stats: 'bar-chart',
@@ -33,6 +34,8 @@ const MAP: Record<string, MaterialIconName> = {
   related: 'video-library',
   ar: 'view-in-ar',
   vr: 'vrpano',
+  live: 'live-tv',
+  rooms: 'meeting-room',
 
   // Misc
   play: 'play-arrow',

@@ -5,29 +5,48 @@ import {
   StyleSheet,
   Text,
   View,
-  type LayoutChangeEvent,
 } from 'react-native';
-import { useState } from 'react';
-import { useVideoPlayer, VideoView } from 'expo-video';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
 import * as Haptics from 'expo-haptics';
+import * as Sharing from 'expo-sharing';
+import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useContentDetail } from '@/api/client';
 import { Badge } from '@/components/Badge';
 import { ContextPanelView } from '@/components/ContextPanelView';
 import { ContainerSkeleton, ErrorState } from '@/components/States';
+import { PlayerHost } from '@/player/PlayerHost';
+import type { ImmersiveEvent } from '@/player/PlayerImmersive';
+import { hasImmersive } from '@/player/resolvePlayer';
+import { useSession, tierMeets, type UserTier } from '@/state/session';
+import { track } from '@/analytics/tracker';
 import {
   accentForContent,
   colors,
   fmtDuration,
+  fmtPrice,
   radius,
   sizes,
   spacing,
   typography,
 } from '@/theme/tokens';
+import type {
+  AdSchedule,
+  AdVideoSlot,
+  BrandExperience,
+  CaptionTrack,
+  Commerce,
+  ContentInfo,
+  ContentItem,
+  LiveChatPayload,
+  PremiumUpsell,
+  QualityTrack,
+  RoomInfo,
+} from '@/types/content';
 
 export default function DetailScreen() {
   const { moduleId, contentId } = useLocalSearchParams<{
@@ -40,9 +59,20 @@ export default function DetailScreen() {
     contentId,
   );
 
+  // Track screen view + impression
+  useEffect(() => {
+    if (data?.item) {
+      track({
+        type: 'content_impression',
+        contentId: data.item.contentId,
+        moduleId: data.item.moduleId,
+      });
+    }
+  }, [data?.item]);
+
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <TopBar />
+      <TopBar item={data?.item} />
       {isLoading ? (
         <ContainerSkeleton />
       ) : isError ? (
@@ -56,10 +86,38 @@ export default function DetailScreen() {
   );
 }
 
-function TopBar() {
+function TopBar({ item }: { item?: ContentItem }) {
+  const [fav, setFav] = useState(false);
+
+  function onShare() {
+    if (!item?.contentId) return;
+    const shareUrl = `https://immerzap.com/c/${item.moduleId}/${item.contentId}`;
+    track({ type: 'share', contentId: item.contentId, moduleId: item.moduleId });
+    (async () => {
+      const ok = await Sharing.isAvailableAsync();
+      if (ok) {
+        await Sharing.shareAsync(shareUrl).catch(() => undefined);
+      } else {
+        await Clipboard.setStringAsync(shareUrl);
+      }
+    })();
+  }
+
+  function onFav() {
+    if (!item?.contentId) return;
+    setFav(v => !v);
+    track({
+      type: fav ? 'unfavorite' : 'favorite',
+      contentId: item.contentId,
+      moduleId: item.moduleId,
+    });
+  }
+
   return (
     <View style={styles.topBar}>
       <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Close"
         style={styles.iconButton}
         onPress={() => {
           Haptics.selectionAsync().catch(() => undefined);
@@ -69,47 +127,214 @@ function TopBar() {
         <MaterialIcons name="close" size={24} color={colors.text} />
       </Pressable>
       <View style={{ flex: 1 }} />
-      <Pressable style={styles.iconButton}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Share"
+        style={styles.iconButton}
+        onPress={onShare}
+      >
         <MaterialIcons name="share" size={22} color={colors.text} />
       </Pressable>
-      <Pressable style={styles.iconButton}>
-        <MaterialIcons name="favorite-border" size={22} color={colors.text} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={fav ? 'Remove from favorites' : 'Add to favorites'}
+        style={styles.iconButton}
+        onPress={onFav}
+      >
+        <MaterialIcons
+          name={fav ? 'favorite' : 'favorite-border'}
+          size={22}
+          color={fav ? colors.live : colors.text}
+        />
       </Pressable>
     </View>
   );
 }
 
-function DetailBody({ data }: { data: NonNullable<ReturnType<typeof useContentDetail>['data']> }) {
+function DetailBody({
+  data,
+}: {
+  data: NonNullable<ReturnType<typeof useContentDetail>['data']>;
+}) {
   const item = data.item!;
-  const info = item.info ?? {};
+  const info: ContentInfo = item.info ?? {};
+  const session = useSession();
+
   const accent = accentForContent({
     isLive: info.isLive,
     is360: info.is360,
+    canEnableAR: info.canEnableAR,
     badgeLabel: info.badgeLabel,
+    badgeColor: info.badgeColor,
   });
   const duration = fmtDuration(info.durationSec);
 
+  const locked = !!info.isLocked && !tierMeets(session.tier, info.requiredTier);
+  const hasUpsell = !!data.premiumUpsell?.enabled;
+
+  // Quality selection: pick highest by default, allow override.
+  const sortedQualities: QualityTrack[] = useMemo(
+    () => [...(info.qualities ?? [])].sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0)),
+    [info.qualities],
+  );
+  const [qualityIdx, setQualityIdx] = useState(0);
+  const activeQuality = sortedQualities[qualityIdx];
+  const videoUri = activeQuality?.url || info.primaryUrl || '';
+
+  // Caption selection
+  const captions: CaptionTrack[] = info.captionTracks ?? [];
+  const [captionLang, setCaptionLang] = useState<string | null>(null);
+
+  // Ad schedule
+  const [adState, setAdState] = useState<{ kind: 'idle' | 'preroll' | 'content' | 'postroll' }>(
+    { kind: 'idle' },
+  );
+  const adsAllowed = session.tier !== 'premium';
+
+  // Playback gate
   const [isPlaying, setIsPlaying] = useState(false);
-  const videoUri = info.primaryUrl ?? '';
+  const upsellRef = useRef<View>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const upsellYRef = useRef(0);
+
+  function startPlayback() {
+    if (locked) {
+      // Scroll to upsell instead of playing
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
+      track({
+        type: 'upsell_impression',
+        contentId: item.contentId,
+        meta: { reason: 'locked', requiredTier: info.requiredTier },
+      });
+      scrollRef.current?.scrollTo({ y: upsellYRef.current, animated: true });
+      return;
+    }
+    if (!videoUri && info.actionUrl) {
+      WebBrowser.openBrowserAsync(info.actionUrl).catch(() => undefined);
+      return;
+    }
+    if (!videoUri) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+    track({
+      type: 'video_start',
+      contentId: item.contentId,
+      moduleId: item.moduleId,
+      meta: {
+        bitrate: activeQuality?.bitrate,
+        qualityLabel: activeQuality?.label,
+        projection: info.projection,
+        is360: info.is360,
+        canEnableAR: info.canEnableAR,
+      },
+    });
+
+    // If a preroll exists and ads are allowed, play it first
+    if (adsAllowed && data.adSchedule?.enabled && data.adSchedule.preroll) {
+      setAdState({ kind: 'preroll' });
+    } else {
+      setAdState({ kind: 'content' });
+    }
+    setIsPlaying(true);
+  }
+
+  function onPlayerEvent(e: ImmersiveEvent) {
+    if (e.kind === 'quartile') {
+      track({
+        type: 'video_quartile',
+        contentId: item.contentId,
+        meta: { q: e.q, adState: adState.kind },
+      });
+    }
+    if (e.kind === 'ended') {
+      if (adState.kind === 'preroll') {
+        // Preroll done → start content
+        track({ type: 'ad_complete', contentId: item.contentId, meta: { slot: 'preroll' } });
+        setAdState({ kind: 'content' });
+      } else if (adState.kind === 'content') {
+        track({ type: 'video_complete', contentId: item.contentId });
+        if (adsAllowed && data.adSchedule?.postroll) {
+          setAdState({ kind: 'postroll' });
+        } else {
+          setAdState({ kind: 'idle' });
+          setIsPlaying(false);
+        }
+      } else if (adState.kind === 'postroll') {
+        track({ type: 'ad_complete', contentId: item.contentId, meta: { slot: 'postroll' } });
+        setAdState({ kind: 'idle' });
+        setIsPlaying(false);
+      }
+    }
+    if (e.kind === 'enter_vr') {
+      track({ type: 'immersive_enter', contentId: item.contentId });
+    }
+    if (e.kind === 'exit_vr') {
+      track({ type: 'immersive_exit', contentId: item.contentId });
+    }
+    if (e.kind === 'hotspot') {
+      track({
+        type: 'content_click',
+        contentId: item.contentId,
+        meta: { source: 'hotspot', label: e.label, url: e.url },
+      });
+    }
+  }
+
+  // The active video URI changes when ad is playing
+  const activeVideoUri =
+    adState.kind === 'preroll'
+      ? data.adSchedule?.preroll?.videoUrl ?? videoUri
+      : adState.kind === 'postroll'
+      ? data.adSchedule?.postroll?.videoUrl ?? videoUri
+      : videoUri;
+
+  // Ads play flat; content respects projection
+  const playerInfo: ContentInfo =
+    adState.kind === 'preroll' || adState.kind === 'postroll'
+      ? { ...info, projection: 'flat', is360: false, is180: false, canEnableAR: false }
+      : info;
 
   return (
     <ScrollView
+      ref={scrollRef}
       style={{ flex: 1 }}
       contentContainerStyle={styles.scroll}
       showsVerticalScrollIndicator={false}
     >
-      {isPlaying ? (
-        <InlineVideoPlayer uri={videoUri} accent={accent} />
+      {isPlaying && activeVideoUri ? (
+        <View>
+          {(adState.kind === 'preroll' || adState.kind === 'postroll') && (
+            <AdBanner slot={data.adSchedule?.[adState.kind]} />
+          )}
+          <PlayerHost
+            info={playerInfo}
+            uri={activeVideoUri}
+            accent={accent}
+            onEvent={onPlayerEvent}
+          />
+          {captions.length > 0 && adState.kind === 'content' && (
+            <CaptionPicker
+              tracks={captions}
+              active={captionLang}
+              onChange={setCaptionLang}
+            />
+          )}
+          {sortedQualities.length > 1 && adState.kind === 'content' && (
+            <QualityPicker
+              tracks={sortedQualities}
+              activeIdx={qualityIdx}
+              onChange={setQualityIdx}
+            />
+          )}
+        </View>
       ) : (
         <PosterHero
           posterUrl={info.posterUrl || info.thumbnailUrl}
           accent={accent}
-          onPlay={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
-            if (videoUri) setIsPlaying(true);
-            else if (info.actionUrl) WebBrowser.openBrowserAsync(info.actionUrl).catch(() => undefined);
-          }}
+          onPlay={startPlayback}
           is360={info.is360}
+          canEnableAR={info.canEnableAR}
+          locked={locked}
         />
       )}
 
@@ -122,14 +347,15 @@ function DetailBody({ data }: { data: NonNullable<ReturnType<typeof useContentDe
               size="md"
             />
           )}
-          {duration && !info.isLive && (
-            <Text style={styles.metaPill}>{duration}</Text>
-          )}
-          {info.contentRating && (
-            <Text style={styles.metaPill}>{info.contentRating}</Text>
-          )}
+          {info.canEnableAR && <Badge label="AR" color={colors.ar} size="md" />}
+          {info.is360 && <Badge label="360°" color={colors.immersive} variant="soft" size="md" />}
+          {duration && !info.isLive && <Text style={styles.metaPill}>{duration}</Text>}
+          {info.contentRating && <Text style={styles.metaPill}>{info.contentRating}</Text>}
           {info.language && (
             <Text style={styles.metaPill}>{info.language.toUpperCase()}</Text>
+          )}
+          {info.viewCount != null && (
+            <Text style={styles.metaPill}>{fmtViews(info.viewCount)} VIEWS</Text>
           )}
         </View>
 
@@ -137,21 +363,46 @@ function DetailBody({ data }: { data: NonNullable<ReturnType<typeof useContentDe
 
         {info.subtitle ? <Text style={styles.subtitle}>{info.subtitle}</Text> : null}
 
-        {info.description && info.description !== info.title ? (
+        {info.description && info.description.length > 0 ? (
           <Text style={styles.description}>{info.description}</Text>
         ) : null}
 
-        <ActionRow item={item} accent={accent} onPlay={() => setIsPlaying(true)} />
+        {locked && <LockBanner requiredTier={info.requiredTier} reason={info.lockReason} />}
+
+        <ActionRow
+          item={item}
+          accent={accent}
+          locked={locked}
+          onPlay={startPlayback}
+          onUnlock={() => scrollRef.current?.scrollTo({ y: upsellYRef.current, animated: true })}
+        />
       </View>
 
-      {/* AR / VR placeholder — coming later */}
-      <ImmersiveTeaser accent={accent} is360={info.is360} />
+      {/* Brand experiences */}
+      {(data.brandExperiences ?? []).length > 0 && (
+        <BrandExperiencesStrip
+          experiences={data.brandExperiences ?? []}
+          onClick={ex =>
+            track({
+              type: 'ad_click',
+              contentId: item.contentId,
+              trackingId: ex.trackingId,
+              meta: { brand: ex.brandName, type: ex.type },
+            })
+          }
+        />
+      )}
+
+      {/* Live chat / room CTA */}
+      {data.liveChat?.enabled && <LiveChatCta chat={data.liveChat} contentId={item.contentId} />}
+      {info.room && <RoomCta room={info.room} contentId={item.contentId} />}
 
       {/* Context panels */}
       {(data.contextPanels ?? []).length > 0 && (
         <View style={styles.panelsBlock}>
           <Text style={styles.sectionEyebrow}>CONTEXT</Text>
           {(data.contextPanels ?? [])
+            .slice()
             .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))
             .map((panel, i) => (
               <ContextPanelView key={`${panel.panelId}-${i}`} panel={panel} />
@@ -160,15 +411,28 @@ function DetailBody({ data }: { data: NonNullable<ReturnType<typeof useContentDe
       )}
 
       {/* Premium upsell */}
-      {data.premiumUpsell?.enabled && <UpsellCard upsell={data.premiumUpsell} />}
+      {hasUpsell && (
+        <View
+          ref={upsellRef}
+          onLayout={e => {
+            upsellYRef.current = e.nativeEvent.layout.y;
+          }}
+        >
+          <UpsellCard
+            upsell={data.premiumUpsell!}
+            contentId={item.contentId}
+            highlighted={locked}
+          />
+        </View>
+      )}
 
-      <View style={{ height: 100 }} />
+      <View style={{ height: 120 }} />
     </ScrollView>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Poster + play button (pre-play)
+//  Subcomponents
 // ─────────────────────────────────────────────────────────────────────────────
 
 function PosterHero({
@@ -176,14 +440,24 @@ function PosterHero({
   accent,
   onPlay,
   is360,
+  canEnableAR,
+  locked,
 }: {
   posterUrl?: string;
   accent: string;
   onPlay: () => void;
   is360?: boolean;
+  canEnableAR?: boolean;
+  locked?: boolean;
 }) {
+  const icon = locked ? 'lock' : canEnableAR ? 'view-in-ar' : is360 ? 'vrpano' : 'play-arrow';
   return (
-    <Pressable onPress={onPlay} style={styles.poster}>
+    <Pressable
+      onPress={onPlay}
+      style={styles.poster}
+      accessibilityRole="button"
+      accessibilityLabel={locked ? 'Locked - unlock to watch' : 'Play'}
+    >
       {posterUrl ? (
         <Image
           source={{ uri: posterUrl }}
@@ -202,91 +476,99 @@ function PosterHero({
         style={StyleSheet.absoluteFill}
       />
       <View style={[styles.playButton, { backgroundColor: accent }]}>
-        <MaterialIcons
-          name={is360 ? 'vrpano' : 'play-arrow'}
-          size={36}
-          color={colors.textInverse}
-        />
+        <MaterialIcons name={icon as any} size={36} color={colors.textInverse} />
       </View>
-      {is360 && (
-        <View style={styles.is360Badge}>
-          <Text style={[styles.is360Text, { color: accent }]}>360° VIDEO</Text>
-        </View>
-      )}
+      <View style={styles.posterBadgeRow}>
+        {is360 && (
+          <View style={styles.posterBadge}>
+            <Text style={[styles.posterBadgeText, { color: colors.immersive }]}>360°</Text>
+          </View>
+        )}
+        {canEnableAR && (
+          <View style={styles.posterBadge}>
+            <Text style={[styles.posterBadgeText, { color: colors.ar }]}>AR READY</Text>
+          </View>
+        )}
+      </View>
     </Pressable>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Inline video player
-// ─────────────────────────────────────────────────────────────────────────────
-
-function InlineVideoPlayer({ uri, accent }: { uri: string; accent: string }) {
-  const [aspectHeight, setAspectHeight] = useState(220);
-
-  const player = useVideoPlayer(uri, p => {
-    p.loop = false;
-    p.play();
-  });
-
-  function onLayout(e: LayoutChangeEvent) {
-    const w = e.nativeEvent.layout.width;
-    setAspectHeight((w * 9) / 16);
-  }
-
+function LockBanner({ requiredTier, reason }: { requiredTier?: string; reason?: string | null }) {
   return (
-    <View
-      onLayout={onLayout}
-      style={[styles.videoFrame, { height: aspectHeight, borderColor: `${accent}66` }]}
-    >
-      <VideoView
-        player={player}
-        style={StyleSheet.absoluteFill}
-        contentFit="contain"
-        nativeControls
-        allowsFullscreen
-        allowsPictureInPicture
-      />
+    <View style={styles.lockBanner}>
+      <MaterialIcons name="lock" size={18} color={colors.locked} />
+      <Text style={styles.lockText}>
+        {reason ?? `Requires ${requiredTier ?? 'premium'}. Tap UNLOCK to upgrade.`}
+      </Text>
     </View>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Action row (Play, AR, VR, Share)
-// ─────────────────────────────────────────────────────────────────────────────
+function ActionRow({
+  item,
+  accent,
+  locked,
+  onPlay,
+  onUnlock,
+}: {
+  item: ContentItem;
+  accent: string;
+  locked: boolean;
+  onPlay: () => void;
+  onUnlock: () => void;
+}) {
+  const info: ContentInfo = item.info ?? {};
+  const commerce: Commerce | undefined = info.commerce;
+  const priceLabel = commerce?.priceLabel
+    ?? fmtPrice(commerce?.salePrice ?? commerce?.price, commerce?.currency);
 
-function ActionRow({ item, accent, onPlay }: { item: any; accent: string; onPlay: () => void }) {
-  const info = item.info ?? {};
   return (
     <View style={styles.actionRow}>
       <Pressable
-        style={[styles.primaryAction, { backgroundColor: accent }]}
-        onPress={onPlay}
+        accessibilityRole="button"
+        accessibilityLabel={locked ? 'Unlock' : 'Watch now'}
+        style={[styles.primaryAction, { backgroundColor: locked ? colors.locked : accent }]}
+        onPress={locked ? onUnlock : onPlay}
       >
-        <MaterialIcons name="play-arrow" size={22} color={colors.textInverse} />
-        <Text style={styles.primaryActionText}>WATCH NOW</Text>
+        <MaterialIcons
+          name={locked ? 'lock-open' : 'play-arrow'}
+          size={22}
+          color={colors.textInverse}
+        />
+        <Text style={styles.primaryActionText}>{locked ? 'UNLOCK' : 'WATCH NOW'}</Text>
       </Pressable>
 
       <View style={styles.secondaryActions}>
-        <ActionChip
-          icon="view-in-ar"
-          label="AR"
-          disabled
-          tooltip="coming soon"
-        />
-        <ActionChip
-          icon="vrpano"
-          label="VR"
-          disabled
-          tooltip="coming soon"
-        />
-        {info.commerce?.purchaseUrl && (
+        {info.canEnableAR && (
+          <ActionChip
+            icon="view-in-ar"
+            label="AR"
+            onPress={onPlay}
+            sublabel="200\" screen"
+          />
+        )}
+        {(info.is360 || info.is180) && !info.canEnableAR && (
+          <ActionChip icon="vrpano" label="VR" onPress={onPlay} sublabel="cardboard" />
+        )}
+        {commerce?.purchaseUrl && (
           <ActionChip
             icon="shopping-cart"
             label="BUY"
-            onPress={() =>
-              WebBrowser.openBrowserAsync(info.commerce.purchaseUrl).catch(() => undefined)
+            sublabel={
+              commerce.inStock === false
+                ? 'out of stock'
+                : priceLabel ?? undefined
             }
+            disabled={commerce.inStock === false}
+            onPress={() => {
+              track({
+                type: 'purchase_intent',
+                contentId: item.contentId,
+                meta: { sku: commerce.sku, brand: commerce.brand },
+              });
+              WebBrowser.openBrowserAsync(commerce.purchaseUrl!).catch(() => undefined);
+            }}
           />
         )}
       </View>
@@ -297,18 +579,20 @@ function ActionRow({ item, accent, onPlay }: { item: any; accent: string; onPlay
 function ActionChip({
   icon,
   label,
+  sublabel,
   onPress,
   disabled,
-  tooltip,
 }: {
   icon: any;
   label: string;
+  sublabel?: string;
   onPress?: () => void;
   disabled?: boolean;
-  tooltip?: string;
 }) {
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}${sublabel ? `, ${sublabel}` : ''}${disabled ? ', disabled' : ''}`}
       style={[styles.chip, disabled && { opacity: 0.45 }]}
       onPress={onPress}
       disabled={disabled}
@@ -316,43 +600,227 @@ function ActionChip({
       <MaterialIcons name={icon} size={18} color={colors.text} />
       <View>
         <Text style={styles.chipLabel}>{label}</Text>
-        {tooltip && <Text style={styles.chipTooltip}>{tooltip}</Text>}
+        {sublabel && <Text style={styles.chipTooltip}>{sublabel}</Text>}
       </View>
     </Pressable>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Immersive teaser - AR/VR coming soon
-// ─────────────────────────────────────────────────────────────────────────────
-
-function ImmersiveTeaser({ accent, is360 }: { accent: string; is360?: boolean }) {
-  if (!is360) return null;
+function QualityPicker({
+  tracks,
+  activeIdx,
+  onChange,
+}: {
+  tracks: QualityTrack[];
+  activeIdx: number;
+  onChange: (i: number) => void;
+}) {
   return (
-    <View style={[styles.teaser, { borderColor: `${accent}55` }]}>
-      <View style={styles.teaserLeft}>
-        <Text style={[styles.teaserEyebrow, { color: accent }]}>IMMERSIVE</Text>
-        <Text style={styles.teaserTitle}>Watch in AR on a 200" virtual screen</Text>
-        <Text style={styles.teaserBody}>
-          Coming to mobile in the next release. Available now on Quest.
-        </Text>
-      </View>
-      <MaterialIcons name="view-in-ar" size={40} color={accent} />
+    <View style={styles.pickerRow}>
+      <Text style={styles.pickerLabel}>QUALITY</Text>
+      {tracks.map((t, i) => (
+        <Pressable
+          key={`${t.label}-${i}`}
+          style={[styles.pickerChip, i === activeIdx && styles.pickerChipActive]}
+          onPress={() => onChange(i)}
+        >
+          <Text
+            style={[
+              styles.pickerChipText,
+              i === activeIdx && { color: colors.brand },
+            ]}
+          >
+            {t.label ?? `${t.height ?? '?'}p`}
+          </Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Premium upsell card
-// ─────────────────────────────────────────────────────────────────────────────
-
-function UpsellCard({ upsell }: { upsell: any }) {
+function CaptionPicker({
+  tracks,
+  active,
+  onChange,
+}: {
+  tracks: CaptionTrack[];
+  active: string | null;
+  onChange: (lang: string | null) => void;
+}) {
   return (
-    <View style={styles.upsell}>
+    <View style={styles.pickerRow}>
+      <Text style={styles.pickerLabel}>CC</Text>
+      <Pressable
+        style={[styles.pickerChip, active === null && styles.pickerChipActive]}
+        onPress={() => onChange(null)}
+      >
+        <Text style={[styles.pickerChipText, active === null && { color: colors.brand }]}>OFF</Text>
+      </Pressable>
+      {tracks.map((t, i) => (
+        <Pressable
+          key={`${t.lang}-${i}`}
+          style={[styles.pickerChip, active === t.lang && styles.pickerChipActive]}
+          onPress={() => onChange(t.lang ?? null)}
+        >
+          <Text
+            style={[
+              styles.pickerChipText,
+              active === t.lang && { color: colors.brand },
+            ]}
+          >
+            {t.label ?? t.lang?.toUpperCase() ?? '??'}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function AdBanner({ slot }: { slot?: AdVideoSlot }) {
+  if (!slot) return null;
+  const c = slot.creative;
+  return (
+    <View style={styles.adBanner}>
+      <MaterialIcons name="info-outline" size={14} color={colors.textInverse} />
+      <Text style={styles.adBannerText}>
+        AD · {c?.advertiserName ?? 'Sponsor'}
+        {slot.skippable && slot.skipAfterSec
+          ? `  ·  skippable in ${slot.skipAfterSec}s`
+          : ''}
+      </Text>
+    </View>
+  );
+}
+
+function BrandExperiencesStrip({
+  experiences,
+  onClick,
+}: {
+  experiences: BrandExperience[];
+  onClick: (ex: BrandExperience) => void;
+}) {
+  return (
+    <View style={styles.brandStrip}>
+      <Text style={styles.sectionEyebrow}>BRAND EXPERIENCES</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: spacing.l, gap: spacing.m }}
+      >
+        {experiences.map((ex, i) => (
+          <Pressable
+            key={`${ex.brandName}-${i}`}
+            style={[
+              styles.brandCard,
+              { borderColor: ex.accentColorHex ?? colors.border },
+            ]}
+            onPress={() => {
+              onClick(ex);
+              if (ex.ctaUrl) WebBrowser.openBrowserAsync(ex.ctaUrl).catch(() => undefined);
+            }}
+          >
+            {ex.overlayImageUrl ? (
+              <Image
+                source={{ uri: ex.overlayImageUrl }}
+                style={styles.brandImg}
+                contentFit="cover"
+              />
+            ) : (
+              <View style={[styles.brandImg, { backgroundColor: ex.accentColorHex ?? colors.surface }]} />
+            )}
+            <Text style={styles.brandName}>{ex.brandName}</Text>
+            {ex.ctaLabel && (
+              <Text style={[styles.brandCta, { color: ex.accentColorHex ?? colors.brand }]}>
+                {ex.ctaLabel}
+              </Text>
+            )}
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+function LiveChatCta({ chat, contentId }: { chat: LiveChatPayload; contentId?: string }) {
+  return (
+    <Pressable
+      style={styles.liveCta}
+      onPress={() => {
+        track({ type: 'panel_open', contentId, meta: { panel: 'live_chat', provider: chat.provider } });
+        // Real chat view goes here. For now, mark intent.
+      }}
+    >
+      <MaterialIcons name="chat" size={20} color={colors.live} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.liveCtaTitle}>JOIN LIVE CHAT</Text>
+        <Text style={styles.liveCtaSub}>
+          {chat.currentViewers ? `${chat.currentViewers} watching` : 'Join the conversation'}
+        </Text>
+      </View>
+      <MaterialIcons name="arrow-forward" size={20} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
+function RoomCta({ room, contentId }: { room: RoomInfo; contentId?: string }) {
+  return (
+    <Pressable
+      style={styles.liveCta}
+      onPress={() => {
+        track({
+          type: 'panel_open',
+          contentId,
+          meta: { panel: 'watch_together', roomId: room.roomId, shareCode: room.shareCode },
+        });
+        if (room.joinUrl) WebBrowser.openBrowserAsync(room.joinUrl).catch(() => undefined);
+      }}
+    >
+      <MaterialIcons name="meeting-room" size={20} color={colors.brand} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.liveCtaTitle}>WATCH TOGETHER</Text>
+        <Text style={styles.liveCtaSub}>
+          {room.currentParticipants ?? 0}
+          {room.maxParticipants ? ` / ${room.maxParticipants}` : ''}
+          {' '}
+          in {room.hostName ? `${room.hostName}'s room` : 'this room'}
+        </Text>
+      </View>
+      <MaterialIcons name="arrow-forward" size={20} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
+function UpsellCard({
+  upsell,
+  contentId,
+  highlighted,
+}: {
+  upsell: PremiumUpsell;
+  contentId?: string;
+  highlighted: boolean;
+}) {
+  useEffect(() => {
+    track({ type: 'upsell_impression', contentId, meta: { highlighted } });
+  }, [contentId, highlighted]);
+
+  const priceLabel = fmtPrice(upsell.monthlyPrice, upsell.currency ?? 'USD');
+
+  return (
+    <View
+      style={[
+        styles.upsell,
+        highlighted && { borderColor: colors.brandHi, shadowColor: colors.brand },
+      ]}
+    >
       <Text style={styles.upsellEyebrow}>PREMIUM</Text>
       <Text style={styles.upsellTitle}>{upsell.title}</Text>
+      {priceLabel && (
+        <Text style={[styles.upsellTitle, { color: colors.brand, fontSize: sizes.l }]}>
+          {priceLabel} / month
+        </Text>
+      )}
       <Text style={styles.upsellBody}>{upsell.bodyText}</Text>
-      {(upsell.bulletPoints ?? []).slice(0, 3).map((b: string, i: number) => (
+      {(upsell.bulletPoints ?? []).slice(0, 4).map((b, i) => (
         <View key={i} style={styles.upsellBullet}>
           <MaterialIcons name="check" size={16} color={colors.brand} />
           <Text style={styles.upsellBulletText}>{b}</Text>
@@ -360,22 +828,42 @@ function UpsellCard({ upsell }: { upsell: any }) {
       ))}
       <Pressable
         style={styles.upsellCta}
-        onPress={() =>
-          upsell.ctaUrl &&
-          WebBrowser.openBrowserAsync(upsell.ctaUrl).catch(() => undefined)
-        }
+        onPress={() => {
+          track({ type: 'upsell_click', contentId });
+          if (upsell.ctaUrl) WebBrowser.openBrowserAsync(upsell.ctaUrl).catch(() => undefined);
+        }}
       >
         <Text style={styles.upsellCtaText}>{upsell.ctaLabel ?? 'START FREE TRIAL'}</Text>
       </Pressable>
+      {upsell.dismissLabel && (
+        <Pressable
+          onPress={() =>
+            track({ type: 'upsell_dismiss', contentId })
+          }
+        >
+          <Text style={styles.upsellDismiss}>{upsell.dismissLabel}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  Utils
+// ─────────────────────────────────────────────────────────────────────────────
+
+function fmtViews(n: number): string {
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+  return String(n);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Styles
+// ─────────────────────────────────────────────────────────────────────────────
+
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.void,
-  },
+  root: { flex: 1, backgroundColor: colors.void },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -391,11 +879,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.glassLight,
   },
-  scroll: {
-    paddingBottom: spacing.xxxl,
-  },
+  scroll: { paddingBottom: spacing.xxxl },
 
-  // Poster
   poster: {
     height: 260,
     marginHorizontal: spacing.l,
@@ -417,30 +902,21 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 8,
   },
-  is360Badge: {
+  posterBadgeRow: {
     position: 'absolute',
     bottom: spacing.m,
     right: spacing.m,
+    flexDirection: 'row',
+    gap: spacing.s,
+  },
+  posterBadge: {
     backgroundColor: colors.scrim,
     paddingHorizontal: spacing.s,
     paddingVertical: 4,
     borderRadius: radius.sm,
   },
-  is360Text: {
-    fontSize: sizes.xs,
-    ...typography.eyebrow,
-  },
+  posterBadgeText: { fontSize: sizes.xs, ...typography.eyebrow },
 
-  // Video
-  videoFrame: {
-    marginHorizontal: spacing.l,
-    backgroundColor: '#000',
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-
-  // Meta
   metaBlock: {
     paddingHorizontal: spacing.l,
     paddingTop: spacing.l,
@@ -450,6 +926,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.s,
+    flexWrap: 'wrap',
   },
   metaPill: {
     color: colors.textMuted,
@@ -468,11 +945,7 @@ const styles = StyleSheet.create({
     ...typography.display,
     marginTop: spacing.s,
   },
-  subtitle: {
-    color: colors.textMuted,
-    fontSize: sizes.m,
-    ...typography.body,
-  },
+  subtitle: { color: colors.textMuted, fontSize: sizes.m, ...typography.body },
   description: {
     color: colors.textMuted,
     fontSize: sizes.m,
@@ -481,11 +954,21 @@ const styles = StyleSheet.create({
     ...typography.body,
   },
 
-  // Actions
-  actionRow: {
-    marginTop: spacing.l,
-    gap: spacing.m,
+  lockBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.s,
+    backgroundColor: `${colors.locked}1A`,
+    borderWidth: 1,
+    borderColor: `${colors.locked}55`,
+    paddingHorizontal: spacing.m,
+    paddingVertical: spacing.s,
+    borderRadius: radius.md,
+    marginTop: spacing.s,
   },
+  lockText: { color: colors.text, fontSize: sizes.s, flex: 1 },
+
+  actionRow: { marginTop: spacing.l, gap: spacing.m },
   primaryAction: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -499,10 +982,7 @@ const styles = StyleSheet.create({
     fontSize: sizes.m,
     ...typography.eyebrow,
   },
-  secondaryActions: {
-    flexDirection: 'row',
-    gap: spacing.s,
-  },
+  secondaryActions: { flexDirection: 'row', gap: spacing.s, flexWrap: 'wrap' },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -514,54 +994,89 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.s,
     borderRadius: radius.md,
     flex: 1,
+    minWidth: '30%',
     justifyContent: 'center',
   },
-  chipLabel: {
-    color: colors.text,
-    fontSize: sizes.s,
-    ...typography.eyebrow,
-  },
-  chipTooltip: {
-    color: colors.textDim,
-    fontSize: 9,
-    ...typography.eyebrow,
-  },
+  chipLabel: { color: colors.text, fontSize: sizes.s, ...typography.eyebrow },
+  chipTooltip: { color: colors.textDim, fontSize: 9, ...typography.eyebrow },
 
-  // Teaser
-  teaser: {
-    marginTop: spacing.xl,
-    marginHorizontal: spacing.l,
-    padding: spacing.l,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    backgroundColor: colors.ink,
+  pickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.l,
+    gap: spacing.s,
+    paddingHorizontal: spacing.l,
+    marginTop: spacing.m,
+    flexWrap: 'wrap',
   },
-  teaserLeft: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  teaserEyebrow: {
+  pickerLabel: {
+    color: colors.textDim,
     fontSize: sizes.xs,
     ...typography.eyebrow,
   },
-  teaserTitle: {
-    color: colors.text,
-    fontSize: sizes.l,
-    ...typography.bodyStrong,
+  pickerChip: {
+    paddingHorizontal: spacing.m,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
-  teaserBody: {
+  pickerChipActive: { borderColor: colors.brand, backgroundColor: `${colors.brand}1A` },
+  pickerChipText: {
     color: colors.textMuted,
-    fontSize: sizes.s,
-    ...typography.body,
+    fontSize: sizes.xs,
+    ...typography.eyebrow,
   },
 
-  // Panels
-  panelsBlock: {
-    marginTop: spacing.xl,
+  adBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.s,
+    backgroundColor: colors.brand,
+    paddingHorizontal: spacing.m,
+    paddingVertical: 6,
+    marginHorizontal: spacing.l,
+    borderTopLeftRadius: radius.md,
+    borderTopRightRadius: radius.md,
   },
+  adBannerText: { color: colors.textInverse, fontSize: sizes.xs, ...typography.eyebrow },
+
+  brandStrip: { marginTop: spacing.xl },
+  brandCard: {
+    width: 180,
+    backgroundColor: colors.ink,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+    padding: spacing.m,
+    gap: spacing.xs,
+  },
+  brandImg: { width: '100%', height: 100, borderRadius: radius.sm },
+  brandName: {
+    color: colors.text,
+    fontSize: sizes.m,
+    ...typography.bodyStrong,
+    marginTop: spacing.s,
+  },
+  brandCta: { fontSize: sizes.xs, ...typography.eyebrow },
+
+  liveCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.m,
+    marginHorizontal: spacing.l,
+    marginTop: spacing.l,
+    paddingHorizontal: spacing.m,
+    paddingVertical: spacing.m,
+    borderRadius: radius.md,
+    backgroundColor: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  liveCtaTitle: { color: colors.text, fontSize: sizes.s, ...typography.eyebrow },
+  liveCtaSub: { color: colors.textMuted, fontSize: sizes.s },
+
+  panelsBlock: { marginTop: spacing.xl },
   sectionEyebrow: {
     color: colors.textDim,
     fontSize: sizes.xs,
@@ -570,7 +1085,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.m,
   },
 
-  // Upsell
   upsell: {
     marginTop: spacing.xl,
     marginHorizontal: spacing.l,
@@ -581,31 +1095,16 @@ const styles = StyleSheet.create({
     borderColor: colors.brand,
     gap: spacing.s,
   },
-  upsellEyebrow: {
-    color: colors.brand,
-    fontSize: sizes.xs,
-    ...typography.eyebrow,
-  },
-  upsellTitle: {
-    color: colors.text,
-    fontSize: sizes.xl,
-    ...typography.title,
-  },
+  upsellEyebrow: { color: colors.brand, fontSize: sizes.xs, ...typography.eyebrow },
+  upsellTitle: { color: colors.text, fontSize: sizes.xl, ...typography.title },
   upsellBody: {
     color: colors.textMuted,
     fontSize: sizes.s,
     ...typography.body,
     marginBottom: spacing.s,
   },
-  upsellBullet: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.s,
-  },
-  upsellBulletText: {
-    color: colors.text,
-    fontSize: sizes.s,
-  },
+  upsellBullet: { flexDirection: 'row', alignItems: 'center', gap: spacing.s },
+  upsellBulletText: { color: colors.text, fontSize: sizes.s },
   upsellCta: {
     marginTop: spacing.m,
     backgroundColor: colors.brand,
@@ -616,6 +1115,12 @@ const styles = StyleSheet.create({
   upsellCtaText: {
     color: colors.textInverse,
     ...typography.eyebrow,
+    fontSize: sizes.s,
+  },
+  upsellDismiss: {
+    color: colors.textDim,
+    textAlign: 'center',
+    marginTop: spacing.s,
     fontSize: sizes.s,
   },
 });

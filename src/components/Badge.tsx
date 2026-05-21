@@ -21,10 +21,8 @@ export function Badge({
       : variant === 'soft'
       ? `${color}33`
       : 'transparent';
-  const fg =
-    variant === 'solid' ? colors.textInverse : color;
-  const border =
-    variant === 'outline' ? color : 'transparent';
+  const fg = variant === 'solid' ? colors.textInverse : color;
+  const border = variant === 'outline' ? color : 'transparent';
 
   return (
     <View
@@ -41,10 +39,7 @@ export function Badge({
       <Text
         style={[
           styles.label,
-          {
-            color: fg,
-            fontSize: isSm ? sizes.xs : sizes.s,
-          },
+          { color: fg, fontSize: isSm ? sizes.xs : sizes.s },
         ]}
       >
         {label}
@@ -59,7 +54,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     borderWidth: 1,
   },
-  label: {
-    ...typography.eyebrow,
-  },
+  label: { ...typography.eyebrow },
 });

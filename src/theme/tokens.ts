@@ -2,42 +2,43 @@
  * Immerzap design tokens.
  *
  * Aesthetic direction: editorial-techno. Deep midnight base, electric accents,
- * generous monospace numerals, tight tracking on labels. Inspired by sports
- * broadcasting graphics + premium streaming apps.
+ * generous monospace numerals, tight tracking on labels.
  */
 
 export const colors = {
   // Base
-  void: '#06070C',          // pitch background
-  ink: '#0C0E15',           // panel background
-  surface: '#141826',       // elevated panel
-  surfaceHi: '#1B2031',     // hover / pressed
+  void: '#06070C',
+  ink: '#0C0E15',
+  surface: '#141826',
+  surfaceHi: '#1B2031',
   border: '#222839',
   borderHi: '#2E364B',
 
   // Text
-  text: '#F1F3F8',          // primary
-  textMuted: '#9097AB',     // secondary
-  textDim: '#5C6378',       // tertiary / disabled
+  text: '#F1F3F8',
+  textMuted: '#9097AB',
+  textDim: '#5C6378',
   textInverse: '#06070C',
 
   // Brand
-  brand: '#5B8BFF',         // primary accent (matches shop panel color)
+  brand: '#5B8BFF',
   brandHi: '#7BA1FF',
   brandLo: '#3B6FE8',
 
   // Semantic accents
-  live: '#FF3B57',          // live red
-  vod: '#F5A623',           // VOD orange
-  immersive: '#A56BFF',     // 360 / VR purple
-  win: '#23E37D',           // wins / positive odds
-  loss: '#FF5870',          // losses
-  fantasy: '#FF6F00',       // DFS orange
-  predict: '#7C4DFF',       // predict purple
-  betting: '#00C853',       // betting green
+  live: '#FF3B57',
+  vod: '#F5A623',
+  immersive: '#A56BFF',
+  ar: '#00E0C7',
+  win: '#23E37D',
+  loss: '#FF5870',
+  fantasy: '#FF6F00',
+  predict: '#7C4DFF',
+  betting: '#00C853',
   warning: '#FFBF47',
+  locked: '#FFBF47',
 
-  // Tints (transparent over surface)
+  // Tints
   scrim: 'rgba(6, 7, 12, 0.72)',
   scrimSoft: 'rgba(6, 7, 12, 0.5)',
   glassLight: 'rgba(255, 255, 255, 0.04)',
@@ -64,19 +65,16 @@ export const spacing = {
 } as const;
 
 export const typography = {
-  // Display: editorial heading
   display: {
     fontFamily: 'System',
     fontWeight: '800' as const,
     letterSpacing: -0.5,
   },
-  // Title: section headers
   title: {
     fontFamily: 'System',
     fontWeight: '700' as const,
     letterSpacing: -0.2,
   },
-  // Body
   body: {
     fontFamily: 'System',
     fontWeight: '500' as const,
@@ -85,14 +83,12 @@ export const typography = {
     fontFamily: 'System',
     fontWeight: '600' as const,
   },
-  // Eyebrow / chip / all-caps label
   eyebrow: {
     fontFamily: 'System',
     fontWeight: '700' as const,
     letterSpacing: 1.4,
     textTransform: 'uppercase' as const,
   },
-  // Monospace numerals (odds, scores, durations)
   mono: {
     fontFamily: 'Courier',
     fontWeight: '700' as const,
@@ -127,20 +123,32 @@ export const shadows = {
   },
 } as const;
 
-/** Map ContentInfo flags → accent color for badges, glows, etc. */
+/**
+ * Pick an accent color for a piece of content.
+ * Schema-supplied `badgeColor` wins; otherwise derive from flags/label.
+ */
 export function accentForContent(opts: {
   isLive?: boolean;
   is360?: boolean;
+  canEnableAR?: boolean;
   badgeLabel?: string;
+  badgeColor?: string;
 }): string {
+  if (opts.badgeColor && /^#?[0-9a-fA-F]{3,8}$/.test(opts.badgeColor)) {
+    return opts.badgeColor.startsWith('#') ? opts.badgeColor : `#${opts.badgeColor}`;
+  }
   if (opts.isLive) return colors.live;
+  if (opts.canEnableAR) return colors.ar;
   if (opts.is360 || opts.badgeLabel === '360°') return colors.immersive;
-  if (opts.badgeLabel === 'NEW') return colors.brand;
-  if (opts.badgeLabel === 'DFS') return colors.fantasy;
-  if (opts.badgeLabel === 'ODDS') return colors.betting;
-  if (opts.badgeLabel === 'WIN') return colors.predict;
-  if (opts.badgeLabel === 'VOD') return colors.vod;
-  return colors.brand;
+  switch (opts.badgeLabel) {
+    case 'NEW': return colors.brand;
+    case 'DFS': return colors.fantasy;
+    case 'ODDS': return colors.betting;
+    case 'WIN': return colors.predict;
+    case 'VOD': return colors.vod;
+    case 'AR': return colors.ar;
+    default: return colors.brand;
+  }
 }
 
 /** Format seconds → "12:34" / "1:23:45" */
@@ -151,4 +159,14 @@ export function fmtDuration(seconds?: number): string | null {
   const s = Math.floor(seconds % 60);
   if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+/** Format a Commerce price + currency to display string. */
+export function fmtPrice(price?: number, currency = 'USD'): string | null {
+  if (price == null || !isFinite(price)) return null;
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(price);
+  } catch {
+    return `${currency} ${price.toFixed(2)}`;
+  }
 }

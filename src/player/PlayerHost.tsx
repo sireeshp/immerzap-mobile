@@ -1,0 +1,153 @@
+/**
+ * Single entry point for any kind of playback. Resolves PlayerKind from
+ * ContentInfo (with optional user override) and mounts the right renderer.
+ *
+ * AR modes intentionally render a "coming soon" card for now — when Viro is
+ * added these branches swap to PlayerARGiant / PlayerARTable / etc.
+ */
+
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
+import { resolvePlayer, availableModes, type PlayerKind } from './resolvePlayer';
+import { PlayerFlat } from './PlayerFlat';
+import { PlayerImmersive, type ImmersiveEvent } from './PlayerImmersive';
+import type { ContentInfo } from '@/types/content';
+import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+
+interface Props {
+  info: ContentInfo;
+  uri: string;
+  accent?: string;
+  onEvent?: (e: ImmersiveEvent) => void;
+}
+
+const MODE_LABELS: Record<PlayerKind, string> = {
+  flat: '2D',
+  sphere360: '360°',
+  sphere180: '180°',
+  cubemap: 'CUBE',
+  stereo_tb: 'STEREO',
+  stereo_sbs: 'STEREO',
+  ar_giant: 'AR 200"',
+  ar_palm: 'AR PALM',
+  ar_table: 'AR TABLE',
+  ar_drop: 'AR DROP',
+};
+
+export function PlayerHost({ info, uri, accent = colors.brand, onEvent }: Props) {
+  const { width } = useWindowDimensions();
+  const [override, setOverride] = useState<PlayerKind | undefined>();
+  const resolved = useMemo(() => resolvePlayer(info, { override }), [info, override]);
+  const modes = useMemo(() => availableModes(info), [info]);
+
+  const isImmersive = ['sphere360', 'sphere180', 'cubemap', 'stereo_tb', 'stereo_sbs'].includes(resolved);
+  const isAR = resolved.startsWith('ar_');
+
+  // Aspect from window. Immersive player wants a generous 16:9 box.
+  const h = Math.round(((width - 32) * 9) / 16);
+
+  return (
+    <View>
+      {isAR ? (
+        <ARComingSoon mode={resolved as PlayerKind} accent={accent} />
+      ) : isImmersive ? (
+        <PlayerImmersive
+          info={info}
+          uri={uri}
+          mode={resolved as any}
+          height={h}
+          onEvent={onEvent}
+        />
+      ) : (
+        <PlayerFlat uri={uri} accent={accent} onEvent={onEvent} />
+      )}
+
+      {modes.length > 1 && (
+        <View style={styles.modeRow}>
+          {modes.map(m => {
+            const active = m === resolved;
+            return (
+              <Pressable
+                key={m}
+                onPress={() => setOverride(m)}
+                style={[
+                  styles.modeChip,
+                  active && { borderColor: accent, backgroundColor: `${accent}22` },
+                ]}
+              >
+                <Text style={[styles.modeChipText, active && { color: accent }]}>
+                  {MODE_LABELS[m]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function ARComingSoon({ mode, accent }: { mode: PlayerKind; accent: string }) {
+  const label =
+    mode === 'ar_giant'
+      ? '200" AR cinema'
+      : mode === 'ar_table'
+      ? 'Watch on your table'
+      : mode === 'ar_palm'
+      ? 'Watch on your palm'
+      : 'AR experience';
+  return (
+    <View style={[styles.arCard, { borderColor: `${accent}66` }]}>
+      <MaterialIcons name="view-in-ar" size={36} color={accent} />
+      <Text style={[styles.arTitle, { color: accent }]}>{label}</Text>
+      <Text style={styles.arBody}>
+        Available in the next release. Tap a different mode below to watch now.
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  modeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.s,
+    paddingHorizontal: spacing.l,
+    marginTop: spacing.m,
+  },
+  modeChip: {
+    paddingHorizontal: spacing.m,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  modeChipText: {
+    color: colors.textMuted,
+    fontSize: sizes.xs,
+    ...typography.eyebrow,
+  },
+  arCard: {
+    marginHorizontal: spacing.l,
+    padding: spacing.l,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    gap: spacing.s,
+    minHeight: 220,
+    justifyContent: 'center',
+  },
+  arTitle: {
+    fontSize: sizes.l,
+    ...typography.title,
+  },
+  arBody: {
+    color: colors.textMuted,
+    fontSize: sizes.s,
+    textAlign: 'center',
+    ...typography.body,
+  },
+});

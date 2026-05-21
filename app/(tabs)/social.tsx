@@ -1,5 +1,13 @@
+import { useLayout } from '@/api/client';
 import { ContainerScreen } from '@/screens/ContainerScreen';
 
 export default function SocialTab() {
-  return <ContainerScreen containerId="container_social" title="Social" />;
+  const { data } = useLayout();
+  const item = data?.navigation?.items?.find(i => i.itemId === 'nav_social');
+  return (
+    <ContainerScreen
+      containerId={item?.containerId ?? 'container_social'}
+      title={item?.label ?? 'Social'}
+    />
+  );
 }
