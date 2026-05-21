@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "Immerzap",
+    "slug": "immerzap-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "immerzap",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": false,
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#06070C"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.immerzap.mobile"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#06070C"
+      },
+      "package": "com.immerzap.mobile"
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-video",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "backgroundColor": "#06070C",
+          "imageWidth": 200
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "apiBaseUrl": "https://immerzap-api-196947594622.us-central1.run.app/api",
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "f3c6f5f3-c0f6-4690-ac8c-d2d02af9acc0"
+      }
+    }
+  }
+}

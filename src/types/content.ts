@@ -1,0 +1,439 @@
+/**
+ * TypeScript mirrors of content_schemas.py / Immerzap AppModels.cs.
+ *
+ * Permissive on purpose: every field is optional and we keep [key: string]: any
+ * on the open containers so unknown server keys don't blow up the client.
+ */
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  PRIMITIVES
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Vec3 {
+  x?: number;
+  y?: number;
+  z?: number;
+}
+
+export interface SpawnPoint {
+  x?: number;
+  y?: number;
+  z?: number;
+  yaw?: number;
+}
+
+export interface Skybox {
+  primaryUrl?: string;
+  format?: string;
+  fallbackUrls?: string[];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  ENVIRONMENT
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Environment {
+  environmentId?: string;
+  type?: string;
+  name?: string;
+  format?: string;
+  intensity?: number;
+  rotationY?: number;
+  thumbnailUrl?: string;
+  primaryUrl?: string;
+  skybox?: Skybox;
+  [key: string]: any;
+}
+
+export interface DefaultEnvironment {
+  environmentId?: string;
+  format?: string;
+  environmentLoadUrl?: string;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  APP LAYOUT
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface NavItem {
+  itemId?: string;
+  label?: string;
+  iconName?: string;
+  containerId?: string;
+  containerDataUrl?: string;
+  badgeCount?: string | number | null;
+  isHighlighted?: boolean;
+  action?: string;
+}
+
+export interface NavigationSchema {
+  dockType?: string;
+  items?: NavItem[];
+}
+
+export interface ContainerRef {
+  containerId?: string;
+  title?: string;
+  layoutHint?: string;
+  dataUrl?: string;
+  environmentId?: string;
+  environmentLoadUrl?: string;
+  format?: string;
+}
+
+export interface AppLayout {
+  layoutId?: string;
+  schemaVersion?: string;
+  userId?: string;
+  userRegion?: string;
+  userTier?: string;
+  userAgeVerified?: number;
+  navigation?: NavigationSchema;
+  containers?: ContainerRef[];
+  defaultEnvironment?: DefaultEnvironment;
+  environments?: Environment[];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  SHARED SUB-OBJECTS
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface QualityTrack {
+  label?: string;
+  url?: string;
+  bitrate?: number;
+}
+
+export interface CaptionTrack {
+  lang?: string;
+  label?: string;
+  url?: string;
+}
+
+export interface LiveFeed {
+  feedId?: string;
+  label?: string;
+  url?: string;
+  quality?: string;
+  lang?: string;
+  isDefault?: boolean;
+}
+
+export interface Team {
+  teamId?: string;
+  name?: string;
+  shortName?: string;
+  logoUrl?: string;
+  avatarUrl?: string;
+  primaryColor?: string;
+  secondaryColor?: string;
+  score?: string;
+  isHome?: boolean;
+}
+
+export interface StatEntry {
+  label?: string;
+  value?: string;
+}
+
+export interface Variant {
+  variantId?: string;
+  sku?: string;
+  size?: string;
+  color?: string;
+  name?: string;
+  retailPrice?: string;
+  salePrice?: number;
+  currency?: string;
+  purchaseUrl?: string;
+  available?: boolean;
+  stockCount?: number;
+}
+
+export interface Commerce {
+  price?: number;
+  salePrice?: number;
+  currency?: string;
+  purchaseUrl?: string;
+  checkoutType?: string;
+  inStock?: boolean;
+  stockCount?: number;
+  sku?: string;
+  brand?: string;
+  teamId?: string;
+  artistId?: string;
+  badge?: string;
+  imageUrls?: string[];
+  variants?: Variant[];
+  priceLabel?: string;
+  variantCount?: number;
+}
+
+export interface RoomInfo {
+  roomId?: string;
+  shareCode?: string;
+  hostName?: string;
+  joinUrl?: string;
+  shareUrl?: string;
+  maxParticipants?: number;
+  currentParticipants?: number;
+  isPublic?: boolean;
+  supportsVideo?: boolean;
+  supportsAudio?: boolean;
+  supportsChat?: boolean;
+  supportsReactions?: boolean;
+}
+
+export interface ThirdParty {
+  provider?: string;
+  feedUrl?: string;
+  webViewUrl?: string;
+  uiComponent?: string;
+  refreshSecs?: number;
+  affiliateCode?: string;
+}
+
+export interface BettingMarket {
+  marketId?: string;
+  marketType?: string;
+  label?: string;
+  odds?: string;
+  oddsFormat?: string;
+  actionUrl?: string;
+  isSuspended?: boolean;
+}
+
+export interface BettingPayload {
+  enabled?: boolean;
+  refreshSec?: number;
+  provider?: string;
+  match?: string;
+  sport?: string;
+  webViewUrl?: string;
+  useNativeUi?: boolean;
+  affiliateCode?: string;
+  footer?: string;
+  trackingId?: string;
+  markets?: BettingMarket[];
+}
+
+export interface ScoreLine {
+  home?: string;
+  away?: string;
+  homeScore?: number;
+  awayScore?: number;
+  period?: string;
+  clock?: string;
+  isLive?: boolean;
+}
+
+export interface StatsPayload {
+  enabled?: boolean;
+  refreshSec?: number;
+  provider?: string;
+  matchId?: string;
+  sport?: string;
+  scoreline?: ScoreLine;
+  teamStats?: any[];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  CONTENT INFO / ITEM / MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface ContentInfo {
+  // Display
+  title?: string;
+  subtitle?: string;
+  description?: string;
+  thumbnailUrl?: string;
+  posterUrl?: string;
+  badgeLabel?: string;
+  badgeColor?: string;
+
+  detailId?: string;
+  primaryUrl?: string;
+  actionUrl?: string;
+
+  // Flags
+  isLive?: boolean;
+  is360?: boolean;
+  is180?: boolean;
+  isSpatial?: boolean;
+  isScene?: boolean;
+  isEnvironment?: boolean;
+  isLocked?: boolean;
+  lockReason?: string | null;
+  requiredTier?: string;
+
+  // Metadata
+  viewCount?: number;
+  durationSec?: number;
+  contentRating?: string;
+  reviewScore?: number;
+  language?: string;
+  liveViewers?: string | number;
+
+  // Sports
+  sport?: string;
+  league?: string;
+  teams?: Team[];
+
+  // Video
+  projection?: string;
+  qualityProfile?: string;
+  qualities?: QualityTrack[];
+  captionTracks?: CaptionTrack[];
+  feeds?: LiveFeed[];
+  isDrm?: boolean;
+  liveTranslationEnabled?: boolean;
+  availableLanguages?: string[];
+
+  // Embedded payloads
+  commerce?: Commerce;
+  betting?: BettingPayload;
+  stats?: StatsPayload;
+  room?: RoomInfo;
+  thirdParty?: ThirdParty;
+
+  [key: string]: any;
+}
+
+export interface ContentItem {
+  contentId?: string;
+  contentType?: string;
+  moduleId?: string;
+  moduleType?: string;
+  info?: ContentInfo;
+}
+
+export interface ContainerModule {
+  moduleId?: string;
+  moduleType?: string;
+  title?: string;
+  items?: ContentItem[];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  CONTAINER
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface ContainerResponse {
+  containerId?: string;
+  title?: string;
+  containerScope?: string;
+  autoCloseWithVideo?: boolean;
+  modules?: ContainerModule[];
+  featured?: ContentItem;
+  emptyMessage?: string;
+  nextPageUrl?: string;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  CONTENT DETAIL
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface PanelHeaderButtons {
+  showClose?: boolean;
+  showMinimize?: boolean;
+  showResize?: boolean;
+  showMove?: boolean;
+  showPin?: boolean;
+}
+
+export interface ContextPanel {
+  panelId?: string;
+  panelType?: string;
+  title?: string;
+  iconName?: string;
+  badge?: string;
+  badgeColor?: string;
+  priority?: number;
+  isDefault?: boolean;
+  autoClose?: string;
+  refreshSec?: number;
+  uiComponent?: string;
+  dataUrl?: string;
+  payload?: any;
+  defaultDisplay?: string;
+  defaultSize?: string;
+  headerButtons?: PanelHeaderButtons;
+  preferredSide?: string;
+}
+
+export interface AdCreative {
+  type?: string;
+  advertiserName?: string;
+  ctaUrl?: string;
+  ctaLabel?: string;
+  trackingId?: string;
+  impressionUrl?: string;
+  adUnitPath?: string;
+}
+
+export interface AdVideoSlot {
+  creative?: AdCreative;
+  videoUrl?: string;
+  durationSec?: number;
+  skippable?: boolean;
+  skipAfterSec?: number;
+  atSec?: number;
+}
+
+export interface AdSchedule {
+  enabled?: boolean;
+  preroll?: AdVideoSlot;
+  midrolls?: AdVideoSlot[];
+  frequencyCaps?: {
+    maxAdsPerSession?: number;
+    minSecsBetweenAds?: number;
+    maxMidrollsPerVideo?: number;
+  };
+}
+
+export interface BrandExperience {
+  type?: string;
+  brandName?: string;
+  accentColorHex?: string;
+  skyboxUrl?: string;
+  overlayImageUrl?: string;
+  objectUrl?: string;
+  ctaUrl?: string;
+  ctaLabel?: string;
+  durationSec?: number;
+  dismissible?: boolean;
+  trackingId?: string;
+  impressionUrl?: string;
+}
+
+export interface PremiumUpsell {
+  enabled?: boolean;
+  title?: string;
+  bodyText?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  dismissLabel?: string;
+  monthlyPrice?: number;
+  annualPrice?: number;
+  currency?: string;
+  trialPeriod?: string;
+  showAfterSec?: number;
+  bulletPoints?: string[];
+}
+
+export interface LiveChatPayload {
+  enabled?: boolean;
+  roomId?: string;
+  provider?: string;
+  currentViewers?: number;
+}
+
+export interface ContentDetail {
+  detailId?: string;
+  item?: ContentItem;
+  contextPanels?: ContextPanel[];
+  adSchedule?: AdSchedule;
+  brandExperiences?: BrandExperience[];
+  premiumUpsell?: PremiumUpsell;
+  liveChat?: LiveChatPayload | null;
+}
