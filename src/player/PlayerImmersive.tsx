@@ -8,9 +8,14 @@
  * first time. Make sure `NSMotionUsageDescription` is in Info.plist.
  */
 
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { File } from 'expo-file-system';
+import { downloadsDir } from '@/downloads/offline';
 import { StyleSheet, View } from 'react-native';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { WebView as RNWebView, type WebViewMessageEvent } from 'react-native-webview';
+
+// react-native-webview 14 types don't resolve against RN 0.88 JSX typings yet.
+const WebView = RNWebView as unknown as React.ComponentType<React.ComponentProps<typeof RNWebView> & { ref?: React.Ref<RNWebView> }>;
 import * as WebBrowser from 'expo-web-browser';
 import { buildImmersiveHtml } from './buildImmersiveHtml';
 import type { PlayerKind } from './resolvePlayer';
@@ -37,15 +42,18 @@ interface Props {
   mode: Extract<PlayerKind, 'sphere360' | 'sphere180' | 'cubemap' | 'stereo_tb' | 'stereo_sbs'>;
   height: number;
   onEvent?: (e: ImmersiveEvent) => void;
+  /** In a watch party: follow the host's play state and position. */
+  sync?: { playing: boolean; positionSec?: number };
 }
 
-export function PlayerImmersive({ info, uri, mode, height, onEvent }: Props) {
-  const ref = useRef<WebView>(null);
+export function PlayerImmersive({ info, uri, mode, height, onEvent, sync }: Props) {
+  const ref = useRef<RNWebView>(null);
   const isImage = useMemo(
     () => /\.(jpe?g|png|webp)(\?|$)/i.test(uri),
     [uri],
   );
 
+  const offline = uri.startsWith('file://');
   const html = useMemo(
     () =>
       buildImmersiveHtml({
@@ -56,9 +64,44 @@ export function PlayerImmersive({ info, uri, mode, height, onEvent }: Props) {
         hotspots: info.hotspots,
         cubeFaces: info.cubeFaces,
         isImage,
+        offline,
       }),
-    [uri, mode, info.stereo, info.posterUrl, info.thumbnailUrl, info.hotspots, info.cubeFaces, isImage],
+    [uri, mode, info.stereo, info.posterUrl, info.thumbnailUrl, info.hotspots, info.cubeFaces, isImage, offline],
   );
+
+  // A downloaded video can only be read by a page loaded from the same folder.
+  const [pageUri, setPageUri] = useState<string>();
+  useEffect(() => {
+    if (!offline) return;
+    let active = true;
+    const page = new File(downloadsDir(), 'player.html');
+    setPageUri(undefined);
+    page.write(html).then(() => active && setPageUri(page.uri));
+    return () => {
+      active = false;
+    };
+  }, [offline, html]);
+
+  // Online: give the page the video's own origin, because the video host sends
+  // no CORS header and WebGL cannot use a cross-origin video without one.
+  const source = offline
+    ? pageUri
+      ? { uri: pageUri }
+      : undefined
+    : { html, baseUrl: /^https?:\/\/[^/]+/.exec(uri)?.[0] ?? 'https://immerzap-player.local/' };
+
+  useEffect(() => {
+    if (!sync) return;
+    ref.current?.injectJavaScript(`(function () {
+      var v = document.getElementById('m');
+      if (!v || v.tagName !== 'VIDEO') return;
+      var at = ${sync.positionSec ?? -1};
+      if (at >= 0 && Math.abs(v.currentTime - at) > 1.5) v.currentTime = at;
+      ${sync.playing ? 'if (v.paused) v.play();' : 'if (!v.paused) v.pause();'}
+    })(); true;`);
+  }, [sync?.playing, sync?.positionSec]);
+
+  if (!source) return <View style={[styles.wrap, { height }]} />;
 
   function handleMessage(e: WebViewMessageEvent) {
     let msg: ImmersiveEvent | null = null;
@@ -79,7 +122,13 @@ export function PlayerImmersive({ info, uri, mode, height, onEvent }: Props) {
       <WebView
         ref={ref}
         originWhitelist={['*']}
-        source={{ html, baseUrl: 'https://immerzap-player.local/' }}
+        source={source}
+        {...(offline && {
+          allowFileAccess: true,
+          allowFileAccessFromFileURLs: true,
+          allowUniversalAccessFromFileURLs: true,
+          allowingReadAccessToURL: downloadsDir().uri,
+        })}
         style={styles.web}
         onMessage={handleMessage}
         javaScriptEnabled

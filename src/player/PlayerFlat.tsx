@@ -19,9 +19,11 @@ interface Props {
   /** Optional explicit aspect override (e.g. 9 / 16 for portrait). */
   aspectRatio?: number;
   onEvent?: (e: ImmersiveEvent) => void;
+  /** In a watch party: follow the host's play state and position. */
+  sync?: { playing: boolean; positionSec?: number };
 }
 
-export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent }: Props) {
+export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, sync }: Props) {
   const [w, setW] = useState(0);
   const [intrinsic, setIntrinsic] = useState<{ width: number; height: number } | null>(null);
   const fired = useRef({ q25: false, q50: false, q75: false, ended: false });
@@ -32,6 +34,9 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent }:
     p.play();
   });
 
+  const onEventRef = useRef(onEvent);
+  onEventRef.current = onEvent;
+
   // Subscribe to player events. addListener returns an EventSubscription
   // with .remove(); we collect them and clean up on unmount.
   useEffect(() => {
@@ -41,15 +46,15 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent }:
       player.addListener('statusChange', payload => {
         const status = (payload as any)?.status ?? payload;
         const error = (payload as any)?.error;
-        if (status === 'readyToPlay') onEvent?.({ kind: 'loaded' });
-        if (status === 'error' && error) onEvent?.({ kind: 'error' });
+        if (status === 'readyToPlay') onEventRef.current?.({ kind: 'loaded' });
+        if (status === 'error' && error) onEventRef.current?.({ kind: 'error' });
       }),
     );
 
     subs.push(
       player.addListener('playingChange', payload => {
         const isPlaying = (payload as any)?.isPlaying ?? false;
-        onEvent?.({ kind: isPlaying ? 'play' : 'pause' });
+        onEventRef.current?.({ kind: isPlaying ? 'play' : 'pause' });
       }),
     );
 
@@ -59,23 +64,23 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent }:
         const dur = player.duration ?? 0;
         if (!dur || !isFinite(dur)) return;
         const p = currentTime / dur;
-        onEvent?.({ kind: 'progress', current: currentTime, duration: dur });
+        onEventRef.current?.({ kind: 'progress', current: currentTime, duration: dur });
 
         if (!fired.current.q25 && p >= 0.25) {
           fired.current.q25 = true;
-          onEvent?.({ kind: 'quartile', q: 25 });
+          onEventRef.current?.({ kind: 'quartile', q: 25 });
         }
         if (!fired.current.q50 && p >= 0.5) {
           fired.current.q50 = true;
-          onEvent?.({ kind: 'quartile', q: 50 });
+          onEventRef.current?.({ kind: 'quartile', q: 50 });
         }
         if (!fired.current.q75 && p >= 0.75) {
           fired.current.q75 = true;
-          onEvent?.({ kind: 'quartile', q: 75 });
+          onEventRef.current?.({ kind: 'quartile', q: 75 });
         }
         if (!fired.current.ended && p >= 0.98 && dur > 0) {
           fired.current.ended = true;
-          onEvent?.({ kind: 'ended' });
+          onEventRef.current?.({ kind: 'ended' });
         }
       }),
     );
@@ -102,7 +107,16 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent }:
         /* noop */
       }
     };
-  }, [player, onEvent]);
+  }, [player]);
+
+  useEffect(() => {
+    if (!sync) return;
+    if (sync.positionSec !== undefined && Math.abs(player.currentTime - sync.positionSec) > 1.5) {
+      player.currentTime = sync.positionSec;
+    }
+    if (sync.playing) player.play();
+    else player.pause();
+  }, [player, sync?.playing, sync?.positionSec]);
 
   function onLayout(e: LayoutChangeEvent) {
     setW(e.nativeEvent.layout.width);

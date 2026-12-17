@@ -6,6 +6,7 @@ import type {
   ContentDetail,
 } from '@/types/content';
 import { getSessionSync, getSession } from '@/state/session';
+import { cached, readCache } from './diskCache';
 
 const API_BASE: string =
   (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ??
@@ -89,7 +90,11 @@ export function useContainer(
 ) {
   return useQuery<ContainerResponse>({
     queryKey: ['container', containerId],
-    queryFn: ({ signal }) => api.getContainer(containerId!, signal),
+    queryFn: ({ signal }) =>
+      cached(`container-${containerId}`, api.getContainer(containerId!, signal)),
+    // Show the saved copy immediately, then refresh it (updatedAt 0 = stale).
+    initialData: () => readCache<ContainerResponse>(`container-${containerId}`),
+    initialDataUpdatedAt: 0,
     enabled: !!containerId,
     staleTime: 60 * 1000,
     ...options,
@@ -103,7 +108,10 @@ export function useContentDetail(
 ) {
   return useQuery<ContentDetail>({
     queryKey: ['detail', moduleId, contentId],
-    queryFn: ({ signal }) => api.getContentDetail(moduleId!, contentId!, signal),
+    queryFn: ({ signal }) =>
+      cached(`detail-${moduleId}-${contentId}`, api.getContentDetail(moduleId!, contentId!, signal)),
+    initialData: () => readCache<ContentDetail>(`detail-${moduleId}-${contentId}`),
+    initialDataUpdatedAt: 0,
     enabled: !!moduleId && !!contentId,
     staleTime: 60 * 1000,
     ...options,

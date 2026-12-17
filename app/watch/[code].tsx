@@ -1,0 +1,323 @@
+/** A watch party: the shared video, who is here, chat and the call. */
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput,
+  View, useWindowDimensions,
+} from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useContentDetail } from '@/api/client';
+import { PlayerFlat } from '@/player/PlayerFlat';
+import { PlayerImmersive, type ImmersiveEvent } from '@/player/PlayerImmersive';
+import { resolvePlayer } from '@/player/resolvePlayer';
+import { watch, type Membership, type PartyState } from '@/watch/watchApi';
+import { CallSheet } from '@/watch/CallSheet';
+import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+
+const REACTIONS = [
+  { kind: 'goal', label: 'GOAL', color: '#59FF80' },
+  { kind: 'clap', label: 'CLAP', color: '#FFD94D' },
+  { kind: 'wow', label: 'WOW', color: '#80CCFF' },
+  { kind: 'laugh', label: 'LOL', color: '#FF99E6' },
+  { kind: 'fire', label: 'FIRE', color: '#FF8040' },
+];
+
+const IMMERSIVE = ['sphere360', 'sphere180', 'cubemap', 'stereo_tb', 'stereo_sbs'];
+
+export default function PartyScreen() {
+  const { code } = useLocalSearchParams<{ code: string }>();
+  const { width } = useWindowDimensions();
+  const [me, setMe] = useState<Membership>();
+  const [party, setParty] = useState<PartyState>();
+  const [error, setError] = useState('');
+  const [text, setText] = useState('');
+  const [callUrl, setCallUrl] = useState<string | null>(null);
+  const endsAt = useRef(0);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick(n => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Reactions drift up over the video, then fade.
+  const [bursts, setBursts] = useState<{ id: string; text: string; color: string; fade: Animated.Value }[]>([]);
+  const seen = useRef(new Set<string>());
+
+  const burst = useCallback((id: string, kind: string, who: string) => {
+    const style = REACTIONS.find(r => r.kind === kind);
+    if (!style) return;
+    const fade = new Animated.Value(0);
+    setBursts(list => [...list.slice(-5), { id, text: `${who}  ${style.label}`, color: style.color, fade }]);
+    Animated.timing(fade, { toValue: 1, duration: 2600, useNativeDriver: true }).start(() =>
+      setBursts(list => list.filter(b => b.id !== id)));
+  }, []);
+
+  // What the host's own player is doing, to pass on to everyone else.
+  const host = useRef({ playing: false, position: 0, sentAt: 0 });
+
+  useEffect(() => {
+    watch.join(code).then(setMe).catch(e => setError(e.message));
+  }, [code]);
+
+  const refresh = useCallback(async () => {
+    if (!me) return;
+    try {
+      const latest = await watch.state(code, me);
+      setParty(latest);
+      if (latest.round) endsAt.current = Date.now() + latest.round.secondsLeft * 1000;
+      setError('');
+      for (const r of latest.reactions ?? []) {
+        if (!seen.current.has(r.id)) {
+          seen.current.add(r.id);
+          if (r.memberId !== me.memberId) burst(r.id, r.kind, r.name);
+        }
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [code, me, burst]);
+
+  const act = async (fn: () => Promise<unknown>) => {
+    try { await fn(); await refresh(); } catch (e) { setError((e as Error).message); }
+  };
+
+  useEffect(() => {
+    refresh();
+    const timer = setInterval(refresh, 2000);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  const { data } = useContentDetail(party?.moduleId, party?.contentId);
+  const info = data?.item?.info;
+
+  function share(playing: boolean, position: number) {
+    if (!me || !party?.isHost) return;
+    host.current.sentAt = Date.now();
+    watch.setPlayback(code, me, playing, position).catch(e => setError(e.message));
+  }
+
+  function onPlayerEvent(e: ImmersiveEvent) {
+    const now = host.current;
+    if (e.kind === 'play' || e.kind === 'pause') {
+      now.playing = e.kind === 'play';
+      share(now.playing, now.position);
+    } else if (e.kind === 'progress') {
+      const jumped = Math.abs(e.current - now.position) > 3;
+      now.position = e.current;
+      if (jumped || Date.now() - now.sentAt > 4000) share(now.playing, e.current);
+    }
+  }
+
+  async function leave() {
+    if (me) await watch.leave(code, me).catch(() => undefined);
+    router.back();
+  }
+
+  async function send() {
+    const message = text.trim();
+    if (!me || !message) return;
+    setText('');
+    await watch.send(code, me, message).catch(e => setError(e.message));
+    refresh();
+  }
+
+  // Guests follow the host. A live stream has no shared position to seek to.
+  const sync = party && !party.isHost
+    ? { playing: party.playing, positionSec: info?.isLive ? undefined : party.positionSec }
+    : undefined;
+  const mode = info ? resolvePlayer(info, {}) : 'flat';
+
+  return (
+    <SafeAreaView style={styles.root}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.code}>CODE {code}</Text>
+            <Text style={styles.muted} numberOfLines={1}>{party?.title || info?.title || ''}</Text>
+            {party?.startsAt && party.startsAt * 1000 > Date.now() ? (
+              <Text style={styles.muted}>Starts {new Date(party.startsAt * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
+            ) : null}
+          </View>
+          <Pressable style={styles.chip} onPress={() => Share.share({ message: `Watch with me on Immerzap. Code: ${code}` })}>
+            <Text style={styles.chipText}>INVITE</Text>
+          </Pressable>
+          <Pressable style={styles.chip} onPress={leave}>
+            <Text style={styles.chipText}>LEAVE</Text>
+          </Pressable>
+        </View>
+
+        {info?.primaryUrl ? (
+          IMMERSIVE.includes(mode) ? (
+            <PlayerImmersive
+              info={info} uri={info.primaryUrl} mode={mode as never}
+              height={Math.round(((width - 32) * 9) / 16)} onEvent={onPlayerEvent} sync={sync}
+            />
+          ) : (
+            <PlayerFlat uri={info.primaryUrl} onEvent={onPlayerEvent} sync={sync} />
+          )
+        ) : (
+          <Text style={[styles.muted, styles.pad]}>Loading the video…</Text>
+        )}
+
+        {party ? (
+          <View style={styles.predict}>
+            {party.leaderboard && party.leaderboard.some(l => l.points > 0) ? (
+              <Text style={styles.board}>
+                {party.leaderboard.slice(0, 3).map((l, i) => `${i + 1}. ${l.memberId === me?.memberId ? 'You' : l.name} ${l.points}`).join('    ')}
+              </Text>
+            ) : null}
+            {!party.round ? (
+              party.isHost ? (
+                <Pressable style={styles.chip} onPress={() => me && act(() => watch.ask(code, me))}>
+                  <Text style={styles.chipText}>ASK THE ROOM</Text>
+                </Pressable>
+              ) : (
+                <Text style={styles.muted}>The host can ask the room a question. Answer right to climb the leaderboard.</Text>
+              )
+            ) : (
+              <>
+                <Text style={styles.question}>{party.round.question}</Text>
+                {party.round.status === 'open' ? (
+                  <Text style={styles.muted}>Closes in {Math.max(0, Math.ceil((endsAt.current - Date.now()) / 1000))}s</Text>
+                ) : party.round.status === 'locked' ? (
+                  <Text style={styles.muted}>{party.isHost ? 'Voting closed. Tap the right answer to call it.' : 'Voting closed. Waiting for the host.'}</Text>
+                ) : null}
+                {party.round.options.map((option, i) => {
+                  const r = party.round!;
+                  const mine = r.myChoice === i;
+                  const right = r.status === 'resolved' && r.answer === i;
+                  return (
+                    <Pressable
+                      key={option}
+                      style={[styles.option, mine && styles.optionMine, right && styles.optionRight]}
+                      onPress={() => {
+                        if (!me) return;
+                        if (r.status === 'open') act(() => watch.vote(code, me, r.n, i));
+                        else if (r.status === 'locked' && party.isHost) act(() => watch.resolve(code, me, r.n, i));
+                      }}
+                    >
+                      <Text style={styles.optionText}>
+                        {option}{r.counts[i] ? `  (${r.counts[i]})` : ''}{mine ? '  ✓' : ''}{right ? '  ← answer' : ''}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+                {party.round.status === 'resolved' ? (
+                  <Text style={styles.question}>
+                    {party.round.answer === null || party.round.answer < 0 ? 'No winner this time.'
+                      : party.round.myChoice === party.round.answer ? 'You got it! +100' : 'Not this time.'}
+                  </Text>
+                ) : null}
+                {party.isHost && party.round.status === 'locked' ? (
+                  <Pressable style={styles.chip} onPress={() => me && act(() => watch.resolve(code, me, party.round!.n, -1))}>
+                    <Text style={styles.chipText}>NO WINNER</Text>
+                  </Pressable>
+                ) : null}
+                {party.isHost && party.round.status === 'resolved' ? (
+                  <Pressable style={styles.chip} onPress={() => me && act(() => watch.ask(code, me))}>
+                    <Text style={styles.chipText}>ASK ANOTHER</Text>
+                  </Pressable>
+                ) : null}
+              </>
+            )}
+          </View>
+        ) : null}
+
+        <View style={styles.reactions} pointerEvents="box-none">
+          {bursts.map(b => (
+            <Animated.Text
+              key={b.id}
+              style={[styles.burst, { color: b.color, opacity: b.fade.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] }),
+                transform: [{ translateY: b.fade.interpolate({ inputRange: [0, 1], outputRange: [0, -90] }) }] }]}
+            >
+              {b.text}
+            </Animated.Text>
+          ))}
+        </View>
+        <View style={styles.reactRow}>
+          {REACTIONS.map(r => (
+            <Pressable
+              key={r.kind}
+              style={[styles.chip, { borderColor: r.color }]}
+              onPress={() => {
+                if (!me) return;
+                const id = `me-${Date.now()}`;
+                burst(id, r.kind, 'You');
+                watch.react(code, me, r.kind).catch(() => undefined);
+              }}
+            >
+              <Text style={[styles.chipText, { color: r.color }]}>{r.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <Text style={[styles.muted, styles.pad]}>
+          {party?.isHost ? 'You are the host. Your play, pause and seek apply to everyone.' : 'Following the host.'}
+        </Text>
+        <View style={styles.people}>
+          {party?.members.map(m => (
+            <Text key={m.memberId} style={styles.person}>{m.name}</Text>
+          ))}
+          <Pressable
+            style={[styles.chip, !party?.callAvailable && styles.off]}
+            disabled={!party?.callAvailable || !me}
+            onPress={() => me && setCallUrl(watch.callUrl(code, me))}
+          >
+            <Text style={styles.chipText}>{party?.callAvailable ? 'JOIN CALL' : 'CALLS NOT SET UP'}</Text>
+          </Pressable>
+        </View>
+        {error ? <Text style={[styles.error, styles.pad]}>{error}</Text> : null}
+
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.pad}>
+          {party?.messages.map(m => (
+            <Text key={m.messageId} style={styles.message}>
+              <Text style={styles.sender}>{m.name}  </Text>
+              {m.text}
+            </Text>
+          ))}
+        </ScrollView>
+
+        <View style={styles.composer}>
+          <TextInput
+            style={styles.input} value={text} onChangeText={setText} onSubmitEditing={send}
+            placeholder="Say something" placeholderTextColor={colors.textDim} maxLength={300}
+            returnKeyType="send"
+          />
+          <Pressable style={styles.chip} onPress={send}>
+            <Text style={styles.chipText}>SEND</Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+      <CallSheet url={callUrl} onClose={() => setCallUrl(null)} />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.void },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.s, padding: spacing.l },
+  predict: { marginHorizontal: spacing.l, marginTop: spacing.s, padding: spacing.m, gap: 8, borderRadius: radius.md, backgroundColor: colors.surface },
+  board: { color: '#FFD94D', fontSize: sizes.xs },
+  question: { color: colors.text, fontSize: sizes.m, fontWeight: '700' },
+  option: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: spacing.m },
+  optionMine: { borderColor: '#4A73F2', backgroundColor: '#4A73F233' },
+  optionRight: { borderColor: '#2EAA5A', backgroundColor: '#2EAA5A33' },
+  optionText: { color: colors.text, fontSize: sizes.s },
+  reactions: { height: 44, alignItems: 'center', justifyContent: 'flex-end' },
+  burst: { position: 'absolute', bottom: 0, fontSize: 26, fontWeight: '900' },
+  reactRow: { flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: spacing.m, paddingVertical: spacing.s },
+  code: { color: colors.text, fontSize: sizes.l, ...typography.title },
+  muted: { color: colors.textMuted, fontSize: sizes.s },
+  pad: { paddingHorizontal: spacing.l, paddingTop: spacing.s },
+  people: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s, paddingHorizontal: spacing.l, paddingTop: spacing.s },
+  person: { color: colors.text, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: spacing.m, paddingVertical: 6 },
+  chip: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: spacing.m, paddingVertical: 8 },
+  chipText: { color: colors.text, fontSize: sizes.xs, ...typography.eyebrow },
+  off: { opacity: 0.5 },
+  error: { color: colors.live, fontSize: sizes.s },
+  message: { color: colors.text, paddingVertical: 4 },
+  sender: { color: colors.brand },
+  composer: { flexDirection: 'row', gap: spacing.s, padding: spacing.m, alignItems: 'center' },
+  input: { flex: 1, color: colors.text, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: spacing.l, paddingVertical: 10 },
+});

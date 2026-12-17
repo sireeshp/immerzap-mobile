@@ -90,7 +90,7 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
 
       {isLoading ? (
         <ContainerSkeleton />
-      ) : isError ? (
+      ) : isError && !data ? (
         <ErrorState error={error} onRetry={refetch} />
       ) : (
         <ScrollView

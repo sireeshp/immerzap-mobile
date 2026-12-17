@@ -45,8 +45,8 @@ export default function TabsLayout() {
       title,
       href,
       tabBarBadge: item?.badgeCount ?? undefined,
-      tabBarIcon: ({ color }: { color: string }) => (
-        <MaterialIcons name={icon} size={22} color={color} />
+      tabBarIcon: ({ color }: { color: unknown }) => (
+        <MaterialIcons name={icon} size={22} color={color as string} />
       ),
     };
   }

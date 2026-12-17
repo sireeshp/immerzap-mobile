@@ -18,6 +18,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { TouchableOpacity } from 'react-native-gesture-handler';
 import * as WebBrowser from 'expo-web-browser';
 import { ContentCard } from './ContentCard';
+import { FLAT_PANELS, FlatPanel } from './LivePanels';
 import { Badge } from './Badge';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { iconFor } from '@/theme/icons';
@@ -42,6 +43,11 @@ export function ContextPanelView({ panel }: ContextPanelViewProps) {
   const effectivePayload = refreshed ?? panel.payload;
   const modules = normalisePayload(effectivePayload);
   const accent = panel.badgeColor ?? colors.brand;
+  const type = (panel.panelType ?? '').toLowerCase();
+  const flat = FLAT_PANELS.includes(type) && modules.length === 0 ? (effectivePayload as any) : undefined;
+
+  // The TOGETHER button on the video page starts a real party, so skip this one.
+  if (type === 'watch_together') return null;
 
   return (
     <View style={styles.panel}>
@@ -61,6 +67,7 @@ export function ContextPanelView({ panel }: ContextPanelViewProps) {
       </View>
 
       <View style={styles.panelBody}>
+        {flat && <FlatPanel type={type} data={flat} accent={accent} />}
         {modules.map((mod, i) => (
           <ModulePanelBlock
             key={`${mod.moduleId}-${i}`}

@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +17,8 @@ import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useContentDetail } from '@/api/client';
+import { DownloadButton } from '@/downloads/DownloadButton';
+import { useLocalUri } from '@/downloads/offline';
 import { Badge } from '@/components/Badge';
 import { ContextPanelView } from '@/components/ContextPanelView';
 import { ContainerSkeleton, ErrorState } from '@/components/States';
@@ -24,6 +27,7 @@ import type { ImmersiveEvent } from '@/player/PlayerImmersive';
 import { hasImmersive } from '@/player/resolvePlayer';
 import { useSession, tierMeets, type UserTier } from '@/state/session';
 import { track } from '@/analytics/tracker';
+import { watch } from '@/watch/watchApi';
 import {
   accentForContent,
   colors,
@@ -75,7 +79,7 @@ export default function DetailScreen() {
       <TopBar item={data?.item} />
       {isLoading ? (
         <ContainerSkeleton />
-      ) : isError ? (
+      ) : isError && !data ? (
         <ErrorState error={error} onRetry={refetch} />
       ) : data?.item ? (
         <DetailBody data={data} />
@@ -179,7 +183,12 @@ function DetailBody({
   );
   const [qualityIdx, setQualityIdx] = useState(0);
   const activeQuality = sortedQualities[qualityIdx];
-  const videoUri = activeQuality?.url || info.primaryUrl || '';
+  const remoteUri = activeQuality?.url || info.primaryUrl || '';
+  const localUri = useLocalUri(item.contentId ?? '');
+  const videoUri = localUri ?? remoteUri;
+  // VOD mp4 only: no live streams, locked or DRM content.
+  const canDownload =
+    !!item.contentId && !info.isLive && !locked && !info.isDrm && /\.mp4(\?|$)/i.test(remoteUri);
 
   // Caption selection
   const captions: CaptionTrack[] = info.captionTracks ?? [];
@@ -193,8 +202,8 @@ function DetailBody({
 
   // Playback gate
   const [isPlaying, setIsPlaying] = useState(false);
-  const upsellRef = useRef<View>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const upsellRef = useRef<React.ComponentRef<typeof View>>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const upsellYRef = useRef(0);
 
   function startPlayback() {
@@ -245,6 +254,33 @@ function DetailBody({
         contentId: item.contentId,
         meta: { q: e.q, adState: adState.kind },
       });
+    }
+    if (e.kind === 'error') {
+      // Ad failed to load (CORS, dead URL, etc.) — skip past it to content.
+      // If content itself errors, bail out of playback entirely.
+      if (adState.kind === 'preroll') {
+        track({
+          type: 'ad_abandon',
+          contentId: item.contentId,
+          meta: { slot: 'preroll', reason: 'load_error' },
+        });
+        setAdState({ kind: 'content' });
+        return;
+      }
+      if (adState.kind === 'postroll') {
+        track({
+          type: 'ad_abandon',
+          contentId: item.contentId,
+          meta: { slot: 'postroll', reason: 'load_error' },
+        });
+        setAdState({ kind: 'idle' });
+        setIsPlaying(false);
+        return;
+      }
+      // Content error — give up
+      setIsPlaying(false);
+      setAdState({ kind: 'idle' });
+      return;
     }
     if (e.kind === 'ended') {
       if (adState.kind === 'preroll') {
@@ -376,6 +412,7 @@ function DetailBody({
           onPlay={startPlayback}
           onUnlock={() => scrollRef.current?.scrollTo({ y: upsellYRef.current, animated: true })}
         />
+        {canDownload && <DownloadButton id={item.contentId!} url={remoteUri} />}
       </View>
 
       {/* Brand experiences */}
@@ -540,6 +577,19 @@ function ActionRow({
       </Pressable>
 
       <View style={styles.secondaryActions}>
+        {!locked && !!info.primaryUrl && (
+          <ActionChip
+            icon="group"
+            label="TOGETHER"
+            sublabel="with friends"
+            onPress={() => {
+              watch
+                .create(item.contentId!, item.moduleId!, info.title ?? '')
+                .then(code => router.push(`/watch/${code}` as never))
+                .catch(e => Alert.alert('Watch together', e.message));
+            }}
+          />
+        )}
         {info.canEnableAR && (
           <ActionChip
             icon="view-in-ar"
@@ -781,8 +831,7 @@ function RoomCta({ room, contentId }: { room: RoomInfo; contentId?: string }) {
         <Text style={styles.liveCtaSub}>
           {room.currentParticipants ?? 0}
           {room.maxParticipants ? ` / ${room.maxParticipants}` : ''}
-          {' '}
-          in {room.hostName ? `${room.hostName}'s room` : 'this room'}
+          {room.hostName ? `${room.hostName}'s room` : 'this room'}
         </Text>
       </View>
       <MaterialIcons name="arrow-forward" size={20} color={colors.textMuted} />

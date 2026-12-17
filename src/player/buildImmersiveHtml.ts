@@ -28,6 +28,8 @@ export interface ImmersiveHtmlInput {
   cubeFaces?: CubeFace[];
   /** True if `uri` is an image (jpg/png), not video. */
   isImage?: boolean;
+  /** Page and video are local files; load libraries from the same folder. */
+  offline?: boolean;
   /** Initial yaw rotation in degrees (camera default). */
   initialYaw?: number;
 }
@@ -42,6 +44,7 @@ export function buildImmersiveHtml(input: ImmersiveHtmlInput): string {
     cubeFaces = [],
     isImage = false,
     initialYaw = 0,
+    offline = false,
   } = input;
 
   const escUri = escapeAttr(uri);
@@ -71,7 +74,7 @@ export function buildImmersiveHtml(input: ImmersiveHtmlInput): string {
 
   const assetTag = isImage
     ? `<img id="m" crossorigin="anonymous" src="${escUri}" />`
-    : `<video id="m" crossorigin="anonymous" webkit-playsinline playsinline preload="auto" ${escPoster ? `poster="${escPoster}"` : ''} src="${escUri}"></video>`;
+    : `<video id="m" ${offline ? '' : 'crossorigin="anonymous"'} webkit-playsinline playsinline preload="metadata" ${escPoster ? `poster="${escPoster}"` : ''} src="${escUri}"></video>`;
 
   const hotspotMarkup = hotspots
     .map((h, i) => {
@@ -129,8 +132,8 @@ export function buildImmersiveHtml(input: ImmersiveHtmlInput): string {
     z-index: 10;
   }
 </style>
-<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
-<script src="https://unpkg.com/aframe-stereo-component@1.1.0/dist/aframe-stereo-component.min.js"></script>
+<script src="${offline ? 'aframe.min.js' : 'https://aframe.io/releases/1.5.0/aframe.min.js'}"></script>
+${offline ? '' : '<script src="https://unpkg.com/aframe-stereo-component@1.1.0/dist/aframe-stereo-component.min.js"></script>'}
 </head>
 <body>
 <div class="toast" id="toast">Tilt your phone to look around</div>
