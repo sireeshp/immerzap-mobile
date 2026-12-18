@@ -82,6 +82,7 @@ export interface ContainerRef {
 }
 
 export interface AppLayout {
+  features?: Record<string, boolean>;
   layoutId?: string;
   schemaVersion?: string;
   userId?: string;

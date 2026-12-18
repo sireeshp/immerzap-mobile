@@ -1,0 +1,79 @@
+/** Calls and shout-outs you booked, or that fans booked with you. */
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { api } from '@/api/http';
+import { Card, Chip, Loading, money, Muted, Problem, Screen, SignedIn, Wrap } from '@/components/ui';
+import { useSession } from '@/state/session';
+import { enc, useAct, when } from '@/social/api';
+import { LiveCall, type Call } from '@/social/LiveCall';
+
+interface Booking {
+  bookingId: string; talentId: string; fanId: string; start: string; minutes: number; kind: 'call' | 'shoutout';
+  message?: string | null; priceMinorUnits: number; status: string; rating?: number | null;
+}
+
+function Bookings() {
+  const { user } = useSession();
+  const [call, setCall] = useState<Call | null>(null);
+  const list = useQuery({ queryKey: ['bookings'], queryFn: () => api<{ items: Booking[] }>('/me/bookings') });
+  const act = useAct('bookings');
+  const decide = (id: string, decision: string) => act.mutate(() => api(`/bookings/${enc(id)}/${decision}`, { method: 'POST' }));
+
+  return (
+    <>
+      {list.isLoading ? <Loading /> : null}
+      <Problem error={list.error ?? act.error} />
+      {list.data && !list.data.items.length ? <Muted>No bookings yet.</Muted> : null}
+      {list.data?.items.map(b => {
+        const talent = b.talentId === user?.userId;
+        const open = b.status === 'requested' || b.status === 'accepted';
+        return (
+          <Card key={b.bookingId}
+            title={`${b.kind === 'call' ? `${b.minutes} min call` : 'Shout-out'} · ${talent ? 'for a fan' : 'booked by you'}`}
+            detail={[when(b.start), money(b.priceMinorUnits), b.status.replace('_', ' '), b.message].filter(Boolean).join(' · ')}
+          >
+            <Wrap>
+              {talent && b.status === 'requested' ? (
+                <>
+                  <Chip label="Accept" onPress={() => decide(b.bookingId, 'accept')} />
+                  <Chip label="Decline" onPress={() => decide(b.bookingId, 'decline')} />
+                </>
+              ) : null}
+              {b.status === 'accepted' && b.kind === 'call' ? (
+                <>
+                  <Chip label="Join call" onPress={() => act.mutate(async () => {
+                    const r = await api<{ livekitToken: string; url: string }>(`/bookings/${enc(b.bookingId)}/join`, { method: 'POST' });
+                    setCall({ url: r.url, token: r.livekitToken });
+                  })} />
+                  <Chip label="Mark finished" onPress={() => decide(b.bookingId, 'complete')} />
+                </>
+              ) : null}
+              {talent && b.status === 'accepted' && b.kind === 'shoutout' ? <Chip label="Read on air" onPress={() => decide(b.bookingId, 'complete')} /> : null}
+              {open ? <Chip label="Cancel booking" onPress={() => decide(b.bookingId, 'cancel')} /> : null}
+            </Wrap>
+            {!talent && open && b.kind === 'call' ? <Muted>Cancelling within 24 hours of an accepted call refunds half.</Muted> : null}
+            {!talent && b.status === 'completed' ? (
+              b.rating ? <Muted>You rated this {'★'.repeat(b.rating)}</Muted> : (
+                <Wrap>
+                  {[1, 2, 3, 4, 5].map(stars => (
+                    <Chip key={stars} label={`${stars} ★`}
+                      onPress={() => act.mutate(() => api(`/me/bookings/${enc(b.bookingId)}/rating`, { body: { stars } }))} />
+                  ))}
+                </Wrap>
+              )
+            ) : null}
+          </Card>
+        );
+      })}
+      <LiveCall call={call} onClose={() => setCall(null)} />
+    </>
+  );
+}
+
+export default function BookingsScreen() {
+  return (
+    <Screen title="My bookings">
+      <SignedIn why="Sign in to see your bookings."><Bookings /></SignedIn>
+    </Screen>
+  );
+}

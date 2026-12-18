@@ -5,11 +5,13 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { watch } from '@/watch/watchApi';
+import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 
 export default function JoinScreen() {
   const [code, setCode] = useState('');
-  const [name, setName] = useState('');
+  const { user } = useSession();
+  const [name, setName] = useState(user?.displayName ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 

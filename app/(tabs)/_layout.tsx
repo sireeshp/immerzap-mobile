@@ -39,7 +39,7 @@ export default function TabsLayout() {
     const icon = (item?.iconName ? iconFor(item.iconName) : (fb.icon as any));
     const title = (item?.label ?? fb.title).toUpperCase();
     // Hide tab entirely when server omits it
-    const href = items.length > 0 && !item ? null : undefined;
+    const href = layout && !item ? null : undefined;
 
     return {
       title,

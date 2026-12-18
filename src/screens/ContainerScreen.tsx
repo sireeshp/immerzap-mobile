@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { MaterialIcons } from '@expo/vector-icons';
 import {
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,6 +13,9 @@ import { StatusBar } from 'expo-status-bar';
 import { api, useContainer } from '@/api/client';
 import { FeaturedHero } from '@/components/FeaturedHero';
 import { ModuleRow } from '@/components/ModuleRow';
+import { FeatureCards } from '@/components/FeatureCards';
+import { ContinueWatching } from '@/components/ContinueWatching';
+import { go } from '@/components/ui';
 import {
   ContainerSkeleton,
   EmptyState,
@@ -84,8 +89,13 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
       <StatusBar style="light" />
 
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>IMMERZAP</Text>
-        <Text style={styles.title}>{title}</Text>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.eyebrow}>IMMERZAP</Text>
+          <Text style={styles.title}>{title}</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Account" hitSlop={8} onPress={() => go('/account')}>
+          <MaterialIcons name="account-circle" size={32} color={colors.text} />
+        </Pressable>
       </View>
 
       {isLoading ? (
@@ -106,6 +116,9 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
             />
           }
         >
+          <FeatureCards containerId={containerId} />
+          {containerId === 'container_home' ? <ContinueWatching /> : null}
+
           {showFeatured && data?.featured && <FeaturedHero item={data.featured} />}
 
           {combinedModules.length === 0 && (
@@ -138,7 +151,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.l,
     paddingTop: spacing.s,
     paddingBottom: spacing.m,
-    gap: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   eyebrow: {
     color: colors.brand,

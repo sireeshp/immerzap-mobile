@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { openItem } from './openItem';
 import { useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { Image, type ImageContentFit } from 'expo-image';
@@ -82,10 +82,7 @@ export function ContentCard({
 
     if (!item.moduleId || !item.contentId) return;
     // Always navigate — the detail screen enforces the lock and shows the upsell.
-    router.push({
-      pathname: '/detail/[moduleId]/[contentId]',
-      params: { moduleId: item.moduleId, contentId: item.contentId },
-    });
+    openItem(item);
   }
 
   const a11yLabel = [

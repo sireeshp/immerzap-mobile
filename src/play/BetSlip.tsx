@@ -1,0 +1,57 @@
+/** The selections picked so far, with stake and place button. */
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import * as Crypto from 'expo-crypto';
+import { useRef, useState } from 'react';
+import { api, ApiError } from '@/api/http';
+import { Body, Button, Card, Field, go, Heading, money, Muted, Problem, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
+import { useSession } from '@/state/session';
+import { clearSlip, removeLeg, reprice, useSlip, type Bet } from './betting';
+
+export function BetSlip({ simulated }: { simulated?: boolean }) {
+  const legs = useSlip();
+  const client = useQueryClient();
+  const { signedIn } = useSession();
+  const [stake, setStake] = useState('');
+  // A retry of the same bet reuses its key, so it cannot be placed twice.
+  const key = useRef({ of: '', id: '' });
+  const units = Math.round(Number(stake) * 100);
+
+  const place = useMutation({
+    mutationFn: () => {
+      const of = `${units}:${legs.map(l => l.selectionId).join()}`;
+      if (key.current.of !== of) key.current = { of, id: Crypto.randomUUID() };
+      return api<Bet>('/betting/bets', {
+        body: { selections: legs.map(l => ({ selectionId: l.selectionId, odds: l.odds })), stakeMinorUnits: units, idempotencyKey: key.current.id },
+      });
+    },
+    onSuccess: () => {
+      key.current = { of: '', id: '' };
+      clearSlip();
+      setStake('');
+      client.invalidateQueries({ queryKey: ['betting'] });
+    },
+    onError: e => {
+      const changed = e instanceof ApiError ? (e.detail as { newOdds?: { selectionId: string; odds: number }[] })?.newOdds : undefined;
+      if (changed) reprice(changed);
+    },
+  });
+  useLeaveIfDisabled(place.error);
+  const age = place.error?.message === 'Age verification required';
+
+  if (!legs.length) {
+    return place.data ? <Muted>Bet placed. Potential return {money(place.data.potentialReturnMinorUnits, place.data.currency)}.</Muted> : null;
+  }
+  return (
+    <>
+      <Heading>Bet slip{simulated ? ' (demo)' : ''}</Heading>
+      {legs.map(l => (
+        <Card key={l.selectionId} title={`${l.label} @ ${l.odds.toFixed(2)}`} detail={`${l.match} · ${l.market}\nTap to remove`} onPress={() => removeLeg(l.selectionId)} />
+      ))}
+      <Body>Combined odds {legs.reduce((o, l) => o * l.odds, 1).toFixed(2)}</Body>
+      <Field label="Stake" value={stake} onChangeText={setStake} keyboardType="decimal-pad" />
+      <Problem error={place.error} />
+      {age ? <Button secondary label="VERIFY MY AGE" onPress={() => go('/account/verify')} /> : null}
+      <Button label="PLACE BET" busy={place.isPending} disabled={!(units > 0)} onPress={() => requireSignIn(signedIn) && place.mutate()} />
+    </>
+  );
+}

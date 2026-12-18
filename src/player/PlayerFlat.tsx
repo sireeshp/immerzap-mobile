@@ -21,16 +21,18 @@ interface Props {
   onEvent?: (e: ImmersiveEvent) => void;
   /** In a watch party: follow the host's play state and position. */
   sync?: { playing: boolean; positionSec?: number };
+  /** Where to begin, in seconds. */
+  startAt?: number;
 }
 
-export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, sync }: Props) {
+export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, sync, startAt }: Props) {
   const [w, setW] = useState(0);
   const [intrinsic, setIntrinsic] = useState<{ width: number; height: number } | null>(null);
   const fired = useRef({ q25: false, q50: false, q75: false, ended: false });
 
   const player = useVideoPlayer(uri, p => {
     p.loop = false;
-    p.timeUpdateEventInterval = 1; // sec
+    p.timeUpdateEventInterval = 0.25; // sec; captions need it this often
     p.play();
   });
 
@@ -39,14 +41,23 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, s
 
   // Subscribe to player events. addListener returns an EventSubscription
   // with .remove(); we collect them and clean up on unmount.
+  const startAtRef = useRef(startAt);
+  startAtRef.current = startAt;
+
   useEffect(() => {
     const subs: Array<{ remove: () => void }> = [];
+    // Read as the player is made: on a quality change this is where the last one was.
+    let seekTo = startAtRef.current;
 
     subs.push(
       player.addListener('statusChange', payload => {
         const status = (payload as any)?.status ?? payload;
         const error = (payload as any)?.error;
-        if (status === 'readyToPlay') onEventRef.current?.({ kind: 'loaded' });
+        if (status === 'readyToPlay') {
+          if (seekTo) player.currentTime = seekTo;
+          seekTo = 0;
+          onEventRef.current?.({ kind: 'loaded' });
+        }
         if (status === 'error' && error) onEventRef.current?.({ kind: 'error' });
       }),
     );

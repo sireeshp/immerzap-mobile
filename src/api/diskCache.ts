@@ -1,7 +1,11 @@
 /** Last good API responses, so screens open instantly and work offline. */
 import { File, Paths } from 'expo-file-system';
 
-const file = (key: string) => new File(Paths.document, `api-${encodeURIComponent(key)}.json`);
+const PREFIX = 'api-';
+const file = (key: string) => new File(Paths.document, `${PREFIX}${encodeURIComponent(key)}.json`);
+
+// Bumped on every clear, so a response still in flight for the previous user is not saved.
+let generation = 0;
 
 export function readCache<T>(key: string): T | undefined {
   try {
@@ -13,9 +17,25 @@ export function readCache<T>(key: string): T | undefined {
 }
 
 export async function cached<T>(key: string, load: Promise<T>): Promise<T> {
+  const started = generation;
   const data = await load;
-  file(key)
-    .write(JSON.stringify(data))
-    .catch(() => undefined);
+  if (started === generation) {
+    try {
+      await file(key).write(JSON.stringify(data));
+    } catch {
+      // A cache that cannot be written only costs a slower start.
+    }
+  }
   return data;
+}
+
+export function clearCache(): void {
+  generation += 1;
+  try {
+    for (const entry of Paths.document.list()) {
+      if (entry instanceof File && entry.name.startsWith(PREFIX)) entry.delete();
+    }
+  } catch {
+    // Nothing to clear.
+  }
 }

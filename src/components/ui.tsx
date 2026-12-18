@@ -1,0 +1,171 @@
+/** Shared building blocks for the account and play screens. */
+import { MaterialIcons } from '@expo/vector-icons';
+import { router, type Href } from 'expo-router';
+import { useEffect, type ReactNode } from 'react';
+import {
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text,
+  TextInput, View, type TextInputProps,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ApiError } from '@/api/http';
+import { useScreenText } from '@/api/screenText';
+import { useSession } from '@/state/session';
+import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+
+export const go = (path: string) => router.push(path as Href);
+export const leave = () => (router.canGoBack() ? router.back() : router.replace('/' as Href));
+
+/** Guests can look; this opens sign-in the moment they try to do something. */
+export function requireSignIn(signedIn: boolean): boolean {
+  if (!signedIn) go('/sign-in');
+  return signedIn;
+}
+
+/** `403 feature_disabled` means this screen should not be here at all. */
+export function useLeaveIfDisabled(...errors: unknown[]) {
+  const off = errors.some(e => e instanceof ApiError && e.featureDisabled);
+  useEffect(() => { if (off) leave(); }, [off]);
+}
+
+export function Screen({ title, children, demo, screenId }: {
+  title: string; children: ReactNode; demo?: boolean;
+  /** For a screen that shows more than one server screen, such as two tabs. */
+  screenId?: string;
+}) {
+  const server = useScreenText(screenId);
+  return (
+    <SafeAreaView style={styles.root}>
+      <View style={styles.header}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={leave} hitSlop={12}>
+          <MaterialIcons name="arrow-back" size={24} color={colors.text} />
+        </Pressable>
+        <Text style={styles.title} numberOfLines={1}>{server?.title || title}</Text>
+        {demo ? <Text style={styles.demo}>DEMO</Text> : null}
+      </View>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          {server?.description ? <Text style={styles.muted}>{server.description}</Text> : null}
+          {children}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+/** A screen that needs an account: guests get a sign-in button instead. */
+export function SignedIn({ children, why }: { children: ReactNode; why: string }) {
+  const { signedIn, ready } = useSession();
+  if (!ready) return <Loading />;
+  if (signedIn) return <>{children}</>;
+  return (
+    <>
+      <Muted>{why}</Muted>
+      <Button label="SIGN IN" onPress={() => go('/sign-in')} />
+    </>
+  );
+}
+
+export function Button({ label, onPress, disabled, busy, secondary }: {
+  label: string; onPress: () => void; disabled?: boolean; busy?: boolean; secondary?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled || busy}
+      onPress={onPress}
+      style={[styles.button, secondary && styles.buttonSecondary, (disabled || busy) && styles.off]}
+    >
+      <Text style={[styles.buttonText, secondary && { color: colors.text }]}>{busy ? 'PLEASE WAIT…' : label}</Text>
+    </Pressable>
+  );
+}
+
+export function Chip({ label, on, onPress, disabled }: {
+  label: string; on?: boolean; onPress: () => void; disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button" accessibilityState={{ selected: !!on, disabled: !!disabled }}
+      disabled={disabled} onPress={onPress}
+      style={[styles.chip, on && styles.chipOn, disabled && styles.off]}
+    >
+      <Text style={[styles.chipText, on && { color: colors.brand }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export const Wrap = ({ children }: { children: ReactNode }) => <View style={styles.wrap}>{children}</View>;
+
+export function Card({ title, detail, onPress, children, icon }: {
+  title: string; detail?: string | null; onPress?: () => void; children?: ReactNode; icon?: keyof typeof MaterialIcons.glyphMap;
+}) {
+  return (
+    <Pressable style={styles.card} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}>
+      <View style={styles.cardRow}>
+        {icon ? <MaterialIcons name={icon} size={22} color={colors.brand} /> : null}
+        <View style={{ flex: 1 }}>
+          <Text style={styles.cardTitle}>{title}</Text>
+          {detail ? <Text style={styles.muted}>{detail}</Text> : null}
+        </View>
+        {onPress ? <MaterialIcons name="chevron-right" size={22} color={colors.textMuted} /> : null}
+      </View>
+      {children}
+    </Pressable>
+  );
+}
+
+export function Field({ label, ...input }: TextInputProps & { label?: string }) {
+  return (
+    <View style={{ gap: 4 }}>
+      {label ? <Text style={styles.muted}>{label}</Text> : null}
+      <TextInput
+        placeholderTextColor={colors.textDim}
+        autoCorrect={false}
+        {...input}
+        style={[styles.input, input.multiline && { minHeight: 80, textAlignVertical: 'top' }]}
+      />
+    </View>
+  );
+}
+
+export const Heading = ({ children }: { children: ReactNode }) => <Text style={styles.heading}>{children}</Text>;
+export const Muted = ({ children }: { children: ReactNode }) => <Text style={styles.muted}>{children}</Text>;
+export const Body = ({ children }: { children: ReactNode }) => <Text style={styles.text}>{children}</Text>;
+export const Loading = () => <ActivityIndicator color={colors.brand} style={{ margin: spacing.xl }} />;
+
+/** An empty list: the server's words for it, or `children` if it has none. */
+export function Empty({ children, screenId }: { children: ReactNode; screenId?: string }) {
+  const server = useScreenText(screenId);
+  return <Muted>{server?.emptyMessage || children}</Muted>;
+}
+
+export function Problem({ error }: { error: unknown }) {
+  if (!error) return null;
+  return <Text style={styles.error} accessibilityRole="alert">{(error as Error).message ?? String(error)}</Text>;
+}
+
+export const money = (minor: number, currency = 'USD') => `${(minor / 100).toFixed(2)} ${currency.toUpperCase()}`;
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.void },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, padding: spacing.l },
+  title: { flex: 1, color: colors.text, fontSize: sizes.xl, ...typography.title },
+  demo: { color: colors.textInverse, backgroundColor: colors.brand, borderRadius: radius.sm, paddingHorizontal: spacing.s, paddingVertical: 2, fontSize: sizes.xs, ...typography.eyebrow },
+  body: { paddingHorizontal: spacing.l, paddingBottom: spacing.xxxl, gap: spacing.m },
+  button: { backgroundColor: colors.brand, borderRadius: radius.pill, padding: spacing.m, alignItems: 'center' },
+  buttonSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  buttonText: { color: colors.textInverse, fontSize: sizes.s, ...typography.eyebrow },
+  off: { opacity: 0.45 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
+  chip: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: spacing.m, paddingVertical: 8 },
+  chipOn: { borderColor: colors.brand, backgroundColor: `${colors.brand}1A` },
+  chipText: { color: colors.text, fontSize: sizes.s },
+  card: { backgroundColor: colors.ink, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.m, gap: spacing.s },
+  cardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
+  cardTitle: { color: colors.text, fontSize: sizes.m, fontWeight: '700' },
+  input: { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.m },
+  heading: { color: colors.textDim, fontSize: sizes.xs, marginTop: spacing.m, ...typography.eyebrow },
+  muted: { color: colors.textMuted, fontSize: sizes.s },
+  text: { color: colors.text, fontSize: sizes.m },
+  error: { color: colors.live, fontSize: sizes.s },
+});

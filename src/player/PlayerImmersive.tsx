@@ -18,6 +18,8 @@ import { WebView as RNWebView, type WebViewMessageEvent } from 'react-native-web
 const WebView = RNWebView as unknown as React.ComponentType<React.ComponentProps<typeof RNWebView> & { ref?: React.Ref<RNWebView> }>;
 import * as WebBrowser from 'expo-web-browser';
 import { buildImmersiveHtml } from './buildImmersiveHtml';
+import type { TileSet } from './tiles';
+import { savedLookMode, saveLookMode, type LookMode } from './lookMode';
 import type { PlayerKind } from './resolvePlayer';
 import type { ContentInfo } from '@/types/content';
 import { colors, radius } from '@/theme/tokens';
@@ -44,16 +46,32 @@ interface Props {
   onEvent?: (e: ImmersiveEvent) => void;
   /** In a watch party: follow the host's play state and position. */
   sync?: { playing: boolean; positionSec?: number };
+  /** Where to begin, in seconds. */
+  startAt?: number;
+  /** Set when this video has been cut into tiles on the server. */
+  tiles?: TileSet;
+  /** True while a finger is on the video, so the page behind can stop scrolling. */
+  onTouching?: (touching: boolean) => void;
 }
 
-export function PlayerImmersive({ info, uri, mode, height, onEvent, sync }: Props) {
+export function PlayerImmersive({ info, uri: fullUri, mode, height, onEvent, sync, startAt, tiles, onTouching }: Props) {
   const ref = useRef<RNWebView>(null);
+  // If tiled playback fails on this phone, the full video plays instead.
+  const [failed, setFailed] = useState<TileSet>();
+  const tiled =
+    tiles && tiles !== failed && mode === 'sphere360' && !info.stereo && !fullUri.startsWith('file://') ? tiles : undefined;
+  const uri = tiled ? tiled.rootUrl + tiled.base : fullUri;
   const isImage = useMemo(
     () => /\.(jpe?g|png|webp)(\?|$)/i.test(uri),
     [uri],
   );
 
   const offline = uri.startsWith('file://');
+  // Read once per page: the page switches modes itself.
+  const lookMode = useMemo(savedLookMode, [uri, mode]);
+  // Read only when the source changes: progress must not rebuild the page.
+  const begin = useMemo(() => startAt, [uri, mode]);
+  // A full-video fallback has a new `uri`, so it begins where the tiles stopped.
   const html = useMemo(
     () =>
       buildImmersiveHtml({
@@ -65,8 +83,11 @@ export function PlayerImmersive({ info, uri, mode, height, onEvent, sync }: Prop
         cubeFaces: info.cubeFaces,
         isImage,
         offline,
+        startAt: begin,
+        tiles: tiled,
+        lookMode,
       }),
-    [uri, mode, info.stereo, info.posterUrl, info.thumbnailUrl, info.hotspots, info.cubeFaces, isImage, offline],
+    [uri, mode, info.stereo, info.posterUrl, info.thumbnailUrl, info.hotspots, info.cubeFaces, isImage, offline, tiled],
   );
 
   // A downloaded video can only be read by a page loaded from the same folder.
@@ -104,13 +125,15 @@ export function PlayerImmersive({ info, uri, mode, height, onEvent, sync }: Prop
   if (!source) return <View style={[styles.wrap, { height }]} />;
 
   function handleMessage(e: WebViewMessageEvent) {
-    let msg: ImmersiveEvent | null = null;
+    let msg: ImmersiveEvent | { kind: 'tiles_failed' } | { kind: 'look'; mode: LookMode } | null = null;
     try {
-      msg = JSON.parse(e.nativeEvent.data) as ImmersiveEvent;
+      msg = JSON.parse(e.nativeEvent.data);
     } catch {
       return;
     }
     if (!msg) return;
+    if (msg.kind === 'tiles_failed') return setFailed(tiles);
+    if (msg.kind === 'look') return saveLookMode(msg.mode);
     if (msg.kind === 'hotspot' && msg.url) {
       WebBrowser.openBrowserAsync(msg.url).catch(() => undefined);
     }
@@ -118,8 +141,15 @@ export function PlayerImmersive({ info, uri, mode, height, onEvent, sync }: Prop
   }
 
   return (
-    <View style={[styles.wrap, { height }]}>
+    <View
+      style={[styles.wrap, { height }]}
+      onTouchStart={() => onTouching?.(true)}
+      onTouchEnd={() => onTouching?.(false)}
+      onTouchCancel={() => onTouching?.(false)}
+    >
       <WebView
+        scrollEnabled={false}
+        nestedScrollEnabled
         ref={ref}
         originWhitelist={['*']}
         source={source}

@@ -1,0 +1,49 @@
+/** Ways into the play and create screens, shown at the top of the matching tab. */
+import { useQuery } from '@tanstack/react-query';
+import { StyleSheet, View } from 'react-native';
+import { useFeatures } from '@/api/client';
+import { api } from '@/api/http';
+import { spacing } from '@/theme/tokens';
+import { Card, go } from './ui';
+
+export function FeatureCards({ containerId }: { containerId: string }) {
+  const features = useFeatures();
+  const passes = useQuery({
+    queryKey: ['passes'],
+    queryFn: () => api<{ items: unknown[] }>('/passes'),
+    enabled: containerId === 'container_shop',
+  });
+
+  const channels = useQuery({
+    queryKey: ['fast-channels'],
+    queryFn: () => api<{ items: unknown[] }>('/fast/channels'),
+    enabled: containerId === 'container_live',
+  });
+
+  const cards = [
+    { in: 'container_live', on: !!channels.data?.items.length, icon: 'live-tv', title: 'TV channels', detail: 'Free channels and programme guide', path: '/tv' },
+    { in: 'container_home', on: features.ai_studio, icon: 'auto-awesome', title: 'AI Studio', detail: 'Make images, video and audio', path: '/studio' },
+    { in: 'container_live', on: true, icon: 'insights', title: 'Match insights', detail: 'Ask AI, coach, players and moments', path: '/insights' },
+    { in: 'container_social', on: features.social, icon: 'dynamic-feed', title: 'Feed', detail: 'Posts, communities and messages', path: '/social/feed' },
+    { in: 'container_social', on: features.watch_rooms, icon: 'groups', title: 'Live rooms', detail: 'Hangouts, star sessions and concerts', path: '/rooms' },
+    { in: 'container_social', on: features.talent_hire, icon: 'record-voice-over', title: 'Hire talent', detail: 'Commentators and stars', path: '/talent' },
+    { in: 'container_play', on: true, icon: 'military-tech', title: 'Arena', detail: 'Contests, tournaments and daily games', path: '/arena' },
+    { in: 'container_play', on: features.fantasy, icon: 'emoji-events', title: 'Fantasy', detail: 'Pick your eleven, free to play', path: '/fantasy' },
+    { in: 'container_play', on: features.user_games, icon: 'groups', title: "Friends' games", detail: 'Predictions, quizzes and draws', path: '/games' },
+    { in: 'container_bet', on: features.betting, icon: 'sports-soccer', title: 'Betting', detail: 'Matches, bet slip and my bets', path: '/betting' },
+    { in: 'container_bet', on: features.casino, icon: 'casino', title: 'Casino', detail: 'Table games, cards and slots', path: '/casino' },
+    { in: 'container_shop', on: features.shop, icon: 'storefront', title: 'Merchandise', detail: 'Shop, cart and orders', path: '/shop/products' },
+    { in: 'container_shop', on: features.nft, icon: 'diamond', title: 'Collectables', detail: 'Yours, listings and auctions', path: '/collectables' },
+    { in: 'container_shop', on: !!passes.data?.items.length, icon: 'confirmation-number', title: 'Event passes', detail: null, path: '/passes' },
+  ] as const;
+  const here = cards.filter(c => c.in === containerId && c.on);
+  if (!here.length) return null;
+
+  return (
+    <View style={styles.list}>
+      {here.map(c => <Card key={c.path} icon={c.icon} title={c.title} detail={c.detail} onPress={() => go(c.path)} />)}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({ list: { paddingHorizontal: spacing.l, paddingBottom: spacing.m, gap: spacing.s } });

@@ -3,7 +3,9 @@
  * The server holds the host's play state; everyone else follows it.
  */
 
-import { API_BASE } from '@/api/client';
+import { apiBase } from '@/api/config';
+import { api } from '@/api/http';
+import { onSignOut } from '@/state/session';
 
 export interface Membership {
   memberId: string;
@@ -42,21 +44,11 @@ export interface PartyState {
 
 type Joined = PartyState & Membership;
 
-async function call<T>(path: string, body?: object): Promise<T> {
-  const res = await fetch(`${API_BASE}/watch${path}`, {
-    method: body ? 'POST' : 'GET',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!res.ok) {
-    const problem = await res.json().catch(() => ({}));
-    throw new Error(typeof problem.detail === 'string' ? problem.detail : `Watch party error ${res.status}`);
-  }
-  return (res.status === 204 ? undefined : await res.json()) as T;
-}
+const call = <T>(path: string, body?: object) => api<T>(`/watch${path}`, { body });
 
 // Membership for this run of the app, so moving between screens does not rejoin.
 const memberships = new Map<string, Membership>();
+onSignOut(() => memberships.clear());
 
 function remember(joined: Joined): Membership {
   const me = { memberId: joined.memberId, key: joined.key };
@@ -88,5 +80,5 @@ export const watch = {
   },
   /** The key goes after '#', which is never sent to the server's logs. */
   callUrl: (code: string, me: Membership) =>
-    `${API_BASE}/watch/call#code=${code}&memberId=${encodeURIComponent(me.memberId)}&key=${encodeURIComponent(me.key)}`,
+    `${apiBase()}/watch/call#code=${code}&memberId=${encodeURIComponent(me.memberId)}&key=${encodeURIComponent(me.key)}`,
 };

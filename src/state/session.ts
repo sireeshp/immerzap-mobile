@@ -1,101 +1,121 @@
-/**
- * Tiny user-context store. No external state lib needed.
- * Persisted via expo-secure-store. Falls back to sensible defaults.
- *
- * Server `userTier` in AppLayout takes precedence when fresher than local.
- */
-
+/** Who is signed in. Tokens live in SecureStore; a guest has none. */
+import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
+import { loadEnvironment } from '@/api/config';
+import { clearCache } from '@/api/diskCache';
+import { queryClient } from '@/api/queryClient';
 
-const KEY_TOKEN = 'immerzap_token';
-const KEY_TIER = 'immerzap_tier';
-const KEY_REGION = 'immerzap_region';
-const KEY_AGE = 'immerzap_age_verified';
+const KEY_SESSION = 'immerzap_session';
+const KEY_DEVICE = 'immerzap_device_id';
 
-export type UserTier = 'free' | 'premium' | 'ppv';
+export type UserTier = 'free' | 'plus' | 'pro' | 'vip';
+const TIERS: UserTier[] = ['free', 'plus', 'pro', 'vip'];
 
-export interface UserSession {
-  token: string;
-  tier: UserTier;
-  region: string;
-  ageVerified: 0 | 1 | 2; // 0 unverified, 1 soft, 2 hard
+export interface User {
+  userId: string;
+  email?: string;
+  displayName?: string;
+  tier?: UserTier;
+  region?: string;
+  age_verified?: boolean;
+  twoFactorEnabled?: boolean;
 }
 
-const defaults: UserSession = {
-  token: 'test_user_token_001',
-  tier: 'free',
-  region: 'US',
-  ageVerified: 1,
+export interface Session {
+  ready: boolean;
+  token: string | null;
+  userToken: string | null;
+  user: User | null;
+  deviceId: string;
+}
+
+let state: Session = { ready: false, token: null, userToken: null, user: null, deviceId: '' };
+const listeners = new Set<() => void>();
+const signOutHandlers = new Set<() => void>();
+
+function set(patch: Partial<Session>) {
+  state = { ...state, ...patch };
+  listeners.forEach(l => l());
+}
+
+let hydrating: Promise<void> | null = null;
+
+export function hydrateSession(): Promise<void> {
+  hydrating ??= (async () => {
+    await loadEnvironment();
+    let deviceId = '';
+    let saved: Partial<Session> = {};
+    try {
+      deviceId = (await SecureStore.getItemAsync(KEY_DEVICE)) ?? '';
+      if (!deviceId) {
+        deviceId = Crypto.randomUUID();
+        await SecureStore.setItemAsync(KEY_DEVICE, deviceId);
+      }
+      saved = JSON.parse((await SecureStore.getItemAsync(KEY_SESSION)) ?? '{}');
+    } catch {
+      // SecureStore unavailable (web): stay a guest for this run.
+      deviceId ||= Crypto.randomUUID();
+    }
+    set({ ready: true, deviceId, token: saved.token ?? null, userToken: saved.userToken ?? null, user: saved.user ?? null });
+  })();
+  return hydrating;
+}
+
+export const getSession = (): Session => state;
+
+async function persist() {
+  const { token, userToken, user } = state;
+  await (token
+    ? SecureStore.setItemAsync(KEY_SESSION, JSON.stringify({ token, userToken, user }))
+    : SecureStore.deleteItemAsync(KEY_SESSION)
+  ).catch(() => undefined);
+}
+
+/** Cached answers belong to whoever asked, so they go when the person changes. */
+export function forgetResponses() {
+  clearCache();
+  queryClient.resetQueries().catch(() => undefined);
+}
+
+export async function startSession(auth: { token: string; userToken?: string | null; user: User }) {
+  set({ token: auth.token, userToken: auth.userToken ?? null, user: auth.user });
+  await persist();
+  forgetResponses();
+}
+
+export async function updateUser(user: User) {
+  set({ user });
+  await persist();
+}
+
+/** Drop this device's tokens. Does not call the server. */
+export async function endLocalSession() {
+  if (!state.token) return;
+  set({ token: null, userToken: null, user: null });
+  signOutHandlers.forEach(h => h());
+  await persist();
+  forgetResponses();
+}
+
+export function onSignOut(handler: () => void) {
+  signOutHandlers.add(handler);
+  return () => { signOutHandlers.delete(handler); };
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
 };
 
-let mem: UserSession = { ...defaults };
-let loaded = false;
-const listeners = new Set<(s: UserSession) => void>();
-
-async function load(): Promise<UserSession> {
-  if (loaded) return mem;
-  try {
-    const [token, tier, region, age] = await Promise.all([
-      SecureStore.getItemAsync(KEY_TOKEN),
-      SecureStore.getItemAsync(KEY_TIER),
-      SecureStore.getItemAsync(KEY_REGION),
-      SecureStore.getItemAsync(KEY_AGE),
-    ]);
-    mem = {
-      token: token ?? defaults.token,
-      tier: (tier as UserTier) ?? defaults.tier,
-      region: region ?? defaults.region,
-      ageVerified: (age ? (parseInt(age, 10) as 0 | 1 | 2) : defaults.ageVerified),
-    };
-  } catch {
-    // SecureStore unavailable (web, simulator weirdness) — fall through with defaults
-  }
-  loaded = true;
-  return mem;
+export function useSession() {
+  const s = useSyncExternalStore(subscribe, getSession, getSession);
+  return { ...s, signedIn: !!s.token, tier: s.user?.tier ?? 'free' };
 }
 
-export function getSessionSync(): UserSession {
-  return mem;
-}
-
-export async function getSession(): Promise<UserSession> {
-  return load();
-}
-
-export async function setSession(patch: Partial<UserSession>): Promise<void> {
-  await load();
-  mem = { ...mem, ...patch };
-  const writes: Promise<void>[] = [];
-  if (patch.token !== undefined) writes.push(SecureStore.setItemAsync(KEY_TOKEN, mem.token));
-  if (patch.tier !== undefined) writes.push(SecureStore.setItemAsync(KEY_TIER, mem.tier));
-  if (patch.region !== undefined) writes.push(SecureStore.setItemAsync(KEY_REGION, mem.region));
-  if (patch.ageVerified !== undefined)
-    writes.push(SecureStore.setItemAsync(KEY_AGE, String(mem.ageVerified)));
-  await Promise.all(writes).catch(() => undefined);
-  listeners.forEach(l => l(mem));
-}
-
-/** React hook for live session. */
-export function useSession(): UserSession {
-  const [s, setS] = useState<UserSession>(mem);
-  useEffect(() => {
-    let active = true;
-    load().then(v => active && setS(v));
-    const l = (v: UserSession) => setS(v);
-    listeners.add(l);
-    return () => {
-      active = false;
-      listeners.delete(l);
-    };
-  }, []);
-  return s;
-}
-
-/** Tier comparison: premium > ppv > free. PPV unlocks paid content; premium unlocks all. */
+/** Does this plan cover what the content asks for? An unknown requirement stays locked. */
 export function tierMeets(have: UserTier, need?: string): boolean {
-  if (!need || need === 'free') return true;
-  if (need === 'ppv') return have === 'ppv' || have === 'premium';
-  if (need === 'premium') return have === 'premium';
-  return true;
+  const wanted = (need || 'free').toLowerCase();
+  const rank = TIERS.indexOf((wanted === 'premium' ? 'plus' : wanted) as UserTier);
+  return rank >= 0 && TIERS.indexOf(have) >= rank;
 }

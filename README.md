@@ -8,17 +8,12 @@ Polished React Native (Expo) client for the Immerzap content platform. Renders t
 
 ## Quick start
 
-You need [Node.js 20+](https://nodejs.org), and the [Expo Go app](https://expo.dev/client) on your phone (iOS or Android).
+You need [Node.js 20+](https://nodejs.org) and Xcode or Android Studio. The app has native modules (sign-in, purchases, alerts), so Expo Go cannot run it: use a development build.
 
 ```bash
-cd immerzap-app
 npm install
-npx expo start
+npx expo run:ios      # or: npx expo run:android
 ```
-
-A QR code appears in the terminal. Open the camera app on iOS (or Expo Go on Android) and scan it — the app loads on your phone.
-
-To run in an emulator instead: press `i` for iOS Simulator (Mac only) or `a` for Android Emulator.
 
 ---
 
@@ -34,25 +29,23 @@ To run in an emulator instead: press `i` for iOS Simulator (Mac only) or `a` for
 
 ---
 
-## API endpoints used
+## Backend
 
-Defined in `src/api/client.ts`. Base URL set in `app.json` → `extra.apiBaseUrl`:
+Base URLs are in `app.json` → `extra` (`apiBaseUrl` = live, `qaApiBaseUrl` = QA). Development builds have a LIVE / QA switch on the account screen (profile icon); release builds always use live. Request headers, sign-in and errors are handled in `src/api/http.ts`.
 
-```
-GET /app/layout
-GET /containers/{containerId}
-GET /content/{moduleId}/{contentId}/detail
-```
+Guests can browse and watch; sign-in is asked for to play, chat, buy or react. Tabs and feature cards follow `/app/layout`.
 
-To point at a different backend, edit `app.json`:
+### Needed before these work for real users
 
-```json
-"extra": {
-  "apiBaseUrl": "https://your-api.example.com/api"
-}
-```
-
----
+| What | Where |
+|---|---|
+| Apple sign-in: the API must accept `com.immerzap.mobile` (`IOS_BUNDLE_ID`) | backend |
+| Google sign-in: set `googleWebClientId` and `googleIosClientId` in `app.json`, and the same ids on the API, then rebuild. The button is hidden until then | app + backend |
+| Subscriptions: create store products and set `APPLE_PRODUCT_*` / `GOOGLE_PRODUCT_*` and store credentials | stores + backend |
+| Alerts: APNs and FCM keys for Expo push | EAS |
+| Paid passes and AI credit packs: the API lists no store products for them, so the app does not sell them | backend |
+| Removing a push token on sign-out: no endpoint; the app unregisters the phone instead | backend |
+| Store purchases are not tied to an account on the server; the app only resends them for the buyer, or on Restore | backend |
 
 ## Project structure
 
@@ -127,7 +120,9 @@ Full guide: [docs.expo.dev/build](https://docs.expo.dev/build/introduction/).
 ## Known limitations (today)
 
 - **AR & VR are stubbed** — chips show "coming soon" tooltips. See above.
-- **No authentication** — every request goes out as anonymous (header `X-User-Tier: free`). When you add login, wire the token in `src/api/client.ts`.
+- **Not sold in the app yet:** paid passes, add-ons, collectables, talent bookings and wallet top-up have no store product. Card payment for merchandise needs a payment page or the Stripe SDK.
+- **Captions** are drawn by the app over the player, so they do not show in full screen, picture-in-picture or Cardboard.
+- **Report and block** are offered only on names in game and fantasy tables. There is no unblock, and blocking hides nothing yet.
 - **No offline cache** — pure React Query in-memory. Wire `@tanstack/react-query-persist-client` + AsyncStorage for offline.
 - **No analytics / crash reporting** — add Sentry (`npx expo install sentry-expo`) before launch.
 - **Splash / app icon are placeholder grey squares** — replace `assets/icon.png` and `assets/splash.png` with your brand assets before publishing.

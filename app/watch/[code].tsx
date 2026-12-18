@@ -8,6 +8,8 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useContentDetail } from '@/api/client';
+import { requireSignIn, useLeaveIfDisabled } from '@/components/ui';
+import { useSession } from '@/state/session';
 import { PlayerFlat } from '@/player/PlayerFlat';
 import { PlayerImmersive, type ImmersiveEvent } from '@/player/PlayerImmersive';
 import { resolvePlayer } from '@/player/resolvePlayer';
@@ -28,7 +30,10 @@ const IMMERSIVE = ['sphere360', 'sphere180', 'cubemap', 'stereo_tb', 'stereo_sbs
 export default function PartyScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const { width } = useWindowDimensions();
+  const { signedIn, user } = useSession();
   const [me, setMe] = useState<Membership>();
+  const [failure, setFailure] = useState<unknown>();
+  useLeaveIfDisabled(failure);
   const [party, setParty] = useState<PartyState>();
   const [error, setError] = useState('');
   const [text, setText] = useState('');
@@ -57,7 +62,7 @@ export default function PartyScreen() {
   const host = useRef({ playing: false, position: 0, sentAt: 0 });
 
   useEffect(() => {
-    watch.join(code).then(setMe).catch(e => setError(e.message));
+    watch.join(code, user?.displayName).then(setMe).catch(e => { setFailure(e); setError(e.message); });
   }, [code]);
 
   const refresh = useCallback(async () => {
@@ -78,7 +83,9 @@ export default function PartyScreen() {
     }
   }, [code, me, burst]);
 
+  // Guests can watch; playing and chatting need an account.
   const act = async (fn: () => Promise<unknown>) => {
+    if (!requireSignIn(signedIn)) return;
     try { await fn(); await refresh(); } catch (e) { setError((e as Error).message); }
   };
 
@@ -116,7 +123,7 @@ export default function PartyScreen() {
 
   async function send() {
     const message = text.trim();
-    if (!me || !message) return;
+    if (!me || !message || !requireSignIn(signedIn)) return;
     setText('');
     await watch.send(code, me, message).catch(e => setError(e.message));
     refresh();
@@ -241,7 +248,7 @@ export default function PartyScreen() {
               key={r.kind}
               style={[styles.chip, { borderColor: r.color }]}
               onPress={() => {
-                if (!me) return;
+                if (!me || !requireSignIn(signedIn)) return;
                 const id = `me-${Date.now()}`;
                 burst(id, r.kind, 'You');
                 watch.react(code, me, r.kind).catch(() => undefined);
@@ -262,7 +269,7 @@ export default function PartyScreen() {
           <Pressable
             style={[styles.chip, !party?.callAvailable && styles.off]}
             disabled={!party?.callAvailable || !me}
-            onPress={() => me && setCallUrl(watch.callUrl(code, me))}
+            onPress={() => me && requireSignIn(signedIn) && setCallUrl(watch.callUrl(code, me))}
           >
             <Text style={styles.chipText}>{party?.callAvailable ? 'JOIN CALL' : 'CALLS NOT SET UP'}</Text>
           </Pressable>

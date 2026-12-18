@@ -18,6 +18,8 @@
 
 import type { Hotspot, CubeFace } from '@/types/content';
 import type { PlayerKind } from './resolvePlayer';
+import type { LookMode } from './lookMode';
+import { HLS_SCRIPT, tileScript, type TileSet } from './tiles';
 
 export interface ImmersiveHtmlInput {
   uri: string;
@@ -32,6 +34,12 @@ export interface ImmersiveHtmlInput {
   offline?: boolean;
   /** Initial yaw rotation in degrees (camera default). */
   initialYaw?: number;
+  /** Where the video begins, in seconds. */
+  startAt?: number;
+  /** Fetch only the tiles in view instead of the whole video (mono 360° only). */
+  tiles?: TileSet;
+  /** Gyroscope and drag, or drag only. */
+  lookMode?: LookMode;
 }
 
 export function buildImmersiveHtml(input: ImmersiveHtmlInput): string {
@@ -45,6 +53,9 @@ export function buildImmersiveHtml(input: ImmersiveHtmlInput): string {
     isImage = false,
     initialYaw = 0,
     offline = false,
+    startAt = 0,
+    tiles,
+    lookMode = 'motion',
   } = input;
 
   const escUri = escapeAttr(uri);
@@ -72,9 +83,10 @@ export function buildImmersiveHtml(input: ImmersiveHtmlInput): string {
       : `<a-videosphere src="#m"></a-videosphere>`;
   })();
 
+  // With tiles, the script gives the video its stream.
   const assetTag = isImage
     ? `<img id="m" crossorigin="anonymous" src="${escUri}" />`
-    : `<video id="m" ${offline ? '' : 'crossorigin="anonymous"'} webkit-playsinline playsinline preload="metadata" ${escPoster ? `poster="${escPoster}"` : ''} src="${escUri}"></video>`;
+    : `<video id="m" ${offline ? '' : 'crossorigin="anonymous"'} webkit-playsinline playsinline preload="metadata" ${escPoster ? `poster="${escPoster}"` : ''} ${tiles ? '' : `src="${escUri}"`}></video>`;
 
   const hotspotMarkup = hotspots
     .map((h, i) => {
@@ -103,7 +115,7 @@ export function buildImmersiveHtml(input: ImmersiveHtmlInput): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
-  html,body { margin:0; padding:0; height:100%; background:#000; overflow:hidden; }
+  html,body { margin:0; padding:0; height:100%; background:#000; overflow:hidden; touch-action:none; }
   a-scene { width:100vw; height:100vh; }
   .ui {
     position: absolute; left: 0; right: 0; bottom: 0;
@@ -123,8 +135,10 @@ export function buildImmersiveHtml(input: ImmersiveHtmlInput): string {
     text-transform: uppercase;
   }
   .ui button:active { background: rgba(91,139,255,0.85); }
+  .ui.look { top: 0; bottom: auto; justify-content: flex-end; }
+  .ui.look button.on { background: rgba(91,139,255,0.85); border-color: #5B8BFF; }
   .toast {
-    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    position: absolute; top: 64px; white-space: nowrap; left: 50%; transform: translateX(-50%);
     background: rgba(6,7,12,0.8); color: #F1F3F8;
     padding: 8px 14px; border-radius: 8px;
     font: 500 12px/1 -apple-system, system-ui, sans-serif;
@@ -134,13 +148,18 @@ export function buildImmersiveHtml(input: ImmersiveHtmlInput): string {
 </style>
 <script src="${offline ? 'aframe.min.js' : 'https://aframe.io/releases/1.5.0/aframe.min.js'}"></script>
 ${offline ? '' : '<script src="https://unpkg.com/aframe-stereo-component@1.1.0/dist/aframe-stereo-component.min.js"></script>'}
+${tiles ? `<script src="${HLS_SCRIPT}"></script>` : ''}
 </head>
 <body>
-<div class="toast" id="toast">Tilt your phone to look around</div>
+<div class="toast" id="toast">${lookMode === 'motion' ? 'Turn your phone or drag to look around' : 'Drag to look around'}</div>
+<div class="ui look">
+  <button id="btn-touch" class="${lookMode === 'touch' ? 'on' : ''}">Touch</button>
+  <button id="btn-motion" class="${lookMode === 'motion' ? 'on' : ''}">Gyroscope</button>
+</div>
 <a-scene
   embedded
   vr-mode-ui="enabled: true"
-  device-orientation-permission-ui="enabled: true"
+  device-orientation-permission-ui="enabled: ${lookMode === 'motion'}"
   loading-screen="dotsColor: #5B8BFF; backgroundColor: #06070C"
   renderer="antialias: true; colorManagement: true"
 >
@@ -151,7 +170,7 @@ ${offline ? '' : '<script src="https://unpkg.com/aframe-stereo-component@1.1.0/d
   ${sceneInner}
   ${hotspotMarkup}
 
-  <a-entity camera look-controls="reverseMouseDrag: false; magicWindowTrackingEnabled: true; touchEnabled: true" position="0 1.6 0" rotation="0 ${initialYaw} 0"></a-entity>
+  <a-entity camera look-controls="reverseMouseDrag: false; magicWindowTrackingEnabled: ${lookMode === 'motion'}; touchEnabled: true" position="0 1.6 0" rotation="0 ${initialYaw} 0"></a-entity>
 </a-scene>
 
 <div class="ui">
@@ -177,6 +196,48 @@ ${offline ? '' : '<script src="https://unpkg.com/aframe-stereo-component@1.1.0/d
   var v = document.getElementById('m');
   var isVideo = v && v.tagName === 'VIDEO';
 
+  // Touch or gyroscope
+  var lookMode = '${lookMode}';
+  function camera() { return document.querySelector('[camera]'); }
+  function applyLook(mode){
+    lookMode = mode;
+    var cam = camera();
+    var controls = cam && cam.components['look-controls'];
+    if (controls) {
+      cam.setAttribute('look-controls', 'magicWindowTrackingEnabled', mode === 'motion');
+      if (controls.magicWindowControls) controls.magicWindowControls.enabled = mode === 'motion';
+    }
+    document.getElementById('btn-touch').className = mode === 'touch' ? 'on' : '';
+    document.getElementById('btn-motion').className = mode === 'motion' ? 'on' : '';
+    post({ kind: 'look', mode: mode });
+  }
+  function useMotion(){
+    var D = window.DeviceOrientationEvent;
+    // iOS asks, and only in answer to a tap.
+    if (D && D.requestPermission) {
+      D.requestPermission().then(function(state){ applyLook(state === 'granted' ? 'motion' : 'touch'); })
+        .catch(function(){ applyLook('touch'); });
+    } else applyLook('motion');
+  }
+  document.getElementById('btn-touch').addEventListener('click', function(){ applyLook('touch'); });
+  document.getElementById('btn-motion').addEventListener('click', useMotion);
+
+  // A-Frame only turns left and right on a finger drag; this adds up and down.
+  var lastY = null;
+  var scene = document.querySelector('a-scene');
+  scene.addEventListener('touchstart', function(e){ lastY = e.touches.length === 1 ? e.touches[0].pageY : null; });
+  scene.addEventListener('touchmove', function(e){
+    e.preventDefault();
+    var cam = camera();
+    var controls = cam && cam.components['look-controls'];
+    if (lastY === null || !controls || e.touches.length !== 1) return;
+    var y = e.touches[0].pageY;
+    var limit = Math.PI / 2;
+    var pitch = controls.pitchObject.rotation;
+    pitch.x = Math.max(-limit, Math.min(limit, pitch.x + (y - lastY) / window.innerHeight * Math.PI / 2));
+    lastY = y;
+  }, { passive: false });
+
   // Play / Pause control
   document.getElementById('btn-play').addEventListener('click', function(){
     if (!isVideo) return;
@@ -186,8 +247,9 @@ ${offline ? '' : '<script src="https://unpkg.com/aframe-stereo-component@1.1.0/d
 
   // Cardboard / VR mode
   document.getElementById('btn-vr').addEventListener('click', function(){
-    var scene = document.querySelector('a-scene');
     if (!scene) return;
+    // Cardboard is looked around by turning your head.
+    if (!scene.is('vr-mode') && lookMode !== 'motion') useMotion();
     if (scene.is('vr-mode')) scene.exitVR();
     else scene.enterVR();
     post({ kind: 'vr_toggle', on: scene.is('vr-mode') });
@@ -214,10 +276,16 @@ ${offline ? '' : '<script src="https://unpkg.com/aframe-stereo-component@1.1.0/d
   });
 
   if (isVideo) {
+    var startAt = ${Number(startAt) || 0};
+    if (startAt > 0) {
+      var seek = function(){ v.currentTime = startAt; var p = v.play(); if (p) p.catch(function(){}); };
+      if (v.readyState >= 1) seek();
+      else v.addEventListener('loadedmetadata', seek, { once: true });
+    }
     v.addEventListener('play', function(){ post({ kind: 'play' }); });
     v.addEventListener('pause', function(){ post({ kind: 'pause' }); });
     v.addEventListener('ended', function(){ post({ kind: 'ended' }); });
-    v.addEventListener('error', function(){ post({ kind: 'error', code: v.error && v.error.code }); });
+    ${tiles ? '' : "v.addEventListener('error', function(){ post({ kind: 'error', code: v.error && v.error.code }); });"}
 
     // Quartile reporting
     var seen = { q25: false, q50: false, q75: false };
@@ -236,6 +304,7 @@ ${offline ? '' : '<script src="https://unpkg.com/aframe-stereo-component@1.1.0/d
   document.querySelector('a-scene').addEventListener('exit-vr', function(){ post({ kind: 'exit_vr' }); });
   document.querySelector('a-scene').addEventListener('loaded', function(){ post({ kind: 'loaded' }); });
 })();
+${tiles ? tileScript(tiles, Number(startAt) || 0) : ''}
 </script>
 </body>
 </html>`;

@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { Alert } from 'react-native';
+import { api } from '@/api/http';
+import { getEnvironment, ENVIRONMENTS, saveEnvironment } from '@/api/config';
+import { useFeatures } from '@/api/client';
+import { signOut } from '@/auth/signIn';
+import { Button, Card, Chip, go, Heading, Muted, Problem, Screen, Wrap } from '@/components/ui';
+import { endLocalSession, forgetResponses, useSession } from '@/state/session';
+
+export default function AccountScreen() {
+  const { signedIn, user, tier } = useSession();
+  const features = useFeatures();
+  const [environment, setEnvironment] = useState(getEnvironment());
+  const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<unknown>();
+
+  async function deleteAccount() {
+    setDeleting(true);
+    setError(undefined);
+    try {
+      const { purgeAt } = await api<{ purgeAt: string }>('/me/delete', { method: 'POST' });
+      await signOut();
+      Alert.alert('Account deletion requested', `Your account will be deleted on ${new Date(purgeAt).toLocaleDateString()}.`);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  const confirmDelete = () => Alert.alert(
+    'Delete your account?',
+    'Your account and its data are deleted after 30 days. You will be signed out on this phone now.',
+    [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: deleteAccount }],
+  );
+
+  return (
+    <Screen title="Account">
+      {signedIn ? (
+        <>
+          <Card icon="person" title={user?.displayName || user?.email || 'Signed in'} detail={`${tier.toUpperCase()} plan`} />
+          <Card icon="person-outline" title="My profile" onPress={() => go('/people/me')} />
+          {features.social ? <Card icon="mail" title="Messages" onPress={() => go('/social/messages')} /> : null}
+          <Card icon="history" title="History and favourites" onPress={() => go('/people/history')} />
+          <Card icon="account-balance-wallet" title="Wallet" onPress={() => go('/people/wallet')} />
+          <Card icon="receipt-long" title="Billing" detail="Plan, receipts, family and codes" onPress={() => go('/billing')} />
+          <Card icon="security" title="Two-step verification" onPress={() => go('/people/security')} />
+          <Card icon="health-and-safety" title="Safer play" detail="Self-exclusion, parental controls, support" onPress={() => go('/wellbeing')} />
+          {features.subscriptions !== false ? <Card icon="star" title="Plans" onPress={() => go('/account/plans')} /> : null}
+          <Card icon="notifications" title="Alerts and purchase requests" onPress={() => go('/account/alerts')} />
+          <Card icon="qr-code-scanner" title="Sign in a headset or TV" onPress={() => go('/account/link')} />
+          <Card icon="devices" title="Signed-in devices" onPress={() => go('/account/devices')} />
+          <Card icon="verified-user" title="Identity check" detail={user?.age_verified ? 'Verified adult' : null} onPress={() => go('/account/verify')} />
+          <Card icon="confirmation-number" title="My passes" onPress={() => go('/passes')} />
+          <Button
+            secondary label="SIGN OUT" busy={busy}
+            onPress={() => { setBusy(true); signOut().finally(() => setBusy(false)); }}
+          />
+          <Button secondary label="DELETE ACCOUNT" busy={deleting} onPress={confirmDelete} />
+          <Problem error={error} />
+        </>
+      ) : (
+        <>
+          <Muted>You are browsing as a guest.</Muted>
+          <Button label="SIGN IN" onPress={() => go('/sign-in')} />
+        </>
+      )}
+
+      {__DEV__ && ENVIRONMENTS.qa ? (
+        <>
+          <Heading>API (development builds only)</Heading>
+          <Wrap>
+            {(['live', 'qa'] as const).map(name => (
+              <Chip
+                key={name} label={name.toUpperCase()} on={environment === name}
+                onPress={async () => {
+                  if (name === environment) return;
+                  // A token from one server means nothing to the other.
+                  await endLocalSession();
+                  await saveEnvironment(name);
+                  setEnvironment(name);
+                  forgetResponses();
+                }}
+              />
+            ))}
+          </Wrap>
+          <Muted>{ENVIRONMENTS[environment]}</Muted>
+        </>
+      ) : null}
+    </Screen>
+  );
+}

@@ -13,13 +13,14 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSMotionUsageDescription": "Immerzap uses motion data so you can look around 360 videos by moving your phone.",
-        "NSCameraUsageDescription": "Immerzap uses the camera to render AR experiences.",
+        "NSCameraUsageDescription": "Immerzap uses the camera to scan headset sign-in codes and, if you choose to verify your identity, to photograph your ID.",
         "NSMicrophoneUsageDescription": "Immerzap uses the microphone for live chat and watch-together rooms.",
         "NSPhotoLibraryUsageDescription": "Immerzap accesses your photo library when you save or share content.",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoadsInWebContent": true
         }
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -59,19 +60,39 @@
       "expo-secure-store",
       "expo-sharing",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-iap",
+      "expo-apple-authentication",
+      "expo-notifications",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Immerzap uses the camera to scan headset sign-in codes and, if you choose to verify your identity, to photograph your ID.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Immerzap uses the camera to scan headset sign-in codes and, if you choose to verify your identity, to photograph your ID.",
+          "photosPermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
     },
     "extra": {
-      "apiBaseUrl": "https://immerzap-api-196947594622.us-central1.run.app/api",
+      "apiBaseUrl": "https://api.immerzap.com",
       "router": {
         "origin": false
       },
       "eas": {
         "projectId": "f3c6f5f3-c0f6-4690-ac8c-d2d02af9acc0"
-      }
+      },
+      "qaApiBaseUrl": "https://immerzap-qa-api.whiteground-0801026d.uksouth.azurecontainerapps.io",
+      "googleWebClientId": "",
+      "googleIosClientId": ""
     }
   }
 }

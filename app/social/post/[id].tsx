@@ -1,0 +1,47 @@
+/** A post and its comments. */
+import { useQuery } from '@tanstack/react-query';
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { api } from '@/api/http';
+import { PlayerName } from '@/components/PlayerName';
+import { Body, Button, Card, Field, Heading, Loading, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled } from '@/components/ui';
+import { useSession } from '@/state/session';
+import { enc, useAct, useBlocked, when } from '@/social/api';
+import { PostCard, type Post } from '@/social/PostCard';
+
+interface Comment { id: string; user_id: string; display_name?: string; text: string; created_at: string }
+
+export default function PostScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { signedIn } = useSession();
+  const [text, setText] = useState('');
+  const blocked = useBlocked();
+  const path = `/posts/${enc(id)}`;
+  const post = useQuery({ queryKey: ['post', id], queryFn: () => api<Post>(path) });
+  const comments = useQuery({ queryKey: ['comments', id], queryFn: () => api<{ items: Comment[] }>(`${path}/comments`) });
+  const send = useAct('comments');
+  useLeaveIfDisabled(post.error);
+  const items = (comments.data?.items ?? [])
+    .filter(c => !blocked.has(c.user_id))
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+  return (
+    <Screen title="Post">
+      {post.isLoading ? <Loading /> : null}
+      <Problem error={post.error ?? comments.error} />
+      {post.data ? <PostCard post={post.data} open /> : null}
+      <Heading>Comments</Heading>
+      {comments.data && !items.length ? <Muted>No comments yet.</Muted> : null}
+      {items.map(c => (
+        <Card key={c.id} title={when(c.created_at)}>
+          <PlayerName userId={c.user_id} name={c.display_name || 'Fan'} />
+          <Body>{c.text}</Body>
+        </Card>
+      ))}
+      <Field value={text} onChangeText={setText} placeholder="Add a comment" multiline maxLength={1000} />
+      <Problem error={send.error} />
+      <Button label="COMMENT" busy={send.isPending} disabled={!text.trim()}
+        onPress={() => requireSignIn(signedIn) && send.mutate(() => api(`${path}/comments`, { body: { text: text.trim() } }).then(() => setText('')))} />
+    </Screen>
+  );
+}

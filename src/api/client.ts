@@ -1,52 +1,24 @@
-import Constants from 'expo-constants';
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import type {
   AppLayout,
   ContainerResponse,
   ContentDetail,
 } from '@/types/content';
-import { getSessionSync, getSession } from '@/state/session';
 import { cached, readCache } from './diskCache';
+import { api as http, ApiError } from './http';
 
-const API_BASE: string =
-  (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ??
-  'https://immerzap-api-196947594622.us-central1.run.app/api';
-
-class ApiError extends Error {
-  public status: number;
-  public body?: string;
-  constructor(status: number, message: string, body?: string) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.body = body;
-  }
-}
-
-async function request<T>(path: string, init?: RequestInit & { signal?: AbortSignal }): Promise<T> {
-  // Hydrate from secure store on first call; cheap after.
-  const s = await getSession();
-  const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'X-User-Token': s.token,
-      'X-User-Region': s.region,
-      'X-User-Tier': s.tier,
-      'X-User-Age-Verified': String(s.ageVerified),
-      'X-App-Version': Constants.expoConfig?.version ?? '0.1.0',
-      'X-App-Platform': 'mobile',
-      ...(init?.headers ?? {}),
-    },
-  });
-
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new ApiError(res.status, `${res.status} ${res.statusText} on ${url}`, body);
-  }
-  return (await res.json()) as T;
+/** The server's event shape (analytics_api.py). At most 100 a call. */
+export interface AnalyticsEvent {
+  event_id: string;
+  event_name: string;
+  session_id?: string;
+  occurred_at: number;
+  device_id?: string;
+  platform?: string;
+  surface?: string;
+  content_context?: string;
+  category: 'behavioural' | 'brand' | 'performance';
+  props?: Record<string, unknown>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -54,21 +26,17 @@ async function request<T>(path: string, init?: RequestInit & { signal?: AbortSig
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const api = {
-  getLayout: (signal?: AbortSignal) => request<AppLayout>('/app/layout', { signal }),
+  getLayout: (signal?: AbortSignal) => http<AppLayout>('/app/layout', { signal }),
   getContainer: (containerId: string, signal?: AbortSignal) =>
-    request<ContainerResponse>(`/containers/${encodeURIComponent(containerId)}`, { signal }),
+    http<ContainerResponse>(`/containers/${encodeURIComponent(containerId)}`, { signal }),
   getContainerByUrl: (fullUrl: string, signal?: AbortSignal) =>
-    request<ContainerResponse>(fullUrl, { signal }),
+    http<ContainerResponse>(fullUrl, { signal }),
   getContentDetail: (moduleId: string, contentId: string, signal?: AbortSignal) =>
-    request<ContentDetail>(
+    http<ContentDetail>(
       `/content/${encodeURIComponent(moduleId)}/${encodeURIComponent(contentId)}/detail`,
       { signal },
     ),
-  postEvents: (events: any[]) =>
-    request<{ ok: boolean }>('/events', {
-      method: 'POST',
-      body: JSON.stringify({ events }),
-    }),
+  postEvents: (events: AnalyticsEvent[]) => http('/events/batch', { body: { events } }),
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -82,6 +50,11 @@ export function useLayout(options?: Partial<UseQueryOptions<AppLayout>>) {
     staleTime: 5 * 60 * 1000,
     ...options,
   });
+}
+
+/** The server's on/off list, for buttons that are not part of the layout itself. */
+export function useFeatures(): Record<string, boolean> {
+  return useLayout().data?.features ?? {};
 }
 
 export function useContainer(
@@ -126,26 +99,11 @@ export function usePanelData(
 ) {
   return useQuery<any>({
     queryKey: ['panel', dataUrl],
-    queryFn: async ({ signal }) => {
-      if (!dataUrl) return null;
-      const url = dataUrl.startsWith('http') ? dataUrl : `${API_BASE}${dataUrl}`;
-      const s = getSessionSync();
-      const res = await fetch(url, {
-        signal,
-        headers: {
-          Accept: 'application/json',
-          'X-User-Token': s.token,
-          'X-User-Region': s.region,
-          'X-User-Tier': s.tier,
-        },
-      });
-      if (!res.ok) throw new ApiError(res.status, `${res.status} on ${url}`);
-      return res.json();
-    },
+    queryFn: ({ signal }) => (dataUrl ? http<any>(dataUrl, { signal }) : null),
     enabled: !!dataUrl,
     refetchInterval: refreshSec && refreshSec > 0 ? refreshSec * 1000 : false,
     ...options,
   });
 }
 
-export { ApiError, API_BASE };
+export { ApiError };

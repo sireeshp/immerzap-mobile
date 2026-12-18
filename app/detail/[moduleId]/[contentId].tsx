@@ -3,30 +3,36 @@ import {
   Alert,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
+  Platform,
 } from 'react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
 import * as Haptics from 'expo-haptics';
-import * as Sharing from 'expo-sharing';
-import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useContentDetail } from '@/api/client';
+import { useContentDetail, useFeatures } from '@/api/client';
+import { Engagement } from '@/components/Engagement';
+import { go, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
 import { DownloadButton } from '@/downloads/DownloadButton';
 import { useLocalUri } from '@/downloads/offline';
 import { Badge } from '@/components/Badge';
 import { ContextPanelView } from '@/components/ContextPanelView';
 import { ContainerSkeleton, ErrorState } from '@/components/States';
 import { PlayerHost } from '@/player/PlayerHost';
+import { CaptionPicker, type Caption } from '@/player/CaptionPicker';
+import { useCues } from '@/player/captions';
+import { useProgressSaver } from '@/watch/progress';
 import type { ImmersiveEvent } from '@/player/PlayerImmersive';
 import { hasImmersive } from '@/player/resolvePlayer';
-import { useSession, tierMeets, type UserTier } from '@/state/session';
+import { useSession, tierMeets } from '@/state/session';
 import { track } from '@/analytics/tracker';
+import { api } from '@/api/http';
 import { watch } from '@/watch/watchApi';
 import {
   accentForContent,
@@ -42,7 +48,6 @@ import type {
   AdSchedule,
   AdVideoSlot,
   BrandExperience,
-  CaptionTrack,
   Commerce,
   ContentInfo,
   ContentItem,
@@ -62,6 +67,8 @@ export default function DetailScreen() {
     moduleId,
     contentId,
   );
+
+  useLeaveIfDisabled(error);
 
   // Track screen view + impression
   useEffect(() => {
@@ -91,30 +98,18 @@ export default function DetailScreen() {
 }
 
 function TopBar({ item }: { item?: ContentItem }) {
-  const [fav, setFav] = useState(false);
+  const { signedIn } = useSession();
 
-  function onShare() {
+  async function onShare() {
     if (!item?.contentId) return;
-    const shareUrl = `https://immerzap.com/c/${item.moduleId}/${item.contentId}`;
+    const id = encodeURIComponent(item.contentId);
     track({ type: 'share', contentId: item.contentId, moduleId: item.moduleId });
-    (async () => {
-      const ok = await Sharing.isAvailableAsync();
-      if (ok) {
-        await Sharing.shareAsync(shareUrl).catch(() => undefined);
-      } else {
-        await Clipboard.setStringAsync(shareUrl);
-      }
-    })();
-  }
-
-  function onFav() {
-    if (!item?.contentId) return;
-    setFav(v => !v);
-    track({
-      type: fav ? 'unfavorite' : 'favorite',
-      contentId: item.contentId,
-      moduleId: item.moduleId,
-    });
+    // Signed in, the server counts the share and gives the link.
+    const counted = signedIn
+      ? await api<{ shareUrl?: string }>(`/content/${id}/share`, { method: 'POST' }).catch(() => undefined)
+      : undefined;
+    const url = counted?.shareUrl ?? `https://immerzap.com/watch/${id}`;
+    await Share.share(Platform.OS === 'ios' ? { url } : { message: url }).catch(() => undefined);
   }
 
   return (
@@ -139,21 +134,12 @@ function TopBar({ item }: { item?: ContentItem }) {
       >
         <MaterialIcons name="share" size={22} color={colors.text} />
       </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={fav ? 'Remove from favorites' : 'Add to favorites'}
-        style={styles.iconButton}
-        onPress={onFav}
-      >
-        <MaterialIcons
-          name={fav ? 'favorite' : 'favorite-border'}
-          size={22}
-          color={fav ? colors.live : colors.text}
-        />
-      </Pressable>
+      {item?.contentId ? <Engagement contentId={item.contentId} moduleId={item.moduleId} /> : null}
     </View>
   );
 }
+
+const PANEL_FEATURE: Record<string, string> = { betting: 'betting', fantasy: 'fantasy', merch: 'shop' };
 
 function DetailBody({
   data,
@@ -163,6 +149,7 @@ function DetailBody({
   const item = data.item!;
   const info: ContentInfo = item.info ?? {};
   const session = useSession();
+  const features = useFeatures();
 
   const accent = accentForContent({
     isLive: info.isLive,
@@ -191,20 +178,35 @@ function DetailBody({
     !!item.contentId && !info.isLive && !locked && !info.isDrm && /\.mp4(\?|$)/i.test(remoteUri);
 
   // Caption selection
-  const captions: CaptionTrack[] = info.captionTracks ?? [];
-  const [captionLang, setCaptionLang] = useState<string | null>(null);
+  const [caption, setCaption] = useState<Caption | null>(null);
+  const cues = useCues(caption?.url);
+
+  // Where the video is, saved so it can be continued later.
+  const { resume } = useLocalSearchParams<{ resume?: string }>();
+  const startAt = useRef(Number(resume) || 0);
+  const keepProgress = useProgressSaver(item.contentId, !info.isLive);
 
   // Ad schedule
   const [adState, setAdState] = useState<{ kind: 'idle' | 'preroll' | 'content' | 'postroll' }>(
     { kind: 'idle' },
   );
-  const adsAllowed = session.tier !== 'premium';
-
   // Playback gate
   const [isPlaying, setIsPlaying] = useState(false);
   const upsellRef = useRef<React.ComponentRef<typeof View>>(null);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const upsellYRef = useRef(0);
+  // A drag on the 360° video looks around; it must not scroll the page too.
+  const [dragging, setDragging] = useState(false);
+
+  function showUpgrade() {
+    if (hasUpsell) scrollRef.current?.scrollTo({ y: upsellYRef.current, animated: true });
+    else go('/account/plans');
+  }
+
+  // Opened from "continue watching": play straight away.
+  useEffect(() => {
+    if (resume && !locked) startPlayback();
+  }, []);
 
   function startPlayback() {
     if (locked) {
@@ -215,7 +217,7 @@ function DetailBody({
         contentId: item.contentId,
         meta: { reason: 'locked', requiredTier: info.requiredTier },
       });
-      scrollRef.current?.scrollTo({ y: upsellYRef.current, animated: true });
+      showUpgrade();
       return;
     }
     if (!videoUri && info.actionUrl) {
@@ -238,8 +240,8 @@ function DetailBody({
       },
     });
 
-    // If a preroll exists and ads are allowed, play it first
-    if (adsAllowed && data.adSchedule?.enabled && data.adSchedule.preroll) {
+    // The server decides who sees ads; a preroll it sends plays first.
+    if (data.adSchedule?.enabled && data.adSchedule.preroll) {
       setAdState({ kind: 'preroll' });
     } else {
       setAdState({ kind: 'content' });
@@ -248,6 +250,11 @@ function DetailBody({
   }
 
   function onPlayerEvent(e: ImmersiveEvent) {
+    if (e.kind === 'progress' && adState.kind === 'content') {
+      startAt.current = e.current;
+      keepProgress(e.current, e.duration);
+    }
+    if (e.kind === 'ended' && adState.kind === 'content') startAt.current = 0;
     if (e.kind === 'quartile') {
       track({
         type: 'video_quartile',
@@ -289,7 +296,7 @@ function DetailBody({
         setAdState({ kind: 'content' });
       } else if (adState.kind === 'content') {
         track({ type: 'video_complete', contentId: item.contentId });
-        if (adsAllowed && data.adSchedule?.postroll) {
+        if (data.adSchedule?.postroll) {
           setAdState({ kind: 'postroll' });
         } else {
           setAdState({ kind: 'idle' });
@@ -334,6 +341,7 @@ function DetailBody({
     <ScrollView
       ref={scrollRef}
       style={{ flex: 1 }}
+      scrollEnabled={!dragging}
       contentContainerStyle={styles.scroll}
       showsVerticalScrollIndicator={false}
     >
@@ -343,16 +351,22 @@ function DetailBody({
             <AdBanner slot={data.adSchedule?.[adState.kind]} />
           )}
           <PlayerHost
+            key={adState.kind}
             info={playerInfo}
             uri={activeVideoUri}
             accent={accent}
             onEvent={onPlayerEvent}
+            onTouching={setDragging}
+            startAt={adState.kind === 'content' ? startAt.current : 0}
+            captionUrl={adState.kind === 'content' ? caption?.url : undefined}
           />
-          {captions.length > 0 && adState.kind === 'content' && (
+          {!!item.contentId && !info.isLive && adState.kind === 'content' && (
             <CaptionPicker
-              tracks={captions}
-              active={captionLang}
-              onChange={setCaptionLang}
+              contentId={item.contentId}
+              listed={info.captionTracks}
+              active={caption}
+              onChange={setCaption}
+              error={cues.error}
             />
           )}
           {sortedQualities.length > 1 && adState.kind === 'content' && (
@@ -410,7 +424,7 @@ function DetailBody({
           accent={accent}
           locked={locked}
           onPlay={startPlayback}
-          onUnlock={() => scrollRef.current?.scrollTo({ y: upsellYRef.current, animated: true })}
+          onUnlock={showUpgrade}
         />
         {canDownload && <DownloadButton id={item.contentId!} url={remoteUri} />}
       </View>
@@ -439,7 +453,7 @@ function DetailBody({
         <View style={styles.panelsBlock}>
           <Text style={styles.sectionEyebrow}>CONTEXT</Text>
           {(data.contextPanels ?? [])
-            .slice()
+            .filter(p => features[PANEL_FEATURE[(p.panelType ?? '').toLowerCase()]] !== false)
             .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))
             .map((panel, i) => (
               <ContextPanelView key={`${panel.panelId}-${i}`} panel={panel} />
@@ -448,7 +462,7 @@ function DetailBody({
       )}
 
       {/* Premium upsell */}
-      {hasUpsell && (
+      {hasUpsell && features.subscriptions !== false && (
         <View
           ref={upsellRef}
           onLayout={e => {
@@ -556,6 +570,8 @@ function ActionRow({
   onUnlock: () => void;
 }) {
   const info: ContentInfo = item.info ?? {};
+  const features = useFeatures();
+  const { signedIn, user } = useSession();
   const commerce: Commerce | undefined = info.commerce;
   const priceLabel = commerce?.priceLabel
     ?? fmtPrice(commerce?.salePrice ?? commerce?.price, commerce?.currency);
@@ -577,14 +593,15 @@ function ActionRow({
       </Pressable>
 
       <View style={styles.secondaryActions}>
-        {!locked && !!info.primaryUrl && (
+        {!locked && !!info.primaryUrl && features.watch_rooms !== false && (
           <ActionChip
             icon="group"
             label="TOGETHER"
             sublabel="with friends"
             onPress={() => {
+              if (!requireSignIn(signedIn)) return;
               watch
-                .create(item.contentId!, item.moduleId!, info.title ?? '')
+                .create(item.contentId!, item.moduleId!, info.title ?? '', user?.displayName)
                 .then(code => router.push(`/watch/${code}` as never))
                 .catch(e => Alert.alert('Watch together', e.message));
             }}
@@ -601,7 +618,7 @@ function ActionRow({
         {(info.is360 || info.is180) && !info.canEnableAR && (
           <ActionChip icon="vrpano" label="VR" onPress={onPlay} sublabel="cardboard" />
         )}
-        {commerce?.purchaseUrl && (
+        {commerce?.purchaseUrl && features.shop !== false && (
           <ActionChip
             icon="shopping-cart"
             label="BUY"
@@ -681,44 +698,6 @@ function QualityPicker({
             ]}
           >
             {t.label ?? `${t.height ?? '?'}p`}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-function CaptionPicker({
-  tracks,
-  active,
-  onChange,
-}: {
-  tracks: CaptionTrack[];
-  active: string | null;
-  onChange: (lang: string | null) => void;
-}) {
-  return (
-    <View style={styles.pickerRow}>
-      <Text style={styles.pickerLabel}>CC</Text>
-      <Pressable
-        style={[styles.pickerChip, active === null && styles.pickerChipActive]}
-        onPress={() => onChange(null)}
-      >
-        <Text style={[styles.pickerChipText, active === null && { color: colors.brand }]}>OFF</Text>
-      </Pressable>
-      {tracks.map((t, i) => (
-        <Pressable
-          key={`${t.lang}-${i}`}
-          style={[styles.pickerChip, active === t.lang && styles.pickerChipActive]}
-          onPress={() => onChange(t.lang ?? null)}
-        >
-          <Text
-            style={[
-              styles.pickerChipText,
-              active === t.lang && { color: colors.brand },
-            ]}
-          >
-            {t.label ?? t.lang?.toUpperCase() ?? '??'}
           </Text>
         </Pressable>
       ))}
@@ -879,7 +858,8 @@ function UpsellCard({
         style={styles.upsellCta}
         onPress={() => {
           track({ type: 'upsell_click', contentId });
-          if (upsell.ctaUrl) WebBrowser.openBrowserAsync(upsell.ctaUrl).catch(() => undefined);
+          // Plans are digital goods: bought through the app store, never a web page.
+          go('/account/plans');
         }}
       >
         <Text style={styles.upsellCtaText}>{upsell.ctaLabel ?? 'START FREE TRIAL'}</Text>

@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { openItem } from './openItem';
 import { useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -48,12 +48,7 @@ export function FeaturedHero({ item }: FeaturedHeroProps) {
       moduleId: item.moduleId,
       meta: { locked, variant: 'featured' },
     });
-    if (item.moduleId && item.contentId) {
-      router.push({
-        pathname: '/detail/[moduleId]/[contentId]',
-        params: { moduleId: item.moduleId, contentId: item.contentId },
-      });
-    }
+    if (item.contentId) openItem(item);
   }
 
   const ctaLabel = locked ? 'UNLOCK' : info.canEnableAR ? 'WATCH IN AR' : 'WATCH';
