@@ -11,6 +11,7 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { resolvePlayer, availableModes, type PlayerKind } from './resolvePlayer';
+import { DubTrack } from './Dubbing';
 import { PlayerFlat } from './PlayerFlat';
 import { PlayerImmersive, type ImmersiveEvent } from './PlayerImmersive';
 import { cueAt, useCues } from './captions';
@@ -27,6 +28,10 @@ interface Props {
   startAt?: number;
   /** WebVTT file to draw over the video. */
   captionUrl?: string;
+  /** A soundtrack to play in place of the video's own (flat video only). */
+  dubUrl?: string;
+  /** Silence the video: something else is speaking. */
+  muted?: boolean;
   /** A finger is on the 360° video. */
   onTouching?: (touching: boolean) => void;
 }
@@ -44,14 +49,17 @@ const MODE_LABELS: Record<PlayerKind, string> = {
   ar_drop: 'AR DROP',
 };
 
-export function PlayerHost({ info, uri, accent = colors.brand, onEvent, startAt, captionUrl, onTouching }: Props) {
+export function PlayerHost({ info, uri, accent = colors.brand, onEvent, startAt, captionUrl, onTouching, dubUrl, muted }: Props) {
   const [time, setTime] = useState(startAt ?? 0);
   const cues = useCues(captionUrl);
   const caption = captionUrl ? cueAt(cues.data, time) : '';
   // Switching between 2D and 360 makes a new player, which should carry on from here.
   const position = useRef(startAt ?? 0);
 
+  const [playing, setPlaying] = useState(false);
+
   function handle(e: ImmersiveEvent) {
+    if (e.kind === 'play' || e.kind === 'pause') setPlaying(e.kind === 'play');
     if (e.kind === 'progress') {
       position.current = e.current;
       setTime(e.current);
@@ -93,7 +101,7 @@ export function PlayerHost({ info, uri, accent = colors.brand, onEvent, startAt,
           tiles={tiled.tiles}
         />
       ) : (
-        <PlayerFlat uri={uri} accent={accent} onEvent={handle} startAt={position.current} />
+        <PlayerFlat uri={uri} accent={accent} onEvent={handle} startAt={position.current} muted={muted || !!dubUrl} />
       )}
         {caption && !isAR ? (
           // Above the player's own controls; touches pass through to the video.
@@ -102,6 +110,8 @@ export function PlayerHost({ info, uri, accent = colors.brand, onEvent, startAt,
           </View>
         ) : null}
       </View>
+
+      {dubUrl && !isImmersive && !isAR ? <DubTrack url={dubUrl} time={time} playing={playing} /> : null}
 
       {modes.length > 1 && (
         <View style={styles.modeRow}>

@@ -5,7 +5,10 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useCallback, useEffect } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
+import { refreshGeo } from '@/api/geo';
 import { QueryProvider } from '@/api/QueryProvider';
+import { queryClient } from '@/api/queryClient';
+import { loadConsent } from '@/state/consent';
 import { colors } from '@/theme/tokens';
 import { beginSession, endSession, track } from '@/analytics/tracker';
 import { hydrateSession, useSession } from '@/state/session';
@@ -22,29 +25,46 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => { hydrateSession(); }, []);
-  useEffect(() => listenForAlertTaps(), []);
+  // Read only if already allowed; the question is asked from the screens that need it.
+  useEffect(() => { refreshGeo().catch(() => undefined); }, []);
+  // Once the screens exist, so a tap that opened the app can navigate.
+  useEffect(() => (ready ? listenForAlertTaps() : undefined), [ready]);
   useEffect(() => {
+    if (!ready) return;
+    loadConsent().catch(() => undefined);
     if (!token) return;
     syncAccount();
     registerForAlerts(false).catch(() => undefined);
     // Finish a purchase that was interrupted before the server confirmed it.
     recoverPurchases().catch(() => undefined);
-  }, [token, syncAccount]);
+  }, [ready, token, syncAccount]);
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.void).catch(() => undefined);
 
-    // Hydrate session, then start analytics
+    // Hydrate session and the person's analytics choice, then start analytics
     (async () => {
       await hydrateSession();
+      await loadConsent();
       await beginSession();
     })();
 
+    let ended = false;
     const sub = AppState.addEventListener('change', (state: AppStateStatus) => {
+      if (state === 'active') {
+        syncAccount();
+        refreshGeo().catch(() => undefined);
+        // A check may have been passed, or the person may have moved.
+        queryClient.invalidateQueries({ queryKey: ['access'] }).catch(() => undefined);
+        if (ended) {
+          ended = false;
+          beginSession().catch(() => undefined);
+        }
+      }
       track({ type: 'screen_view', meta: { appState: state } });
-      if (state === 'active') syncAccount();
-      if (state === 'background' || state === 'inactive') {
-        // Best-effort flush on backgrounding
+      // Not on 'inactive': iOS reports that for a notification pull-down too.
+      if (state === 'background') {
+        ended = true;
         endSession().catch(() => undefined);
       }
     });

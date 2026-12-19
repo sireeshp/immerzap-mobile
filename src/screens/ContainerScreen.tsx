@@ -13,6 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { api, useContainer } from '@/api/client';
 import { FeaturedHero } from '@/components/FeaturedHero';
 import { ModuleRow } from '@/components/ModuleRow';
+import { ConsentBanner } from '@/components/ConsentBanner';
 import { FeatureCards } from '@/components/FeatureCards';
 import { ContinueWatching } from '@/components/ContinueWatching';
 import { go } from '@/components/ui';
@@ -93,6 +94,9 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
           <Text style={styles.eyebrow}>IMMERZAP</Text>
           <Text style={styles.title}>{title}</Text>
         </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Search" hitSlop={8} style={{ marginRight: spacing.m }} onPress={() => go('/search')}>
+          <MaterialIcons name="search" size={30} color={colors.text} />
+        </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Account" hitSlop={8} onPress={() => go('/account')}>
           <MaterialIcons name="account-circle" size={32} color={colors.text} />
         </Pressable>
@@ -116,6 +120,7 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
             />
           }
         >
+          {containerId === 'container_home' ? <ConsentBanner /> : null}
           <FeatureCards containerId={containerId} />
           {containerId === 'container_home' ? <ContinueWatching /> : null}
 

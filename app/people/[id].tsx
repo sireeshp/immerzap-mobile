@@ -6,6 +6,7 @@ import { Alert, Linking } from 'react-native';
 import { api } from '@/api/http';
 import { Body, Button, Card, Chip, go, Loading, Muted, Problem, requireSignIn, Screen, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
+import { Tip } from '@/components/Tip';
 import { enc, useAct } from '@/social/api';
 import { threadWith } from '@/social/dm';
 
@@ -25,7 +26,7 @@ export default function ProfileScreen() {
   const send = (path: string, method: 'POST' | 'DELETE') =>
     requireSignIn(signedIn) && act.mutate(() => api(`/users/${enc(id)}/${path}`, { method }));
 
-  const block = () => Alert.alert(`Block ${name}?`, 'This cannot be undone in the app.', [
+  const block = () => Alert.alert(`Block ${name}?`, 'You can unblock them later from this profile or under Privacy.', [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Block', style: 'destructive', onPress: () => send('block', 'POST') },
   ]);
@@ -48,12 +49,16 @@ export default function ProfileScreen() {
           {p.isSelf ? (
             <Button label="EDIT PROFILE" onPress={() => go('/people/me')} />
           ) : p.isBlocked ? (
-            <Muted>You blocked this person.</Muted>
+            <>
+              <Muted>You blocked this person.</Muted>
+              <Button secondary label="UNBLOCK" busy={act.isPending} onPress={() => send('block', 'DELETE')} />
+            </>
           ) : (
             <>
               <Button label={p.isFollowing ? 'UNFOLLOW' : 'FOLLOW'} busy={act.isPending} onPress={() => send('follow', p.isFollowing ? 'DELETE' : 'POST')} />
               <Button secondary label="MESSAGE" busy={act.isPending}
                 onPress={() => requireSignIn(signedIn) && act.mutate(() => threadWith(id, name).then(t => go(`/social/thread/${enc(t)}?name=${enc(name)}`)))} />
+              <Tip recipientId={id} name={name} />
               <Button secondary label="REPORT" onPress={() => go(`/report?userId=${enc(id)}&name=${enc(name)}`)} />
               <Button secondary label="BLOCK" onPress={() => requireSignIn(signedIn) && block()} />
             </>

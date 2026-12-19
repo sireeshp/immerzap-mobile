@@ -1,10 +1,67 @@
-/** Wallet balance and history. Money is not added in the app. */
-import { useQuery } from '@tanstack/react-query';
+/**
+ * Wallet balance, adding money, and history. Store purchase comes first (shown
+ * once the server lists wallet products). Card payment on a web page is off
+ * unless the server's `wallet_card_topup` switch turns it on for this person.
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { AppState, Platform } from 'react-native';
+import { useAccess } from '@/api/access';
+import { buyWalletPack, loadWalletPacks } from '@/purchases/store';
+import { openPayment } from '@/shop/api';
 import { api } from '@/api/http';
-import { Body, Button, Card, Heading, Loading, money, Muted, Problem, Screen, SignedIn, Empty } from '@/components/ui';
+import { Body, Button, Card, Chip, Heading, Loading, money, Muted, Problem, Screen, SignedIn, Empty, Wrap } from '@/components/ui';
 import { usePages, when } from '@/social/api';
 
 interface Entry { id: string; kind: string; asset?: string; amount_minor_units: number; currency?: string; description?: string; created_at: string }
+
+// US dollars in cents; the wallet holds no other currency.
+const CARD_AMOUNTS = [500, 1000, 2000, 5000];
+
+function AddMoney() {
+  const access = useAccess();
+  const client = useQueryClient();
+  // Off unless switched on: the stores only allow this in some countries.
+  const card = access.wallet_card_topup?.show === true && access.wallet_topup?.show !== false;
+  const packs = useQuery({ queryKey: ['wallet-packs'], queryFn: loadWalletPacks });
+  const reload = () => Promise.all(['wallet', 'wallet-history'].map(key => client.invalidateQueries({ queryKey: [key] })));
+
+  const payByCard = useMutation({
+    mutationFn: async (amount: number) => {
+      const { checkoutUrl } = await api<{ checkoutUrl?: string }>('/wallet/topup', { body: { amount_minor_units: amount, currency: 'USD', hosted: true } });
+      await openPayment(checkoutUrl);
+    },
+  });
+  const buy = useMutation({ mutationFn: buyWalletPack, onSettled: reload });
+
+  // The payment page is outside the app, so look again on the way back.
+  useEffect(() => {
+    const back = AppState.addEventListener('change', state => { if (state === 'active') reload(); });
+    return () => back.remove();
+  }, []);
+
+  if (!card && !packs.data?.length) return <Muted>Adding money is not available here.</Muted>;
+  return (
+    <>
+      <Heading>Add money</Heading>
+      {packs.data?.length ? (
+        <>
+          <Muted>Through {Platform.OS === 'ios' ? 'the App Store' : 'Google Play'}</Muted>
+          <Wrap>{packs.data.map(p => <Chip key={p.sku} label={`${p.name} · ${p.price}`} disabled={buy.isPending} onPress={() => buy.mutate(p.sku)} />)}</Wrap>
+        </>
+      ) : null}
+      {card ? (
+        <>
+          <Muted>By card, on a secure payment page</Muted>
+          <Wrap>{CARD_AMOUNTS.map(a => <Chip key={a} label={money(a)} disabled={payByCard.isPending} onPress={() => payByCard.mutate(a)} />)}</Wrap>
+          {payByCard.isSuccess ? <Muted>Your balance updates once the payment is confirmed.</Muted> : null}
+          <Button secondary label="REFRESH BALANCE" onPress={reload} />
+        </>
+      ) : null}
+      <Problem error={packs.error ?? buy.error ?? payByCard.error} />
+    </>
+  );
+}
 
 function Wallet() {
   const wallet = useQuery({ queryKey: ['wallet'], queryFn: () => api<{ balance_minor_units: number; ai_credits: number; currency: string }>('/wallet'), refetchOnMount: 'always' });
@@ -18,7 +75,7 @@ function Wallet() {
         <>
           <Body>Balance: {money(wallet.data.balance_minor_units, wallet.data.currency)}</Body>
           <Body>AI credits: {wallet.data.ai_credits}</Body>
-          <Muted>Adding money is not sold in the app yet.</Muted>
+          <AddMoney />
         </>
       ) : null}
       <Heading>History</Heading>

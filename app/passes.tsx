@@ -2,7 +2,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/api/http';
-import { Body, Button, Card, Field, Heading, Loading, money, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled } from '@/components/ui';
+import { Body, Button, Card, Heading, Loading, money, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled } from '@/components/ui';
+import { PeoplePicker, personName, type Person } from '@/social/PeoplePicker';
 import { useSession } from '@/state/session';
 
 interface Product { productId: string; title?: string; description?: string; priceMinorUnits: number; currency: string }
@@ -17,10 +18,10 @@ export default function PassesScreen() {
     mutationFn: (id: string) => api(`/passes/${encodeURIComponent(id)}/purchase`, { body: { method: 'wallet' } }),
     onSettled: () => client.invalidateQueries({ queryKey: ['my-passes'] }),
   });
-  const [giftTo, setGiftTo] = useState('');
+  const [giftTo, setGiftTo] = useState<Person>();
   const gift = useMutation({
-    mutationFn: (id: string) => api(`/passes/${encodeURIComponent(id)}/gift`, { body: { recipientId: giftTo.trim() } }),
-    onSuccess: () => setGiftTo(''),
+    mutationFn: (id: string) => api(`/passes/${encodeURIComponent(id)}/gift`, { body: { recipientId: giftTo!.userId } }),
+    onSuccess: () => setGiftTo(undefined),
   });
   useLeaveIfDisabled(products.error);
 
@@ -40,7 +41,11 @@ export default function PassesScreen() {
 
       <Heading>On sale</Heading>
       {products.data?.items.some(p => !p.priceMinorUnits) ? (
-        <Field label="Gifting a free pass? Their user ID" value={giftTo} onChangeText={v => { setGiftTo(v); gift.reset(); }} autoCapitalize="none" />
+        <>
+          <PeoplePicker label="Gifting a free pass? Find them" picked={giftTo ? [giftTo.userId] : []}
+            onPick={p => { setGiftTo(giftTo?.userId === p.userId ? undefined : p); gift.reset(); }} />
+          {giftTo ? <Muted>Gift to {personName(giftTo)}</Muted> : null}
+        </>
       ) : null}
       {products.isLoading ? <Loading /> : null}
       {products.data && !products.data.items.length ? <Muted>No passes right now.</Muted> : null}
@@ -54,7 +59,7 @@ export default function PassesScreen() {
             {owned ? <Muted>You have this.</Muted>
               : p.priceMinorUnits ? <Muted>Not sold in the app yet.</Muted>
               : <Button label="GET FREE PASS" busy={claim.isPending} onPress={() => requireSignIn(signedIn) && claim.mutate(p.productId)} />}
-            {!p.priceMinorUnits && giftTo.trim() ? (
+            {!p.priceMinorUnits && giftTo ? (
               <Button secondary label="GIFT THIS PASS" busy={gift.isPending} onPress={() => requireSignIn(signedIn) && gift.mutate(p.productId)} />
             ) : null}
           </Card>

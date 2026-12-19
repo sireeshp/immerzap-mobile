@@ -45,6 +45,8 @@ export default function AccountScreen() {
           <Card icon="history" title="History and favourites" onPress={() => go('/people/history')} />
           <Card icon="account-balance-wallet" title="Wallet" onPress={() => go('/people/wallet')} />
           <Card icon="receipt-long" title="Billing" detail="Plan, receipts, family and codes" onPress={() => go('/billing')} />
+          <Card icon="lock" title="Privacy" detail="Consent, blocked people and your data" onPress={() => go('/account/privacy')} />
+          <Card icon="link" title="Connected accounts" onPress={() => go('/account/connected')} />
           <Card icon="security" title="Two-step verification" onPress={() => go('/people/security')} />
           <Card icon="health-and-safety" title="Safer play" detail="Self-exclusion, parental controls, support" onPress={() => go('/wellbeing')} />
           {features.subscriptions !== false ? <Card icon="star" title="Plans" onPress={() => go('/account/plans')} /> : null}
@@ -64,6 +66,7 @@ export default function AccountScreen() {
         <>
           <Muted>You are browsing as a guest.</Muted>
           <Button label="SIGN IN" onPress={() => go('/sign-in')} />
+          <Card icon="lock" title="Privacy" onPress={() => go('/account/privacy')} />
         </>
       )}
 

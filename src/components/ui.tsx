@@ -8,6 +8,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/http';
+import { refreshGeo, useGeoPermission } from '@/api/geo';
+import { queryClient } from '@/api/queryClient';
 import { useScreenText } from '@/api/screenText';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
@@ -21,9 +23,9 @@ export function requireSignIn(signedIn: boolean): boolean {
   return signedIn;
 }
 
-/** `403 feature_disabled` means this screen should not be here at all. */
+/** A feature that is switched off or not allowed here: this screen should not be here at all. */
 export function useLeaveIfDisabled(...errors: unknown[]) {
-  const off = errors.some(e => e instanceof ApiError && e.featureDisabled);
+  const off = errors.some(e => e instanceof ApiError && e.leaves);
   useEffect(() => { if (off) leave(); }, [off]);
 }
 
@@ -139,9 +141,30 @@ export function Empty({ children, screenId }: { children: ReactNode; screenId?: 
   return <Muted>{server?.emptyMessage || children}</Muted>;
 }
 
+/** An error, with the way out of it when the server says there is one. */
 export function Problem({ error }: { error: unknown }) {
   if (!error) return null;
-  return <Text style={styles.error} accessibilityRole="alert">{(error as Error).message ?? String(error)}</Text>;
+  const reason = error instanceof ApiError ? error.reason : undefined;
+  return (
+    <>
+      <Text style={styles.error} accessibilityRole="alert">{(error as Error).message ?? String(error)}</Text>
+      <Remedy reason={reason} />
+    </>
+  );
+}
+
+function LocationRetry() {
+  const granted = useGeoPermission() === 'granted';
+  const retry = () => refreshGeo(true).then(() => queryClient.refetchQueries({ type: 'active' })).catch(() => undefined);
+  return <Button secondary label={granted ? 'TRY AGAIN' : 'SHARE MY LOCATION'} onPress={() => { retry(); }} />;
+}
+
+export function Remedy({ reason }: { reason?: string | null }) {
+  if (reason === 'verify_age') return <Button secondary label="VERIFY MY AGE" onPress={() => go('/account/verify')} />;
+  if (reason === 'verify_identity') return <Button secondary label="VERIFY MY IDENTITY" onPress={() => go('/account/verify')} />;
+  if (reason === 'sign_in') return <Button secondary label="SIGN IN" onPress={() => go('/sign-in')} />;
+  if (reason === 'location_unknown' || reason === 'location_conflict') return <LocationRetry />;
+  return null;
 }
 
 export const money = (minor: number, currency = 'USD') => `${(minor / 100).toFixed(2)} ${currency.toUpperCase()}`;

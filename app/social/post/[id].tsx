@@ -8,12 +8,13 @@ import { Body, Button, Card, Field, Heading, Loading, Muted, Problem, requireSig
 import { useSession } from '@/state/session';
 import { enc, useAct, useBlocked, when } from '@/social/api';
 import { PostCard, type Post } from '@/social/PostCard';
+import { Report } from '@/social/Report';
 
-interface Comment { id: string; user_id: string; display_name?: string; text: string; created_at: string }
+interface Comment { id: string; user_id: string; display_name?: string; text: string; created_at: string; hidden?: boolean }
 
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { signedIn } = useSession();
+  const { signedIn, user } = useSession();
   const [text, setText] = useState('');
   const blocked = useBlocked();
   const path = `/posts/${enc(id)}`;
@@ -36,6 +37,8 @@ export default function PostScreen() {
         <Card key={c.id} title={when(c.created_at)}>
           <PlayerName userId={c.user_id} name={c.display_name || 'Fan'} />
           <Body>{c.text}</Body>
+          {c.hidden ? <Muted>Waiting for review</Muted> : null}
+          {c.user_id !== user?.userId ? <Report what="comment" path={`/comments/${enc(c.id)}/report`} /> : null}
         </Card>
       ))}
       <Field value={text} onChangeText={setText} placeholder="Add a comment" multiline maxLength={1000} />

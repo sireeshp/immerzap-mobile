@@ -3,8 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { api, ApiError } from '@/api/http';
-import { Body, Button, Card, Chip, Field, go, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Wrap } from '@/components/ui';
+import { AccessNotice, useNeedsCheck } from '@/api/access';
+import { api } from '@/api/http';
+import { Body, Button, Card, Chip, Field, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Wrap } from '@/components/ui';
 import { useCasinoGames, type CasinoGame } from './index';
 
 interface Round {
@@ -33,6 +34,7 @@ function Play({ game, simulated }: { game: CasinoGame; simulated: boolean }) {
   const [round, setRound] = useState<Round>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const unchecked = useNeedsCheck('casino');
   useLeaveIfDisabled(error);
 
   // A hand left unfinished is picked up where it was.
@@ -82,7 +84,6 @@ function Play({ game, simulated }: { game: CasinoGame; simulated: boolean }) {
   const opened = Array.isArray(result.opened) ? (result.opened as number[]) : undefined;
   const bombs = result.bombs as number[] | undefined;
   const hand = playing && round?.actions?.includes('draw') ? (result.hand as string[]) : undefined;
-  const age = error instanceof ApiError && error.message === 'Age verification required';
 
   return (
     <>
@@ -130,13 +131,13 @@ function Play({ game, simulated }: { game: CasinoGame; simulated: boolean }) {
       ) : null}
 
       <Problem error={error} />
-      {age ? <Button secondary label="VERIFY MY AGE" onPress={() => go('/account/verify')} /> : null}
+      <AccessNotice feature="casino" />
       {playing ? (
         round?.actions?.filter(a => a !== 'open').map(a => (
           <Button key={a} label={words(a).toUpperCase()} busy={busy} onPress={() => act(a, a === 'draw' ? { hold } : {})} />
         ))
       ) : (
-        <Button label="PLAY" busy={busy} disabled={!ready} onPress={play} />
+        <Button label="PLAY" busy={busy} disabled={!ready || unchecked} onPress={play} />
       )}
     </>
   );

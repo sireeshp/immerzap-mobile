@@ -1,6 +1,7 @@
 /** Another person's name. Tapping it offers their profile, Report and Block. */
 import { Alert, Platform, Pressable } from 'react-native';
 import { api } from '@/api/http';
+import { queryClient } from '@/api/queryClient';
 import { Body, go } from '@/components/ui';
 import { useSession } from '@/state/session';
 
@@ -10,14 +11,17 @@ export function PlayerName({ userId, name, before = '', after = '' }: {
   const { user } = useSession();
   if (userId === user?.userId) return <Body>{before}You{after}</Body>;
 
-  const block = () => Alert.alert(`Block ${name}?`, 'This cannot be undone in the app.', [
+  const block = () => Alert.alert(`Block ${name}?`, 'You can unblock them later under Account, Privacy.', [
     { text: 'Cancel', style: 'cancel' },
     {
       text: 'Block',
       style: 'destructive',
       onPress: () => {
         api(`/users/${encodeURIComponent(userId)}/block`, { method: 'POST' })
-          .then(() => Alert.alert('Blocked', `You blocked ${name}.`))
+          .then(() => {
+            queryClient.invalidateQueries({ queryKey: ['blocked'] });
+            Alert.alert('Blocked', `You blocked ${name}.`);
+          })
           .catch(e => Alert.alert('Block', e.message));
       },
     },

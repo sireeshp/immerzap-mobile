@@ -4,15 +4,42 @@ import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import { endLocalSession, getSession, hydrateSession } from '@/state/session';
 import { apiBase } from './config';
+import { geoHeaders } from './geo';
 import { queryClient } from './queryClient';
 
+// Why the server refused (`reason`), in words. The first three mean the screen should not be there.
+const GONE = ['switched_off', 'region_not_allowed', 'region_not_licensed'];
+const REASONS: Record<string, string> = {
+  switched_off: 'This is not available right now.',
+  region_not_allowed: 'This is not available where you are.',
+  region_not_licensed: 'This is not available where you are.',
+  location_unknown: 'We could not confirm your location.',
+  location_conflict: 'Your location details do not match.',
+  verify_age: 'Age verification required',
+  verify_identity: 'Identity verification required',
+  self_excluded: 'Blocked by your self-exclusion.',
+  sign_in: 'Sign in to continue.',
+};
+// Codes the server sends in place of a sentence.
+const CODES: Record<string, string> = {
+  content_blocked: 'This breaks our community rules, so it was not sent. Change it and try again.',
+  content_held_for_review: 'This needs a check by a moderator before it can appear. Change the wording, or try again later.',
+  pin_required: 'Enter your parental PIN again.',
+  pin_incorrect: 'That PIN is not right.',
+  pin_locked: 'Too many wrong PINs. Try again in 15 minutes.',
+};
+
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public detail?: unknown) {
+  constructor(public status: number, message: string, public detail?: unknown, public reason?: string, public feature?: string) {
     super(message);
     this.name = 'ApiError';
   }
   get featureDisabled() {
     return this.status === 403 && this.detail === 'feature_disabled';
+  }
+  /** Switched off or not allowed here: there is nothing the person can do on this screen. */
+  get leaves() {
+    return this.featureDisabled && (!this.reason || GONE.includes(this.reason));
   }
 }
 
@@ -41,6 +68,7 @@ export function clientHeaders(): Record<string, string> {
     'X-App-Version': Constants.expoConfig?.version ?? '0.1.0',
     'X-User-Tier': user?.tier ?? 'free',
     ...(region ? { 'X-User-Region': region } : {}),
+    ...geoHeaders(),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 }
@@ -85,13 +113,18 @@ export async function api<T = unknown>(path: string, req: Request = {}): Promise
     if (res.status === 401 && own && token && token === getSession().token && !path.startsWith('/auth/signin')) {
       await endLocalSession();
     }
+    const reason = typeof data?.reason === 'string' ? data.reason : undefined;
     const message =
-      typeof detail === 'string' ? detail
+      detail === 'feature_disabled' ? REASONS[reason ?? 'switched_off'] ?? REASONS.switched_off
+      : typeof detail === 'string' ? CODES[detail] ?? detail
       : typeof detail?.message === 'string' ? detail.message
       : Array.isArray(detail) ? detail.map(d => d.msg).join(', ')
       : `Something went wrong (${res.status})`;
-    const error = new ApiError(res.status, message, detail);
+    const feature = typeof data?.feature === 'string' ? data.feature : undefined;
+    const error = new ApiError(res.status, message, detail, reason, feature);
+    // What the server offers has changed under us.
     if (error.featureDisabled) queryClient.invalidateQueries({ queryKey: ['layout'] }).catch(() => undefined);
+    if (reason) queryClient.invalidateQueries({ queryKey: ['access'] }).catch(() => undefined);
     throw error;
   }
   return data as T;

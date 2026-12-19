@@ -15,7 +15,7 @@ const NAMES: Record<string, string> = {
   it: 'Italian', ja: 'Japanese', ko: 'Korean', mr: 'Marathi', pt: 'Portuguese', ta: 'Tamil',
   te: 'Telugu', zh: 'Chinese',
 };
-const nameOf = (lang: string) => NAMES[lang] ?? lang.toUpperCase();
+export const nameOf = (lang: string) => NAMES[lang] ?? lang.toUpperCase();
 
 export function CaptionPicker({ contentId, listed, active, onChange, error }: {
   contentId: string;

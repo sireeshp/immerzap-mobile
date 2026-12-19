@@ -26,7 +26,7 @@ export default function ProductScreen() {
   const add = useMutation({
     mutationFn: () => api('/commerce/cart/items', {
       body: {
-        product_id: id, variant_id: variant!.variantId, qty, unit_price_minor: price, currency: variant!.currency,
+        product_id: id, variant_id: variant!.variantId, qty,
         title: variant!.name || info!.title, image_url: info!.thumbnailUrl,
       },
     }),

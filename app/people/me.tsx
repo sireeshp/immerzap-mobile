@@ -1,6 +1,6 @@
 /** Edit your own profile. */
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/api/http';
 import { refreshAccount } from '@/auth/signIn';
 import { Button, Field, go, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
@@ -14,14 +14,28 @@ function Form({ me }: { me: Profile }) {
   const [saved, setSaved] = useState(false);
   const save = useAct('me', 'profile');
 
+  // Checked as it is typed, once the typing pauses.
+  const [asked, setAsked] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setAsked(handle), 400);
+    return () => clearTimeout(timer);
+  }, [handle]);
+  const changed = asked === handle && asked !== (me.handle ?? '') && asked.length >= 3;
+  const free = useQuery({
+    queryKey: ['handle', asked],
+    queryFn: () => api<{ available: boolean }>(`/auth/handle/available?handle=${enc(asked)}`),
+    enabled: changed,
+  });
+
   return (
     <>
       <Field label="Name" value={displayName} onChangeText={setDisplayName} maxLength={64} />
       <Field label="Handle" value={handle} onChangeText={t => setHandle(t.replace(/[^\w.]/g, '').toLowerCase())} autoCapitalize="none" maxLength={30} />
+      {changed && free.data ? <Muted>{free.data.available ? `@${asked} is free.` : `@${asked} is taken or not allowed. Use letters, numbers and _.`}</Muted> : null}
       <Field label="About you" value={bio} onChangeText={setBio} multiline maxLength={300} />
       <Problem error={save.error} />
       {saved ? <Muted>Saved.</Muted> : null}
-      <Button label="SAVE" busy={save.isPending} disabled={!displayName.trim()}
+      <Button label="SAVE" busy={save.isPending} disabled={!displayName.trim() || (changed && free.data?.available === false)}
         onPress={() => save.mutate(async () => {
           setSaved(false);
           await api('/me', { body: { displayName: displayName.trim(), handle: handle || undefined, bio: bio.trim() } });

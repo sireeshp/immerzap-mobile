@@ -27,6 +27,8 @@ import { ContainerSkeleton, ErrorState } from '@/components/States';
 import { PlayerHost } from '@/player/PlayerHost';
 import { CaptionPicker, type Caption } from '@/player/CaptionPicker';
 import { useCues } from '@/player/captions';
+import { DubPicker, type Dub } from '@/player/Dubbing';
+import { LiveCaptions } from '@/player/LiveCaptions';
 import { useProgressSaver } from '@/watch/progress';
 import type { ImmersiveEvent } from '@/player/PlayerImmersive';
 import { hasImmersive } from '@/player/resolvePlayer';
@@ -180,6 +182,10 @@ function DetailBody({
   // Caption selection
   const [caption, setCaption] = useState<Caption | null>(null);
   const cues = useCues(caption?.url);
+  const [dub, setDub] = useState<Dub | null>(null);
+  const [liveDub, setLiveDub] = useState(false);
+  // A dub can only replace the sound of the flat player.
+  const canDub = !info.isLive && !info.is360 && !info.is180;
 
   // Where the video is, saved so it can be continued later.
   const { resume } = useLocalSearchParams<{ resume?: string }>();
@@ -359,7 +365,15 @@ function DetailBody({
             onTouching={setDragging}
             startAt={adState.kind === 'content' ? startAt.current : 0}
             captionUrl={adState.kind === 'content' ? caption?.url : undefined}
+            dubUrl={adState.kind === 'content' && canDub ? dub?.url : undefined}
+            muted={adState.kind === 'content' && liveDub}
           />
+          {!!item.contentId && info.isLive && adState.kind === 'content' && (
+            <LiveCaptions streamId={item.contentId} onDubbing={setLiveDub} />
+          )}
+          {!!item.contentId && canDub && adState.kind === 'content' && (
+            <DubPicker contentId={item.contentId} active={dub} onChange={setDub} />
+          )}
           {!!item.contentId && !info.isLive && adState.kind === 'content' && (
             <CaptionPicker
               contentId={item.contentId}
@@ -771,12 +785,13 @@ function BrandExperiencesStrip({
 }
 
 function LiveChatCta({ chat, contentId }: { chat: LiveChatPayload; contentId?: string }) {
+  if (!chat.roomId) return null;
   return (
     <Pressable
       style={styles.liveCta}
       onPress={() => {
         track({ type: 'panel_open', contentId, meta: { panel: 'live_chat', provider: chat.provider } });
-        // Real chat view goes here. For now, mark intent.
+        go(`/chat/${encodeURIComponent(chat.roomId!)}`);
       }}
     >
       <MaterialIcons name="chat" size={20} color={colors.live} />

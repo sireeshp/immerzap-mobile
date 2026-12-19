@@ -1,8 +1,7 @@
 /** Digital collectables. Buying and bidding are not sold in the app; yours can be listed or sent. */
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/http';
-import { Body, Button, Card, Field, go, Heading, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Empty } from '@/components/ui';
+import { Body, Button, Card, go, Heading, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Empty } from '@/components/ui';
 import { day } from '@/shop/api';
 
 export interface Nft { id: string; title?: string; image_url?: string; price_minor?: number; current_bid_minor?: number; currency?: string; status?: string; owner_id?: string }
@@ -11,15 +10,44 @@ interface Bid { id: string; nft_id: string; amount_minor: number; currency: stri
 
 const open = (id: string) => go(`/collectables/${encodeURIComponent(id)}`);
 
+interface Reward { rewardId: string; title?: string; description?: string; remaining: number | null; claimed: boolean; claimable: boolean }
+interface Claim { rewardId: string; title?: string; reward?: Record<string, unknown> }
+
+const contents = (reward?: Record<string, unknown>) => Object.values(reward ?? {}).join(', ');
+
+/** Things owners of particular collectables can claim. */
+function Rewards() {
+  const client = useQueryClient();
+  const offered = useQuery({ queryKey: ['rewards'], queryFn: () => api<{ items: Reward[] }>('/rewards') });
+  const mine = useQuery({ queryKey: ['rewards', 'mine'], queryFn: () => api<{ items: Claim[] }>('/me/rewards') });
+  const claim = useMutation({
+    mutationFn: (id: string) => api(`/rewards/${encodeURIComponent(id)}/claim`, { method: 'POST' }),
+    onSettled: () => client.invalidateQueries({ queryKey: ['rewards'] }),
+  });
+  const open = offered.data?.items.filter(r => !r.claimed) ?? [];
+
+  return (
+    <>
+      <Heading>Holder rewards</Heading>
+      <Problem error={offered.error ?? mine.error ?? claim.error} />
+      {offered.data && !offered.data.items.length ? <Muted>No rewards right now.</Muted> : null}
+      {open.map(r => (
+        <Card key={r.rewardId} icon="card-giftcard" title={r.title || 'Reward'}
+          detail={[r.description, r.remaining !== null && `${r.remaining} left`].filter(Boolean).join('\n')}>
+          {r.claimable && r.remaining !== 0 ? <Button label="CLAIM" busy={claim.isPending} onPress={() => claim.mutate(r.rewardId)} />
+            : <Muted>{r.remaining === 0 ? 'All claimed.' : 'You need the collectables this reward is for.'}</Muted>}
+        </Card>
+      ))}
+      {mine.data?.items.map(c => <Card key={c.rewardId} icon="check-circle" title={c.title || 'Reward'} detail={`Claimed: ${contents(c.reward)}`} />)}
+    </>
+  );
+}
+
 function Mine() {
   const holdings = useQuery({ queryKey: ['nft-holdings'], queryFn: () => api<{ items: Nft[] }>('/nft/holdings/me') });
   const listings = useQuery({ queryKey: ['nft-listings'], queryFn: () => api<{ items: Nft[] }>('/nft/listings/me') });
   const bids = useQuery({ queryKey: ['nft-bids'], queryFn: () => api<{ items: Bid[] }>('/nft/bids/me') });
   const txns = useQuery({ queryKey: ['nft-txns'], queryFn: () => api<{ items: Txn[] }>('/nft/transactions/me') });
-  const [reward, setReward] = useState('');
-  const claim = useMutation({
-    mutationFn: () => api<{ reward: Record<string, unknown> }>(`/rewards/${encodeURIComponent(reward.trim())}/claim`, { method: 'POST' }),
-  });
   const listed = listings.data?.items.filter(l => l.status === 'listed') ?? [];
 
   return (
@@ -35,11 +63,7 @@ function Mine() {
       {bids.data?.items.map(b => <Card key={b.id} title={money(b.amount_minor, b.currency)} detail={b.status} onPress={() => open(b.nft_id)} />)}
       {txns.data?.items.length ? <Heading>History</Heading> : null}
       {txns.data?.items.map(t => <Body key={t.id}>{`${t.type} · ${t.status} · ${money(t.amount_minor, t.currency)} · ${day(t.created_at)}`}</Body>)}
-      <Heading>Holder rewards</Heading>
-      <Field label="Reward code" value={reward} onChangeText={v => { setReward(v); claim.reset(); }} autoCapitalize="none" />
-      <Problem error={claim.error} />
-      {claim.data ? <Body>{`Reward claimed: ${Object.values(claim.data.reward).join(', ')}`}</Body> : null}
-      <Button secondary label="CLAIM REWARD" disabled={!reward.trim()} busy={claim.isPending} onPress={() => claim.mutate()} />
+      <Rewards />
     </>
   );
 }

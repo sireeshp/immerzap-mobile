@@ -1,9 +1,9 @@
-/** Auctions. A bid takes no money here. */
+/** Auctions. A bid takes no money; the winner of a physical item pays on Stripe's page. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/api/http';
 import { Body, Button, Card, Field, Heading, Loading, money, Muted, Problem, requireSignIn, Screen } from '@/components/ui';
-import { day } from '@/shop/api';
+import { day, openPayment } from '@/shop/api';
 import { useSession } from '@/state/session';
 
 interface Auction { id: string; title?: string; description?: string; reserve_minor?: number; current_bid_minor?: number; current_bidder_id?: string; currency?: string; ends_at?: string; status?: string; nft_id?: string }
@@ -23,10 +23,17 @@ export default function AuctionsScreen() {
     onSettled: () => client.invalidateQueries({ queryKey: ['auctions'] }),
   });
 
+  const pay = useMutation({
+    mutationFn: async (a: Auction) => {
+      const { checkoutUrl } = await api<{ checkoutUrl?: string }>(`/commerce/auctions/${encodeURIComponent(a.id)}/pay`, { method: 'POST' });
+      await openPayment(checkoutUrl);
+    },
+  });
+
   return (
     <Screen title="Auctions">
       {auctions.isLoading ? <Loading /> : null}
-      <Problem error={auctions.error ?? mine.error ?? bid.error} />
+      <Problem error={auctions.error ?? mine.error ?? bid.error ?? pay.error} />
       {auctions.data && !auctions.data.items.length ? <Muted>No auctions right now.</Muted> : null}
       {auctions.data?.items.map(a => {
         const now = a.current_bid_minor || a.reserve_minor || 0;
@@ -42,6 +49,9 @@ export default function AuctionsScreen() {
                 <Field label={`Your bid (${a.currency ?? 'USD'})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
                 <Button label="PLACE BID" disabled={!(minor > now)} busy={bid.isPending} onPress={() => requireSignIn(signedIn) && bid.mutate(a)} />
               </>
+            ) : null}
+            {!a.nft_id && over && user && a.current_bidder_id === user.userId ? (
+              a.status === 'paid' ? <Muted>Paid.</Muted> : <Button label="PAY NOW" busy={pay.isPending} onPress={() => pay.mutate(a)} />
             ) : null}
           </Card>
         );

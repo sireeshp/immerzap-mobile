@@ -3,6 +3,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { api } from '@/api/http';
+import { queryClient } from '@/api/queryClient';
 import { endLocalSession, forgetResponses, getSession, startSession, updateUser, type User } from '@/state/session';
 
 interface AuthResponse { token: string; userToken?: string; user: User }
@@ -22,11 +23,13 @@ export const signUp = (displayName: string, email: string, password: string, dob
 /** The server answers the same whether or not the address has an account. */
 export const startRecovery = (email: string) => api('/auth/recovery/start', { body: { email: email.trim() } });
 
+const tokenIn = (link: string) => link.match(/token=([\w-]+)/)?.[1] ?? link.trim();
+
 /** Takes the emailed link, or just the code at the end of it. */
 export const resetPassword = (linkOrCode: string, password: string) =>
-  finish('/auth/recovery/reset', { token: linkOrCode.match(/token=([\w-]+)/)?.[1] ?? linkOrCode.trim(), password });
+  finish('/auth/recovery/reset', { token: tokenIn(linkOrCode), password });
 
-export async function signInWithApple() {
+export async function appleToken(): Promise<string> {
   const credential = await AppleAuthentication.signInAsync({
     requestedScopes: [
       AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
@@ -34,23 +37,39 @@ export async function signInWithApple() {
     ],
   });
   if (!credential.identityToken) throw new Error('Apple did not return a sign-in token');
-  await finish('/auth/apple', { id_token: credential.identityToken });
+  return credential.identityToken;
 }
 
-/** Returns false if the person closed Google's sheet. */
-export async function signInWithGoogle(): Promise<boolean> {
+export const signInWithApple = async () => finish('/auth/apple', { id_token: await appleToken() });
+
+/** Null if the person closed Google's sheet. */
+export async function googleToken(): Promise<string | null> {
   // Loaded on use: the native module is absent until a client id is configured and the app rebuilt.
   const { GoogleSignin } = await import('@react-native-google-signin/google-signin');
   GoogleSignin.configure({ webClientId: extra.googleWebClientId, iosClientId: extra.googleIosClientId || undefined });
   await GoogleSignin.hasPlayServices();
   const result = await GoogleSignin.signIn();
-  if (result.type !== 'success') return false;
+  if (result.type !== 'success') return null;
   if (!result.data.idToken) throw new Error('Google did not return a sign-in token');
-  await finish('/auth/google', { id_token: result.data.idToken });
-  return true;
+  return result.data.idToken;
 }
 
+export async function signInWithGoogle(): Promise<void> {
+  const token = await googleToken();
+  if (token) await finish('/auth/google', { id_token: token });
+}
+
+/** Sign in with a 6-digit code sent to an email address or phone. */
+export const startCode = (target: string) => api<{ challengeId: string }>('/auth/otp/start', { body: { target: target.trim(), purpose: 'signin' } });
+export const signInWithCode = (challengeId: string, code: string) => finish('/auth/verify', { challengeId, code });
+
+/** Sign in with an emailed link. The server answers the same whether or not the address has an account. */
+export const sendMagicLink = (email: string) => api('/auth/magic-link', { body: { email: email.trim() } });
+export const signInWithLink = (linkOrToken: string) => finish('/auth/magic-link/consume', { token: tokenIn(linkOrToken) });
+
 export async function signOut() {
+  // While still signed in: stop the server sending this account's alerts to this phone.
+  await api(`/me/push-tokens?device_id=${encodeURIComponent(getSession().deviceId)}`, { method: 'DELETE' }).catch(() => undefined);
   // Best effort: the tokens are dropped here even if the server cannot be reached.
   await api('/auth/signout', { method: 'POST' }).catch(() => undefined);
   await endLocalSession();
@@ -64,4 +83,5 @@ export async function refreshAccount() {
   if (getSession().token !== before.token) return;
   await updateUser(user);
   if (user.tier !== before.user?.tier) forgetResponses();
+  else if (user.age_verified !== before.user?.age_verified) await queryClient.invalidateQueries({ queryKey: ['access'] });
 }

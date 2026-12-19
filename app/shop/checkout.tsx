@@ -1,14 +1,13 @@
 /**
- * Delivery address, shipping and the total. Taking the card is not possible yet:
- * /commerce/checkout returns a Stripe client secret, not a payment page, so no order
- * is created from here.
+ * Delivery address, shipping and the total. The card is taken on Stripe's page in the
+ * system browser. The server makes the order (pending) first, and prices it itself.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { api } from '@/api/http';
 import { Body, Button, Card, Field, Heading, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled } from '@/components/ui';
-import { type Cart, useCart } from '@/shop/api';
+import { type Cart, openPayment, useCart } from '@/shop/api';
 
 interface Address { id: string; name: string; line1: string; line2?: string; city: string; state?: string; postal_code: string; country: string }
 interface Shipping { id: string; label: string; price_minor: number; currency: string }
@@ -49,7 +48,25 @@ function Review() {
   const [addressId, setAddressId] = useState('');
   const [shippingId, setShippingId] = useState('standard');
   const [adding, setAdding] = useState(false);
-  useLeaveIfDisabled(cart.error, context.error);
+  const pay = useMutation({
+    mutationFn: async () => {
+      const order = await api<{ orderId: string; checkoutUrl?: string }>('/commerce/checkout', {
+        body: {
+          hosted: true,
+          shipping_option_id: shippingId,
+          promo_code: discount ? code : undefined,
+          shipping_address: context.data!.addresses.find(a => a.id === (addressId || context.data!.addresses[0]?.id)),
+        },
+      });
+      await openPayment(order.checkoutUrl);
+      return order;
+    },
+    onSuccess: order => {
+      client.invalidateQueries({ queryKey: ['orders'] });
+      router.replace(`/shop/orders/${encodeURIComponent(order.orderId)}` as Href);
+    },
+  });
+  useLeaveIfDisabled(cart.error, context.error, pay.error);
 
   const addresses = context.data?.addresses ?? [];
   const address = addressId || addresses[0]?.id;
@@ -80,8 +97,9 @@ function Review() {
           {discount ? <Body>{`Discount −${money(discount, cart.data.currency)}`}</Body> : null}
           <Body>{`Shipping ${money(shipping.price_minor, shipping.currency)}`}</Body>
           <Body>{money(cart.data.subtotal_minor_units - discount + shipping.price_minor, cart.data.currency)}</Body>
-          <Button label="PAY" disabled onPress={() => undefined} />
-          <Muted>Card payment isn’t available in the app yet. Your cart is saved.</Muted>
+          <Problem error={pay.error} />
+          <Button label="PAY" busy={pay.isPending} disabled={!address} onPress={() => pay.mutate()} />
+          <Muted>{address ? 'Payment opens in your browser.' : 'Add a delivery address to pay.'}</Muted>
         </>
       ) : null}
     </>

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { api, type Request } from '@/api/http';
 import { Body, Button, Field, Heading, leave, Loading, money, Muted, Problem, Screen, useLeaveIfDisabled } from '@/components/ui';
 import { confirm } from '@/shop/api';
+import { PeoplePicker, personName, type Person } from '@/social/PeoplePicker';
 import { useSession } from '@/state/session';
 import type { Nft } from '.';
 
@@ -15,7 +16,7 @@ export default function CollectableScreen() {
   const { signedIn } = useSession();
   const client = useQueryClient();
   const [price, setPrice] = useState('');
-  const [to, setTo] = useState('');
+  const [to, setTo] = useState<Person>();
   const item = useQuery({ queryKey: ['nft', raw], queryFn: () => api<Nft>(`/nft/${id}`) });
   const holdings = useQuery({ queryKey: ['nft-holdings'], queryFn: () => api<{ items: Nft[] }>('/nft/holdings/me'), enabled: signedIn });
   const act = useMutation({
@@ -44,11 +45,11 @@ export default function CollectableScreen() {
               <Field label="Price (USD)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
               <Button label="LIST FOR SALE" disabled={!(minor > 0)} busy={act.isPending} onPress={() => act.mutate({ path: `/nft/${id}/list`, body: { price_minor_units: minor, currency: 'USD' } })} />
               <Heading>Send</Heading>
-              <Field label="Their user ID" value={to} onChangeText={setTo} autoCapitalize="none" />
+              <PeoplePicker label="Who is it for?" picked={to ? [to.userId] : []} onPick={p => setTo(to?.userId === p.userId ? undefined : p)} />
               <Button
-                secondary label="SEND" disabled={!to.trim()} busy={act.isPending}
-                onPress={() => confirm('Send this collectable?', `It goes to ${to.trim()} and you cannot take it back.`, () =>
-                  act.mutate({ path: `/nft/${id}/transfer`, body: { to_address: to.trim() } }, { onSuccess: leave }))}
+                secondary label={to ? `SEND TO ${personName(to).toUpperCase()}` : 'SEND'} disabled={!to} busy={act.isPending}
+                onPress={() => to && confirm('Send this collectable?', `It goes to ${personName(to)}${to.handle ? ` (@${to.handle})` : ''} and you cannot take it back.`, () =>
+                  act.mutate({ path: `/nft/${id}/transfer`, body: { to_address: to.userId } }, { onSuccess: leave }))}
               />
             </>
           )}

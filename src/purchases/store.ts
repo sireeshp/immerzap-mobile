@@ -1,7 +1,7 @@
-/** Plans bought through the App Store or Google Play, delivered only once the server accepts them. */
+/** Plans, creator channels and wallet money bought through the App Store or Google Play, delivered only once the server accepts them. */
 import * as SecureStore from 'expo-secure-store';
 import {
-  fetchProducts, finishTransaction, getAvailablePurchases, getReceiptDataIOS, initConnection,
+  fetchProducts, finishTransaction, getAvailablePurchases, getPendingTransactionsIOS, getReceiptDataIOS, initConnection,
   purchaseErrorListener, purchaseUpdatedListener, requestPurchase, type Purchase,
 } from 'expo-iap';
 import { Platform } from 'react-native';
@@ -18,18 +18,40 @@ export interface StorePlan { productId: string; sku: string; name: string; price
 export async function loadStorePlans(): Promise<StorePlan[]> {
   const listed = await api<{ available: boolean; items: StorePlan[] }>('/commerce/store-products');
   if (!listed.available || !listed.items.length) return [];
-  await initConnection();
-  const found = (await fetchProducts({ skus: listed.items.map(i => i.sku), type: 'subs' })) ?? [];
+  const found = await loadSubscriptions(listed.items.map(i => i.sku));
   return listed.items.flatMap(item => {
-    const product: any = found.find(p => p.id === item.sku);
-    if (!product) return [];
-    return [{ ...item, price: product.displayPrice, offerToken: product.subscriptionOffers?.[0]?.offerTokenAndroid }];
+    const product = found.find(p => p.sku === item.sku);
+    return product ? [{ ...item, ...product }] : [];
   });
+}
+
+/** Wallet packs the server sells through this store. Empty until it lists some. */
+export async function loadWalletPacks(): Promise<StorePlan[]> {
+  if (Platform.OS === 'web') return [];
+  const listed = await api<{ available: boolean; items: (StorePlan & { productType?: string })[] }>('/commerce/store-products');
+  const packs = listed.available ? listed.items.filter(i => i.productType === 'wallet') : [];
+  if (!packs.length) return [];
+  await initConnection();
+  const found = (await fetchProducts({ skus: packs.map(p => p.sku), type: 'in-app' })) ?? [];
+  return packs.flatMap(pack => {
+    const product: any = found.find((p: any) => p.id === pack.sku);
+    return product ? [{ ...pack, price: product.displayPrice }] : [];
+  });
+}
+
+export type StoreSub = Pick<StorePlan, 'sku' | 'price' | 'offerToken'>;
+
+/** What the store sells of these product ids, with its own price for each. */
+export async function loadSubscriptions(skus: string[]): Promise<StoreSub[]> {
+  if (!skus.length || Platform.OS === 'web') return [];
+  await initConnection();
+  const found = (await fetchProducts({ skus, type: 'subs' })) ?? [];
+  return found.map((p: any) => ({ sku: p.id, price: p.displayPrice, offerToken: p.subscriptionOffers?.[0]?.offerTokenAndroid }));
 }
 
 async function deliver(purchase: Purchase) {
   const receipt = platform === 'apple' ? await getReceiptDataIOS().catch(() => undefined) : undefined;
-  await api('/commerce/verify', {
+  const { entitlement } = await api<{ entitlement: string | null }>('/commerce/verify', {
     body: {
       platform,
       productId: purchase.productId,
@@ -38,15 +60,18 @@ async function deliver(purchase: Purchase) {
       receipt,
     },
   });
+  // The server answers 200 for a product it does not know, having granted nothing.
+  if (!entitlement) throw new Error('The server has not added this purchase yet. It stays with the store and will be tried again.');
   // Only now: an unfinished purchase is offered again, so nothing paid for gets lost.
-  await finishTransaction({ purchase, isConsumable: false });
+  await finishTransaction({ purchase, isConsumable: entitlement === 'wallet' || entitlement === 'credits' });
   await SecureStore.deleteItemAsync(BUYER);
   await refreshAccount().catch(() => undefined);
 }
 
-export async function buyPlan(plan: StorePlan): Promise<void> {
+/** Opens the store's sheet and waits until the server has the purchase. Resolves too if the person cancels. */
+async function purchase(sku: string, request: Parameters<typeof requestPurchase>[0]): Promise<void> {
   const userId = getSession().user?.userId;
-  if (!userId) throw new Error('Sign in to subscribe');
+  if (!userId) throw new Error('Sign in to buy');
   await initConnection();
   await SecureStore.setItemAsync(BUYER, userId);
   await new Promise<void>((resolve, reject) => {
@@ -57,23 +82,27 @@ export async function buyPlan(plan: StorePlan): Promise<void> {
       else resolve();
     };
     const updated = purchaseUpdatedListener(p => {
-      if (p.productId !== plan.sku) return;
+      if (p.productId !== sku) return;
       if (p.purchaseState === 'pending') done(new Error('The purchase is waiting for approval in the store.'));
       else deliver(p).then(() => done(), done);
     });
     const failed = purchaseErrorListener(e => done(e.code === 'user-cancelled' ? undefined : new Error(e.message)));
-    requestPurchase({
-      type: 'subs',
-      request: {
-        apple: { sku: plan.sku },
-        google: {
-          skus: [plan.sku],
-          subscriptionOffers: plan.offerToken ? [{ sku: plan.sku, offerToken: plan.offerToken }] : [],
-        },
-      },
-    }).catch(done);
+    requestPurchase(request).catch(done);
   });
 }
+
+export const buyPlan = (plan: StoreSub) => purchase(plan.sku, {
+  type: 'subs',
+  request: {
+    apple: { sku: plan.sku },
+    google: {
+      skus: [plan.sku],
+      subscriptionOffers: plan.offerToken ? [{ sku: plan.sku, offerToken: plan.offerToken }] : [],
+    },
+  },
+});
+
+export const buyWalletPack = (sku: string) => purchase(sku, { type: 'in-app', request: { apple: { sku }, google: { skus: [sku] } } });
 
 /** Sends the store's purchases to the server again. `all` is the Restore button. */
 export async function recoverPurchases(all = false): Promise<number> {
@@ -81,7 +110,13 @@ export async function recoverPurchases(all = false): Promise<number> {
   if (!userId || Platform.OS === 'web') return 0;
   if (!all && (await SecureStore.getItemAsync(BUYER)) !== userId) return 0;
   await initConnection();
-  const owned = (await getAvailablePurchases()) ?? [];
-  for (const purchase of owned) await deliver(purchase);
-  return owned.length;
+  const pending = Platform.OS === 'ios' ? (((await getPendingTransactionsIOS()) ?? []) as Purchase[]) : [];
+  const owned = new Map([...((await getAvailablePurchases()) ?? []), ...pending].map(p => [p.id, p]));
+  let delivered = 0;
+  let failure: unknown;
+  for (const p of owned.values()) {
+    await deliver(p).then(() => { delivered++; }, e => { failure = e; });
+  }
+  if (failure) throw failure;
+  return delivered;
 }

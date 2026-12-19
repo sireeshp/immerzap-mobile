@@ -19,24 +19,40 @@ export function useAct(...keys: string[]) {
 }
 
 /** A list the server pages with `nextPageUrl`. */
-export function usePages<T>(key: string[], path: string, field: 'items' | 'posts' = 'items', enabled = true) {
+export function usePages<T>(key: string[], path: string, field: 'items' | 'posts' = 'items', enabled = true, refetchInterval?: number) {
   const query = useInfiniteQuery({
     queryKey: key,
     queryFn: ({ pageParam }) => api<Record<string, unknown>>(pageParam),
     initialPageParam: path,
     getNextPageParam: last => (last.nextPageUrl as string | null) ?? undefined,
     enabled,
+    refetchInterval,
   });
   return { ...query, items: query.data?.pages.flatMap(p => p[field] as T[]) ?? [] };
 }
 
-/** People this account blocked, so their posts and messages are not shown. */
-export function useBlocked(): Set<string> {
+export interface Blocked { userId: string; displayName?: string; handle?: string | null }
+
+/** Everyone this account blocked, following every page. */
+export function useBlockedPeople() {
   const { signedIn } = useSession();
-  const blocked = useQuery({
+  return useQuery({
     queryKey: ['blocked'],
-    queryFn: () => api<{ items: { userId: string }[] }>('/me/blocked'),
+    queryFn: async () => {
+      const all: Blocked[] = [];
+      let next: string | null = '/me/blocked';
+      while (next) {
+        const page: { items: Blocked[]; nextPageUrl?: string | null } = await api(next);
+        all.push(...page.items);
+        next = page.nextPageUrl ?? null;
+      }
+      return all;
+    },
     enabled: signedIn,
   });
-  return new Set(blocked.data?.items.map(u => u.userId));
+}
+
+/** People this account blocked, so their posts and messages are not shown. */
+export function useBlocked(): Set<string> {
+  return new Set(useBlockedPeople().data?.map(u => u.userId));
 }

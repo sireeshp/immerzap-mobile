@@ -1,29 +1,75 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { registerForAlerts, openApproval } from '@/alerts/push';
+import { followNotice, type NoticeAction, openApproval, registerForAlerts } from '@/alerts/push';
 import { apiBase } from '@/api/config';
 import { api } from '@/api/http';
-import { Button, Card, Heading, Loading, money, Problem, Screen, SignedIn, useLeaveIfDisabled, Empty } from '@/components/ui';
+import { useChannel } from '@/api/realtime';
+import { Button, Card, Chip, Empty, Heading, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Wrap } from '@/components/ui';
+import { usePages } from '@/social/api';
+import { useSession } from '@/state/session';
 
-interface Notice { id: string; type: string; title: string; body: string; read?: boolean; data?: { approvalId?: string; url?: string } }
+interface Notice {
+  id: string; type: string; title: string; body: string; read?: boolean; created_at?: string;
+  data?: { approvalId?: string; url?: string }; open?: NoticeAction;
+}
 interface Approval { approvalId: string; name: string; amount_minor_units: number; currency: string; requestedBy?: string }
+
+const SWITCHES = [
+  ['social', 'Follows, comments and invites'], ['wallet', 'Wallet'], ['ai_jobs', 'AI Studio'],
+  ['subscriptions', 'Subscriptions'], ['marketing', 'Offers and news'],
+] as const;
+
+function Preferences() {
+  const client = useQueryClient();
+  const prefs = useQuery({ queryKey: ['notification-preferences'], queryFn: () => api<Record<string, boolean>>('/me/notification-preferences') });
+  const save = useMutation({
+    mutationFn: (change: Record<string, boolean>) => api('/me/notification-preferences', { body: change }),
+    onSettled: () => client.invalidateQueries({ queryKey: ['notification-preferences'] }),
+  });
+  return (
+    <>
+      <Heading>Send me alerts about</Heading>
+      <Wrap>
+        {SWITCHES.map(([id, label]) => (
+          <Chip key={id} label={label} on={!!prefs.data?.[id]} disabled={!prefs.data || save.isPending} onPress={() => save.mutate({ [id]: !prefs.data![id] })} />
+        ))}
+      </Wrap>
+      <Muted>Security alerts and purchase requests are always sent.</Muted>
+      <Problem error={prefs.error ?? save.error} />
+    </>
+  );
+}
 
 function Alerts() {
   const client = useQueryClient();
+  const { user } = useSession();
+  useChannel(user ? `notifications:${user.userId}` : undefined, () => { client.invalidateQueries({ queryKey: ['notifications'] }); });
   const [on, setOn] = useState<boolean>();
   const [error, setError] = useState<unknown>();
-  const notices = useQuery({ queryKey: ['notifications'], queryFn: () => api<{ items: Notice[] }>('/me/notifications'), refetchInterval: 15_000 });
+  const notices = usePages<Notice>(['notifications'], '/me/notifications', 'items', true, 15_000);
   const approvals = useQuery({ queryKey: ['approvals'], queryFn: () => api<{ items: Approval[] }>('/purchases/approvals'), refetchInterval: 5_000 });
   const deny = useMutation({
     mutationFn: (id: string) => api(`/purchases/approvals/${encodeURIComponent(id)}/deny`, { method: 'POST' }),
     onSettled: () => client.invalidateQueries({ queryKey: ['approvals'] }),
+  });
+  const read = useMutation({
+    mutationFn: (id: string) => api(`/me/notifications/${id === 'all' ? 'read-all' : `${encodeURIComponent(id)}/read`}`, { method: 'POST' }),
+    onSettled: () => client.invalidateQueries({ queryKey: ['notifications'] }),
   });
   useLeaveIfDisabled(notices.error);
 
   useEffect(() => { registerForAlerts(false).then(setOn).catch(() => setOn(false)); }, []);
 
   const approvalUrl = (id: string) =>
-    notices.data?.items.find(n => n.data?.approvalId === id)?.data?.url ?? `${apiBase()}/approve?id=${encodeURIComponent(id)}`;
+    notices.items.find(n => n.data?.approvalId === id)?.data?.url ?? `${apiBase()}/approve?id=${encodeURIComponent(id)}`;
+  const unread = (notices.data?.pages[0]?.unreadCount as number | undefined) ?? 0;
+  const newest = [...notices.items].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+
+  const tap = (n: Notice) => {
+    if (!n.read) read.mutate(n.id);
+    if (n.type === 'purchase_approval') openApproval(n.data?.url);
+    else followNotice(n.open);
+  };
 
   return (
     <>
@@ -36,7 +82,7 @@ function Alerts() {
           }).catch(setError)}
         />
       ) : null}
-      <Problem error={error ?? notices.error ?? deny.error} />
+      <Problem error={error ?? notices.error ?? deny.error ?? read.error} />
 
       {approvals.data?.items.length ? <Heading>Waiting for your approval</Heading> : null}
       {approvals.data?.items.map(a => (
@@ -46,15 +92,13 @@ function Alerts() {
         </Card>
       ))}
 
-      <Heading>Recent</Heading>
+      <Heading>{unread ? `Recent · ${unread} unread` : 'Recent'}</Heading>
+      {unread ? <Button secondary label="MARK ALL AS READ" busy={read.isPending} onPress={() => read.mutate('all')} /> : null}
       {notices.isLoading ? <Loading /> : null}
-      {notices.data && !notices.data.items.length ? <Empty>No alerts yet.</Empty> : null}
-      {[...(notices.data?.items ?? [])].reverse().map(n => (
-        <Card
-          key={n.id} title={n.title} detail={n.body}
-          onPress={n.type === 'purchase_approval' ? () => openApproval(n.data?.url) : undefined}
-        />
-      ))}
+      {notices.data && !newest.length ? <Empty>No alerts yet.</Empty> : null}
+      {newest.map(n => <Card key={n.id} icon={n.read ? undefined : 'fiber-manual-record'} title={n.title} detail={n.body} onPress={() => tap(n)} />)}
+      {notices.hasNextPage ? <Button secondary label="MORE" busy={notices.isFetchingNextPage} onPress={() => notices.fetchNextPage()} /> : null}
+      <Preferences />
     </>
   );
 }

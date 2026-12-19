@@ -13,6 +13,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
 import { api, ApiError, type AnalyticsEvent } from '@/api/client';
+import { getAnalyticsChoice, onAnalyticsRefused } from '@/state/consent';
 import { getSession } from '@/state/session';
 
 const KEY_OFFLINE = 'immerzap_event_queue_v1';
@@ -64,8 +65,9 @@ class Tracker {
     this.sessionId = `s_${Date.now()}_${Math.floor(Math.random() * 1e6).toString(36)}`;
     this.sessionStartedAt = Date.now();
     this.revenueUsd = 0;
-    // Drain anything left over from a crashed previous session
-    await this.loadOffline();
+    // Drain anything left over from a crashed previous session, unless consent is not given
+    if (getAnalyticsChoice() === true) await this.loadOffline();
+    else await this.discard();
     if (this.timer) clearInterval(this.timer);
     this.timer = setInterval(() => this.flush(), FLUSH_INTERVAL_SEC * 1000);
     this.track({ type: 'session_start' });
@@ -82,7 +84,15 @@ class Tracker {
     await this.flush(true);
   }
 
+  /** The person said no: nothing already collected is sent either. */
+  async discard(): Promise<void> {
+    this.pending = [];
+    await AsyncStorage.removeItem(KEY_OFFLINE).catch(() => undefined);
+  }
+
   track(partial: NewEvent): void {
+    // Every event here is behavioural or advertising, so none is kept without a yes.
+    if (getAnalyticsChoice() !== true) return;
     const evt: MonetizationEvent = {
       ...partial,
       id: Crypto.randomUUID(),
@@ -207,6 +217,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 const tracker = new Tracker();
+onAnalyticsRefused(() => { tracker.discard(); });
 
 export function track(partial: NewEvent): void {
   tracker.track(partial);

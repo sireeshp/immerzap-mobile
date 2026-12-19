@@ -4,11 +4,11 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Share } from 'react-native';
 import { api } from '@/api/http';
-import { Body, Button, Card, Chip, Field, Heading, Loading, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Wrap } from '@/components/ui';
+import { Body, Button, Heading, Loading, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled } from '@/components/ui';
 import { PlayerName } from '@/components/PlayerName';
+import { Questions, typedAnswers, type Question } from '@/play/Questions';
 import { gameLine, type Game } from './index';
 
-interface Question { id: string; label: string; type: 'select' | 'number'; options?: string[] }
 interface Detail extends Game {
   questions: Question[]; creatorId: string; joined: boolean; myAnswers: Record<string, string | number> | null;
   game?: string; seedHash?: string; serverSeed?: string;
@@ -36,7 +36,7 @@ function GameView({ id, code }: { id: string; code?: string }) {
   const posting = g.type === 'prediction' && isCreator && g.status === 'open' && closed;
   const value = (q: Question) => answers[q.id] ?? String(g.myAnswers?.[q.id] ?? '');
   const filled = g.questions.every(q => value(q) !== '');
-  const typed = () => Object.fromEntries(g.questions.map(q => [q.id, q.type === 'number' ? Number(value(q)) : value(q)]));
+  const typed = () => typedAnswers(g.questions, value);
 
   async function act(action: string, body: object = {}) {
     setBusy(true);
@@ -62,15 +62,7 @@ function GameView({ id, code }: { id: string; code?: string }) {
       {entering || posting ? (
         <>
           {posting ? <Heading>Post the real result</Heading> : null}
-          {g.questions.map(q => (
-            <Card key={q.id} title={q.label}>
-              {q.type === 'number' ? (
-                <Field value={value(q)} onChangeText={t => setAnswers(a => ({ ...a, [q.id]: t }))} keyboardType="numeric" />
-              ) : (
-                <Wrap>{q.options?.map(o => <Chip key={o} label={o} on={value(q) === o} onPress={() => setAnswers(a => ({ ...a, [q.id]: o }))} />)}</Wrap>
-              )}
-            </Card>
-          ))}
+          <Questions questions={g.questions} value={value} onChange={(q, v) => setAnswers(a => ({ ...a, [q]: v }))} />
           {posting ? (
             <Button label="POST RESULT" busy={busy} disabled={!filled} onPress={() => act('resolve', { outcome: typed() })} />
           ) : (

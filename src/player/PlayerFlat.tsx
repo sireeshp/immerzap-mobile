@@ -23,9 +23,11 @@ interface Props {
   sync?: { playing: boolean; positionSec?: number };
   /** Where to begin, in seconds. */
   startAt?: number;
+  /** A dub is playing instead of the video's own sound. */
+  muted?: boolean;
 }
 
-export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, sync, startAt }: Props) {
+export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, sync, startAt, muted }: Props) {
   const [w, setW] = useState(0);
   const [intrinsic, setIntrinsic] = useState<{ width: number; height: number } | null>(null);
   const fired = useRef({ q25: false, q50: false, q75: false, ended: false });
@@ -119,6 +121,10 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, s
       }
     };
   }, [player]);
+
+  useEffect(() => {
+    player.muted = !!muted;
+  }, [player, muted]);
 
   useEffect(() => {
     if (!sync) return;

@@ -15,6 +15,7 @@ import { PlayerImmersive, type ImmersiveEvent } from '@/player/PlayerImmersive';
 import { resolvePlayer } from '@/player/resolvePlayer';
 import { watch, type Membership, type PartyState } from '@/watch/watchApi';
 import { CallSheet } from '@/watch/CallSheet';
+import { BoardEditor, SHARE_KINDS, SharedScreen } from '@/watch/SharedScreen';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 
 const REACTIONS = [
@@ -38,6 +39,7 @@ export default function PartyScreen() {
   const [error, setError] = useState('');
   const [text, setText] = useState('');
   const [callUrl, setCallUrl] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
   const endsAt = useRef(0);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -277,6 +279,33 @@ export default function PartyScreen() {
         {error ? <Text style={[styles.error, styles.pad]}>{error}</Text> : null}
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.pad}>
+          {party ? (
+            <Pressable style={styles.chip} onPress={() => setSharing(!sharing)}>
+              <Text style={styles.chipText}>{sharing ? 'CLOSE SHARING' : 'SHARE A SCREEN'}</Text>
+            </Pressable>
+          ) : null}
+          {sharing && me ? (
+            <>
+              <View style={styles.shareRow}>
+                {SHARE_KINDS.map(([kind, label]) => (
+                  <Pressable key={kind} style={styles.chip} onPress={() => act(() => watch.share(code, me, kind).then(() => setSharing(false)))}>
+                    <Text style={styles.chipText}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <BoardEditor onShare={markers => act(() => watch.share(code, me, 'board', markers).then(() => setSharing(false)))} />
+            </>
+          ) : null}
+          {party?.sharedScreen ? (
+            <>
+              <SharedScreen key={party.sharedScreen.version} shared={party.sharedScreen} />
+              {me && (party.isHost || party.sharedScreen.memberId === me.memberId) ? (
+                <Pressable style={styles.chip} onPress={() => act(() => watch.stopSharing(code, me))}>
+                  <Text style={styles.chipText}>STOP SHARING</Text>
+                </Pressable>
+              ) : null}
+            </>
+          ) : null}
           {party?.messages.map(m => (
             <Text key={m.messageId} style={styles.message}>
               <Text style={styles.sender}>{m.name}  </Text>
@@ -325,6 +354,7 @@ const styles = StyleSheet.create({
   error: { color: colors.live, fontSize: sizes.s },
   message: { color: colors.text, paddingVertical: 4 },
   sender: { color: colors.brand },
+  shareRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s, paddingTop: spacing.s },
   composer: { flexDirection: 'row', gap: spacing.s, padding: spacing.m, alignItems: 'center' },
   input: { flex: 1, color: colors.text, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: spacing.l, paddingVertical: 10 },
 });

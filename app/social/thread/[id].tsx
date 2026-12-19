@@ -7,6 +7,7 @@ import { Button, Chip, Heading, leave, Muted, Problem, Screen, SignedIn, Wrap } 
 import { useSession } from '@/state/session';
 import { enc, useAct } from '@/social/api';
 import { Chat } from '@/social/Chat';
+import { PeoplePicker } from '@/social/PeoplePicker';
 
 function ThreadActions({ id }: { id: string }) {
   const { user } = useSession();
@@ -19,6 +20,8 @@ function ThreadActions({ id }: { id: string }) {
   });
   const act = useAct('dms');
   const path = `/dms/${enc(id)}`;
+  const add = (userId: string) =>
+    act.mutate(() => api(`${path}/members/${enc(userId)}`, { method: 'POST' }).then(() => { setAdding(false); setNote('Added.'); }));
 
   return (
     <>
@@ -29,12 +32,10 @@ function ThreadActions({ id }: { id: string }) {
         <Chip label="Unmute" onPress={() => act.mutate(() => api(`${path}/unmute`, { method: 'POST' }).then(() => setNote('Unmuted.')))} />
       </Wrap>
       {adding ? (
-        <Wrap>
-          {following.data?.items.map(p => (
-            <Chip key={p.userId} label={p.displayName ?? 'Fan'}
-              onPress={() => act.mutate(() => api(`${path}/members/${enc(p.userId)}`, { method: 'POST' }).then(() => { setAdding(false); setNote('Added.'); }))} />
-          ))}
-        </Wrap>
+        <>
+          <Wrap>{following.data?.items.map(p => <Chip key={p.userId} label={p.displayName ?? 'Fan'} onPress={() => add(p.userId)} />)}</Wrap>
+          <PeoplePicker label="Or find someone" onPick={p => add(p.userId)} />
+        </>
       ) : null}
       {note ? <Muted>{note}</Muted> : null}
       <Problem error={act.error} />

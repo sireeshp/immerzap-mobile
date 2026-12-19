@@ -8,7 +8,7 @@ import { enc } from '@/social/api';
 
 export interface Talent {
   talentId: string; displayName: string; kind: string; bio?: string | null; sports?: string[]; languages: string[];
-  ratePerMinute: number; groupRatePerMinute: number; status: string; rating: number | null; ratings: number;
+  ratePerMinute: number; groupRatePerMinute: number; languageRates?: Record<string, number> | null; status: string; rating: number | null; ratings: number;
   availability?: { slotId: string; windows: { start: string; end: string }[] }[];
 }
 

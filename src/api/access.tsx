@@ -1,0 +1,56 @@
+/** What this person may see and use (`GET /app/access`). The server decides; the app only follows. */
+import { useQuery } from '@tanstack/react-query';
+import { Button, Muted, Remedy } from '@/components/ui';
+import { refreshGeo, useGeoPermission } from './geo';
+import { api } from './http';
+
+export interface FeatureAccess {
+  show: boolean;
+  allowed: boolean;
+  reason: string | null;
+  needs?: 'sign_in' | 'verify_age' | 'verify_identity' | null;
+  money?: boolean;
+  limits?: { minAge: number | null; maxStakeMinor: number | null; dailyStakeMinor: number | null };
+}
+
+/** Empty until the server answers, and on a server without the route. */
+export function useAccess(): Record<string, FeatureAccess> {
+  const access = useQuery({
+    queryKey: ['access'],
+    queryFn: () => api<{ features: Record<string, FeatureAccess> }>('/app/access'),
+  });
+  return access.data?.features ?? {};
+}
+
+/** True while an age or identity check is in the way. Guests are asked to sign in when they act. */
+export function useNeedsCheck(feature: string): boolean {
+  const needs = useAccess()[feature]?.needs;
+  return needs === 'verify_age' || needs === 'verify_identity';
+}
+
+/** What stands between this person and the feature, with the way past it. */
+export function AccessNotice({ feature }: { feature: string }) {
+  const access = useAccess()[feature];
+  const location = useGeoPermission();
+  const needs = access?.needs;
+  const check = needs === 'verify_age' || needs === 'verify_identity';
+  const lost = access?.reason === 'location_unknown' || access?.reason === 'location_conflict';
+  return (
+    <>
+      {check ? (
+        <>
+          <Muted>{needs === 'verify_age' ? 'Confirm your age to use this.' : 'Confirm your identity to use this.'}</Muted>
+          <Remedy reason={needs} />
+        </>
+      ) : null}
+      {lost ? <Remedy reason={access.reason} /> : null}
+      {/* Real money also depends on where the phone itself is. */}
+      {!lost && access?.money && (location === 'ask' || location === 'blocked') ? (
+        <>
+          <Muted>Share your location so we can check what is allowed where you are. Only your country and state are sent.</Muted>
+          <Button secondary label="SHARE MY LOCATION" onPress={() => { refreshGeo(true).catch(() => undefined); }} />
+        </>
+      ) : null}
+    </>
+  );
+}

@@ -2,7 +2,8 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { useEffect, useState } from 'react';
 import { ApiError } from '@/api/http';
 import {
-  googleAvailable, resetPassword, signInWithApple, signInWithGoogle, signInWithPassword, signUp, startRecovery,
+  googleAvailable, resetPassword, sendMagicLink, signInWithApple, signInWithCode, signInWithGoogle, signInWithLink,
+  signInWithPassword, signUp, startCode, startRecovery,
 } from '@/auth/signIn';
 import { Button, Field, leave, Muted, Problem, Screen } from '@/components/ui';
 import { useSession } from '@/state/session';
@@ -17,12 +18,15 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const [apple, setApple] = useState(false);
-  const [mode, setMode] = useState<'in' | 'up' | 'forgot' | 'reset'>('in');
+  const [mode, setMode] = useState<'in' | 'up' | 'forgot' | 'reset' | 'code' | 'link'>('in');
+  const [target, setTarget] = useState('');
+  const [challenge, setChallenge] = useState('');
+  const [sent, setSent] = useState(false);
   const [name, setName] = useState('');
   const [dob, setDob] = useState('');
   const [link, setLink] = useState('');
   const [note, setNote] = useState('');
-  const switchTo = (to: typeof mode) => { setMode(to); setError(undefined); setNote(''); setPassword(''); };
+  const switchTo = (to: typeof mode) => { setMode(to); setError(undefined); setNote(''); setPassword(''); setChallenge(''); setSent(false); setCode(''); setLink(''); };
 
   useEffect(() => { AppleAuthentication.isAvailableAsync().then(setApple).catch(() => undefined); }, []);
   useEffect(() => { if (signedIn) leave(); }, [signedIn]);
@@ -62,6 +66,42 @@ export default function SignInScreen() {
         <Button label="CREATE ACCOUNT" busy={busy} disabled={!name.trim() || !email || password.length < 8 || !/^\d{4}-\d{2}-\d{2}$/.test(dob)}
           onPress={() => run(() => signUp(name, email, password, dob))} />
         <Button secondary label="I HAVE AN ACCOUNT" onPress={() => switchTo('in')} />
+      </Screen>
+    );
+  }
+
+  if (mode === 'code') {
+    return (
+      <Screen title="Sign in with a code">
+        <Field label="Email or phone (with country code)" value={target} onChangeText={t => { setTarget(t); setChallenge(''); }} autoCapitalize="none" keyboardType="email-address" />
+        {challenge ? (
+          <Field label="6-digit code we sent you" value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" autoFocus />
+        ) : null}
+        <Problem error={error} />
+        {challenge ? (
+          <Button label="SIGN IN" busy={busy} disabled={code.length !== 6} onPress={() => run(() => signInWithCode(challenge, code))} />
+        ) : null}
+        <Button secondary={!!challenge} label={challenge ? 'SEND A NEW CODE' : 'SEND ME A CODE'} busy={busy} disabled={!target.trim()}
+          onPress={() => run(async () => { setChallenge((await startCode(target)).challengeId); setCode(''); })} />
+        <Button secondary label="BACK TO SIGN IN" onPress={() => switchTo('in')} />
+      </Screen>
+    );
+  }
+
+  if (mode === 'link') {
+    return (
+      <Screen title="Sign in with a link">
+        {emailField}
+        {sent ? (
+          <>
+            <Muted>If that address has an account, we emailed it a link. Copy the link and paste it here.</Muted>
+            <Field label="Link from the email" value={link} onChangeText={setLink} autoCapitalize="none" />
+          </>
+        ) : null}
+        <Problem error={error} />
+        {sent ? <Button label="SIGN IN" busy={busy} disabled={!link.trim()} onPress={() => run(() => signInWithLink(link))} /> : null}
+        <Button secondary={sent} label="EMAIL ME A LINK" busy={busy} disabled={!email} onPress={() => run(async () => { await sendMagicLink(email); setSent(true); })} />
+        <Button secondary label="BACK TO SIGN IN" onPress={() => switchTo('in')} />
       </Screen>
     );
   }
@@ -106,6 +146,8 @@ export default function SignInScreen() {
         disabled={!email || !password || (needsCode && code.length !== 6)}
         onPress={() => run(() => signInWithPassword(email, password, needsCode ? code : undefined))}
       />
+      <Button secondary label="EMAIL OR TEXT ME A CODE" onPress={() => switchTo('code')} />
+      <Button secondary label="EMAIL ME A SIGN-IN LINK" onPress={() => switchTo('link')} />
       <Button secondary label="CREATE AN ACCOUNT" onPress={() => switchTo('up')} />
       <Button secondary label="FORGOT PASSWORD" onPress={() => switchTo('forgot')} />
       {apple ? (

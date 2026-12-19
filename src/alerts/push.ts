@@ -1,8 +1,10 @@
 /** Phone alerts: register this phone, and open what an alert points to. */
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
+import { router, type Href } from 'expo-router';
 import { Linking, Platform } from 'react-native';
 import { api } from '@/api/http';
+import { SCREEN_PATHS } from '@/api/screenText';
 import { getSession, onSignOut } from '@/state/session';
 
 Notifications.setNotificationHandler({
@@ -28,7 +30,7 @@ export async function registerForAlerts(ask: boolean): Promise<boolean> {
   return true;
 }
 
-/** The server cannot drop a token yet, so stop this phone receiving the signed-out user's alerts. */
+/** Also stop this phone receiving the signed-out user's alerts, in case the server could not be told. */
 onSignOut(() => {
   if (Platform.OS !== 'web') Notifications.unregisterForNotificationsAsync().catch(() => undefined);
 });
@@ -40,11 +42,28 @@ export function openApproval(url: unknown): boolean {
   return true;
 }
 
+export interface NoticeAction { action: 'JoinParty' | 'OpenScreen' | 'None'; code?: string; screenId?: string }
+
+const go = (path: string) => router.push(path as Href);
+
+/** Goes where a notification points. */
+export function followNotice(open?: NoticeAction) {
+  if (open?.action === 'JoinParty' && open.code) return go(`/watch/${encodeURIComponent(open.code)}`);
+  if (open?.action !== 'OpenScreen') return;
+  const path = Object.keys(SCREEN_PATHS).find(p => SCREEN_PATHS[p] === open.screenId);
+  if (path) go(path);
+}
+
 export function listenForAlertTaps(): () => void {
   if (Platform.OS === 'web') return () => undefined;
   const open = (response: Notifications.NotificationResponse | null) => {
-    const data = response?.notification.request.content.data as { approvalId?: string; url?: string } | undefined;
+    if (!response) return;
+    const data = response.notification.request.content.data as { approvalId?: string; url?: string; code?: string; open?: NoticeAction } | undefined;
     if (data?.approvalId) openApproval(data.url);
+    else if (data?.open) followNotice(data.open);
+    // A push carries the alert's data only, not where it opens: a code means a watch party.
+    else if (data?.code) followNotice({ action: 'JoinParty', code: data.code });
+    else go('/account/alerts');
   };
   const launched = Notifications.getLastNotificationResponse();
   if (launched) {

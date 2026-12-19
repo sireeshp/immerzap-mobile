@@ -1,6 +1,6 @@
 /** Shop types and the few things more than one screen needs. */
 import { useQuery } from '@tanstack/react-query';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { api } from '@/api/http';
 import { useSession } from '@/state/session';
 
@@ -31,3 +31,9 @@ export const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateStr
 
 export const confirm = (title: string, message: string, yes: () => void) =>
   Alert.alert(title, message, [{ text: 'Keep', style: 'cancel' }, { text: 'Yes', style: 'destructive', onPress: yes }]);
+
+/** Card payment for physical goods is taken on Stripe's page, in the system browser. */
+export async function openPayment(url?: string) {
+  if (!url?.startsWith('https://')) throw new Error('Card payment is not available right now.');
+  await Linking.openURL(url);
+}

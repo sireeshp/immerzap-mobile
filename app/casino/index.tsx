@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { AccessNotice } from '@/api/access';
 import { api } from '@/api/http';
 import { Card, go, Loading, Muted, Problem, Screen, useLeaveIfDisabled } from '@/components/ui';
 
@@ -14,6 +15,7 @@ export default function CasinoScreen() {
       {games.data ? (
         <Muted>{games.data.simulated ? 'Demo chips only.' : 'Real money, run by a licensed operator.'} You need to be a verified adult to play.</Muted>
       ) : null}
+      <AccessNotice feature="casino" />
       <Card icon="history" title="My rounds" onPress={() => go('/casino/history')} />
       <Card icon="verified-user" title="Fair play" detail="Check how results are made" onPress={() => go('/casino/fair')} />
       <Card icon="health-and-safety" title="Safer play" detail="Take a break or get support" onPress={() => go('/wellbeing')} />

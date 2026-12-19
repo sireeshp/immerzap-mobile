@@ -12,7 +12,11 @@ interface Category { id: string; label: string; default_blocked: boolean }
 
 const verify = (pin: string) => api<{ valid: boolean }>('/me/parental-controls/verify', { body: { pin } });
 
-function Form({ saved, categories }: { saved: Controls; categories: Category[] }) {
+function Form({ saved, categories, current, onPin }: {
+  saved: Controls; categories: Category[];
+  /** The PIN that opened this screen; empty if none was set. */
+  current: string; onPin: (pin: string) => void;
+}) {
   const client = useQueryClient();
   const [blocked, setBlocked] = useState<string[]>(() =>
     saved.updated_at ? saved.blocked_categories : categories.filter(c => c.default_blocked).map(c => c.id));
@@ -28,13 +32,14 @@ function Form({ saved, categories }: { saved: Controls; categories: Category[] }
         daily_time_limit_minutes: minutes ? Math.round(Number(minutes)) : null,
         daily_spend_limit_minor: spend ? Math.round(Number(spend) * 100) : null,
         currency: spend ? currency.trim().toUpperCase() : null,
+        pin: current || undefined,
       },
     }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['parental'] }),
   });
   const setNewPin = useMutation({
-    mutationFn: () => api('/me/parental-controls/pin', { body: { pin } }),
-    onSuccess: () => setPin(''),
+    mutationFn: () => api('/me/parental-controls/pin', { body: { pin, current_pin: current || undefined } }),
+    onSuccess: () => { onPin(pin); setPin(''); },
   });
   const bad = [minutes, spend].some(v => v !== '' && !(Number(v) >= 0));
 
@@ -65,6 +70,7 @@ function Form({ saved, categories }: { saved: Controls; categories: Category[] }
 function Parental() {
   const [pin, setPin] = useState('');
   const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState('');
   const locked = useQuery({
     queryKey: ['parental', 'locked'],
     queryFn: () => verify('').then(() => true).catch(e => {
@@ -76,7 +82,7 @@ function Parental() {
   });
   const unlock = useMutation({
     mutationFn: () => verify(pin),
-    onSuccess: r => { setPin(''); setOpen(r.valid); },
+    onSuccess: r => { setCurrent(r.valid ? pin : ''); setPin(''); setOpen(r.valid); },
   });
   const show = open || locked.data === false;
   const controls = useQuery({ queryKey: ['parental', 'controls'], queryFn: () => api<Controls>('/me/parental-controls'), enabled: show, gcTime: 0 });
@@ -96,7 +102,7 @@ function Parental() {
   return (
     <>
       <Problem error={controls.error ?? categories.error} />
-      {controls.data && categories.data ? <Form saved={controls.data} categories={categories.data.items} /> : <Loading />}
+      {controls.data && categories.data ? <Form saved={controls.data} categories={categories.data.items} current={current} onPin={p => { setCurrent(p); setOpen(true); }} /> : <Loading />}
     </>
   );
 }

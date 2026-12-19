@@ -11,7 +11,7 @@ export interface ScreenText {
 }
 
 /** The app screens that match a server screen. Sign-in is left out: its server text is written for headsets. */
-const IDS: Record<string, string> = {
+export const SCREEN_PATHS: Record<string, string> = {
   '/people/me': 'screen_profile',
   '/billing': 'screen_subscriptions',
   '/people/wallet': 'screen_wallet',
@@ -33,7 +33,7 @@ const IDS: Record<string, string> = {
 
 /** Text for `screenId`, or for the screen being shown. Undefined until the server has answered. */
 export function useScreenText(screenId?: string): ScreenText | undefined {
-  const id = screenId ?? IDS[usePathname()];
+  const id = screenId ?? SCREEN_PATHS[usePathname()];
   // A server without this route simply leaves the app's own words in place.
   const screens = useQuery({
     queryKey: ['screens'],

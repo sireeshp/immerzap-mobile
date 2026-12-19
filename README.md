@@ -44,7 +44,15 @@ Guests can browse and watch; sign-in is asked for to play, chat, buy or react. T
 | Subscriptions: create store products and set `APPLE_PRODUCT_*` / `GOOGLE_PRODUCT_*` and store credentials | stores + backend |
 | Alerts: APNs and FCM keys for Expo push | EAS |
 | Paid passes and AI credit packs: the API lists no store products for them, so the app does not sell them | backend |
-| Removing a push token on sign-out: no endpoint; the app unregisters the phone instead | backend |
+| Creator channel subscriptions: create the store products (`creator.<athleteId>.<tierId>`) | stores |
+| Push taps: the push carries the alert's data but not its `open` target, so most taps land on Alerts | backend |
+| Tips and paid bookings are taken from the wallet, not through the stores, so Apple or Google may reject a build that offers them. Turn off `tips` (and `talent_hire`, which hides all of Talent) for store builds | owner |
+| Changing email or phone is not in the app: the API sends a code but returns no `challengeId` and never applies the change | backend |
+| Code and email-link sign-in do not ask for the two-step code | backend |
+| Replays, downloads and follow suggestions stay empty: nothing on the API fills them | backend |
+| Location: a new native build, and location declared in the store privacy forms | app + stores |
+| Wallet card top-up is off until an admin creates the `wallet_card_topup` flag. Enable it only where the store allows a web payment, and say so in the review notes. Example, US iPhone: `PUT /admin/feature-flags/wallet_card_topup` with `{"enabled": false, "rules": [{"enabled": true, "stores": ["apple"], "countries": ["US"]}]}`. The country is where the person is, not their App Store country | owner |
+| Wallet store purchase: the API must list packs in `/commerce/store-products` (`productType: "wallet"`), verify them as consumables, credit the wallet once and answer `entitlement: "wallet"`. Then create the products in both stores. Hidden until then | backend + stores |
 | Store purchases are not tied to an account on the server; the app only resends them for the buyer, or on Restore | backend |
 
 ## Project structure
@@ -120,9 +128,11 @@ Full guide: [docs.expo.dev/build](https://docs.expo.dev/build/introduction/).
 ## Known limitations (today)
 
 - **AR & VR are stubbed** — chips show "coming soon" tooltips. See above.
-- **Not sold in the app yet:** paid passes, add-ons, collectables, talent bookings and wallet top-up have no store product. Card payment for merchandise needs a payment page or the Stripe SDK.
+- **Not sold in the app yet:** paid passes, add-ons and collectables.
+- **Location** is used only to send the country and state with requests. It is asked for from a button, never on launch.
+- **Analytics** is collected only after the person allows it (asked on Home; changed under Account, Privacy).
 - **Captions** are drawn by the app over the player, so they do not show in full screen, picture-in-picture or Cardboard.
-- **Report and block** are offered only on names in game and fantasy tables. There is no unblock, and blocking hides nothing yet.
+- **Blocking** hides the person's posts, comments and chat messages; unblock under Account, Privacy.
 - **No offline cache** — pure React Query in-memory. Wire `@tanstack/react-query-persist-client` + AsyncStorage for offline.
 - **No analytics / crash reporting** — add Sentry (`npx expo install sentry-expo`) before launch.
 - **Splash / app icon are placeholder grey squares** — replace `assets/icon.png` and `assets/splash.png` with your brand assets before publishing.

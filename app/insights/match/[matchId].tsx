@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { api } from '@/api/http';
 import { Body, Button, Card, go, Heading, Muted, Problem, requireSignIn, Screen } from '@/components/ui';
+import { Buddy } from '@/play/Buddy';
 import { Moment, type MomentClip } from '@/play/Moment';
 import { PlayerCard, type Player } from '@/play/PlayerCard';
 import { useSession } from '@/state/session';
@@ -35,11 +36,13 @@ export default function MatchInsightsScreen() {
       {recap.error?.message === 'Not enough AI credits' ? <Button secondary label="SEE PLANS" onPress={() => go('/account/plans')} /> : null}
       {recap.data ? <Body>{recap.data.recap}</Body> : null}
 
+      <Buddy matchId={matchId} />
+
       <Heading>Moments</Heading>
       {moments.data && !moments.data.items.length ? <Muted>None yet.</Muted> : null}
       {moments.data?.items.map(m => (
         <Card key={m.momentId} icon="play-circle-outline" title={m.title} detail={m.tags.join(', ')} onPress={() => setPlaying(playing === m.momentId ? '' : m.momentId)}>
-          {playing === m.momentId && m.videoUrl?.startsWith('https://') ? <Moment clip={m} /> : null}
+          {playing === m.momentId && (m.clipUrl || m.videoUrl)?.startsWith('https://') ? <Moment clip={m} /> : null}
         </Card>
       ))}
 

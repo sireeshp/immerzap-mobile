@@ -1,7 +1,7 @@
 /** One order: cancel it while unpaid, or ask to return it afterwards. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/api/http';
 import { Body, Button, Card, Field, Loading, money, Muted, Problem, Screen, SignedIn } from '@/components/ui';
 import { confirm, day } from '@/shop/api';
@@ -13,7 +13,15 @@ function Details() {
   const id = encodeURIComponent(useLocalSearchParams<{ id: string }>().id);
   const client = useQueryClient();
   const [reason, setReason] = useState('');
-  const order = useQuery({ queryKey: ['order', id], queryFn: () => api<Order>(`/commerce/orders/${id}`) });
+  const order = useQuery({
+    queryKey: ['order', id],
+    queryFn: () => api<Order>(`/commerce/orders/${id}`),
+    // Payment happens in the browser; watch for it to arrive.
+    refetchInterval: q => (q.state.data?.status === 'pending' ? 5_000 : false),
+  });
+  useEffect(() => {
+    if (order.data?.status === 'paid') client.invalidateQueries({ queryKey: ['cart'] });
+  }, [order.data?.status]);
   const cancel = useMutation({
     mutationFn: () => api(`/commerce/orders/${id}/cancel`, { method: 'POST' }),
     onSuccess: () => Promise.all([order.refetch(), client.invalidateQueries({ queryKey: ['orders'] })]),
@@ -34,6 +42,7 @@ function Details() {
           <Body>{`${money(o.total_minor_units, o.currency)} · ${o.status}`}</Body>
           <Muted>{`Order ${o.id} · ${day(o.created_at)}`}</Muted>
           {o.lines.map(l => <Card key={l.id} title={l.title || 'Item'} detail={`${l.qty} × · ${money(l.total_price_minor, l.currency)}`} />)}
+          {o.status === 'pending' ? <Muted>Not paid yet. If you have just paid, this updates shortly.</Muted> : null}
           {o.status === 'pending' ? (
             <Button secondary label="CANCEL ORDER" busy={cancel.isPending} onPress={() => confirm('Cancel this order?', 'This cannot be undone.', () => cancel.mutate())} />
           ) : null}

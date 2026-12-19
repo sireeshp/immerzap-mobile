@@ -2,8 +2,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { useRef, useState } from 'react';
+import { useNeedsCheck } from '@/api/access';
 import { api, ApiError } from '@/api/http';
-import { Body, Button, Card, Field, go, Heading, money, Muted, Problem, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
+import { Body, Button, Card, Field, Heading, money, Muted, Problem, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { clearSlip, removeLeg, reprice, useSlip, type Bet } from './betting';
 
@@ -12,6 +13,7 @@ export function BetSlip({ simulated }: { simulated?: boolean }) {
   const client = useQueryClient();
   const { signedIn } = useSession();
   const [stake, setStake] = useState('');
+  const unchecked = useNeedsCheck('betting');
   // A retry of the same bet reuses its key, so it cannot be placed twice.
   const key = useRef({ of: '', id: '' });
   const units = Math.round(Number(stake) * 100);
@@ -36,7 +38,6 @@ export function BetSlip({ simulated }: { simulated?: boolean }) {
     },
   });
   useLeaveIfDisabled(place.error);
-  const age = place.error?.message === 'Age verification required';
 
   if (!legs.length) {
     return place.data ? <Muted>Bet placed. Potential return {money(place.data.potentialReturnMinorUnits, place.data.currency)}.</Muted> : null;
@@ -50,8 +51,7 @@ export function BetSlip({ simulated }: { simulated?: boolean }) {
       <Body>Combined odds {legs.reduce((o, l) => o * l.odds, 1).toFixed(2)}</Body>
       <Field label="Stake" value={stake} onChangeText={setStake} keyboardType="decimal-pad" />
       <Problem error={place.error} />
-      {age ? <Button secondary label="VERIFY MY AGE" onPress={() => go('/account/verify')} /> : null}
-      <Button label="PLACE BET" busy={place.isPending} disabled={!(units > 0)} onPress={() => requireSignIn(signedIn) && place.mutate()} />
+      <Button label="PLACE BET" busy={place.isPending} disabled={!(units > 0) || unchecked} onPress={() => requireSignIn(signedIn) && place.mutate()} />
     </>
   );
 }
