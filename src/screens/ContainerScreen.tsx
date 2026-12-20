@@ -12,7 +12,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { api, useContainer } from '@/api/client';
 import { FeaturedHero } from '@/components/FeaturedHero';
+import { Credits } from '@/components/Credits';
+import { useLayout } from '@/api/client';
+import { Image } from 'expo-image';
 import { ModuleRow } from '@/components/ModuleRow';
+import { isPanel, Panels } from '@/components/Panels';
 import { ConsentBanner } from '@/components/ConsentBanner';
 import { FeatureCards } from '@/components/FeatureCards';
 import { ContinueWatching } from '@/components/ContinueWatching';
@@ -34,6 +38,15 @@ interface ContainerScreenProps {
 // Floating tab bar height + safe area. Increased from 40 to ensure last row clears
 // the absolute-positioned BlurView tab bar (78px) on every device.
 const BOTTOM_INSET = 120;
+
+/** A shelf marked "center" goes to the middle of the others. */
+export function centred(modules: ContainerModule[]): ContainerModule[] {
+  const at = modules.findIndex(m => m.position === 'center');
+  if (at < 0) return modules;
+  const others = modules.filter((_, i) => i !== at);
+  const middle = Math.floor(others.length / 2);
+  return [...others.slice(0, middle), modules[at]!, ...others.slice(middle)];
+}
 
 export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
   const { data, isLoading, isError, error, refetch, isRefetching } =
@@ -79,20 +92,26 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
     if (distanceFromEnd < 600) loadMore();
   }
 
+  const { data: layout } = useLayout();
+  const brand = layout?.branding?.branding;
   const combinedModules: ContainerModule[] =
-    (data?.modules ?? []).concat(paged);
+    centred(data?.modules ?? []).concat(paged);
   const layoutHint = (data?.containerScope ?? '').toLowerCase();
   // layoutHint controls whether featured tile renders. Schema "Grid" = no featured.
   const showFeatured = !!data?.featured && !layoutHint.includes('grid_only');
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={[styles.root, brand?.backgroundColorHex ? { backgroundColor: brand.backgroundColorHex } : null]} edges={['top']}>
       <StatusBar style="light" />
 
       <View style={styles.header}>
+        {brand?.logoUrl ? <Image source={{ uri: brand.logoUrl }} style={styles.logo} contentFit="contain" /> : null}
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.eyebrow}>IMMERZAP</Text>
+          <Text style={[styles.eyebrow, brand?.accentColorHex ? { color: brand.accentColorHex } : null]}>
+            {(brand?.appName ?? 'Immerzap').toUpperCase()}
+          </Text>
           <Text style={styles.title}>{title}</Text>
+          <Credits list={layout?.collaborations} />
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Search" hitSlop={8} style={{ marginRight: spacing.m }} onPress={() => go('/search')}>
           <MaterialIcons name="search" size={30} color={colors.text} />
@@ -126,7 +145,7 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
           {containerId === 'container_home' && !data?.modules?.some(m => m.moduleId === 'continue_watching')
             ? <ContinueWatching /> : null}
 
-          {showFeatured && data?.featured && <FeaturedHero item={data.featured} />}
+          {showFeatured && data?.featured && <FeaturedHero item={data.featured} size={data.featuredDisplay?.cardSize} />}
 
           {combinedModules.length === 0 && (
             <EmptyState
@@ -135,7 +154,8 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
             />
           )}
 
-          {combinedModules.map((mod, i) => (
+          <Panels panels={combinedModules.filter(isPanel)} />
+          {combinedModules.filter(mod => !isPanel(mod)).map((mod, i) => (
             <ModuleRow key={`${mod.moduleId}-${i}`} module={mod} />
           ))}
 
@@ -166,6 +186,7 @@ const styles = StyleSheet.create({
     fontSize: sizes.xs,
     ...typography.eyebrow,
   },
+  logo: { width: 32, height: 32, marginRight: spacing.s },
   title: {
     color: colors.text,
     fontSize: sizes.display,

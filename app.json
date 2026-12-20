@@ -15,7 +15,7 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSMotionUsageDescription": "Immerzap uses motion data so you can look around 360 videos by moving your phone.",
         "NSCameraUsageDescription": "Immerzap uses the camera to scan headset sign-in codes and, if you choose to verify your identity, to photograph your ID.",
-        "NSMicrophoneUsageDescription": "Immerzap uses the microphone for live chat and watch-together rooms.",
+        "NSMicrophoneUsageDescription": "Immerzap uses the microphone for live chat, watch-together rooms and talking with the AI assistant.",
         "NSPhotoLibraryUsageDescription": "Immerzap accesses your photo library when you save or share content.",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoadsInWebContent": true

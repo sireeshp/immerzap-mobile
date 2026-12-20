@@ -22,6 +22,8 @@ const REASONS: Record<string, string> = {
 };
 // Codes the server sends in place of a sentence.
 const CODES: Record<string, string> = {
+  access_blocked: 'Access from this account, device or network has been blocked. Contact support.',
+  invite_required: 'This room is private. You need its invite code.',
   content_blocked: 'This breaks our community rules, so it was not sent. Change it and try again.',
   content_held_for_review: 'This needs a check by a moderator before it can appear. Change the wording, or try again later.',
   purchase_belongs_to_another_account: 'This purchase belongs to another Immerzap account. Sign in to that account, or contact support.',
@@ -66,6 +68,7 @@ export function clientHeaders(): Record<string, string> {
     'X-Device-Id': deviceId,
     'X-Device-Name': deviceName,
     'X-App-Platform': Platform.OS,
+    'X-Device-Class': Platform.isTV ? 'tv' : 'phone',
     'X-App-Store': store,
     'X-App-Version': Constants.expoConfig?.version ?? '0.1.0',
     'X-User-Tier': user?.tier ?? 'free',
@@ -125,7 +128,10 @@ export async function api<T = unknown>(path: string, req: Request = {}): Promise
     const feature = typeof data?.feature === 'string' ? data.feature : undefined;
     const error = new ApiError(res.status, message, detail, reason, feature);
     // What the server offers has changed under us.
-    if (error.featureDisabled) queryClient.invalidateQueries({ queryKey: ['layout'] }).catch(() => undefined);
+    if (error.featureDisabled) {
+      queryClient.invalidateQueries({ queryKey: ['layout'] }).catch(() => undefined);
+      queryClient.invalidateQueries({ queryKey: ['container'] }).catch(() => undefined);
+    }
     if (reason) queryClient.invalidateQueries({ queryKey: ['access'] }).catch(() => undefined);
     throw error;
   }

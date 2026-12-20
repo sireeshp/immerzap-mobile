@@ -1,4 +1,5 @@
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
+import Constants from 'expo-constants';
 import type {
   AppLayout,
   ContainerResponse,
@@ -6,6 +7,9 @@ import type {
 } from '@/types/content';
 import { cached, readCache } from './diskCache';
 import { api as http, ApiError } from './http';
+
+// A white-label build names its partner here (app.json → expo.extra.tenant).
+const TENANT = (Constants.expoConfig?.extra as { tenant?: string } | undefined)?.tenant;
 
 /** The server's event shape (analytics_api.py). At most 100 a call. */
 export interface AnalyticsEvent {
@@ -26,7 +30,7 @@ export interface AnalyticsEvent {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const api = {
-  getLayout: (signal?: AbortSignal) => http<AppLayout>('/app/layout', { signal }),
+  getLayout: (signal?: AbortSignal) => http<AppLayout>('/app/layout', { signal, headers: TENANT ? { 'X-Tenant': TENANT } : undefined }),
   getContainer: (containerId: string, signal?: AbortSignal) =>
     http<ContainerResponse>(`/containers/${encodeURIComponent(containerId)}`, { signal }),
   getContainerByUrl: (fullUrl: string, signal?: AbortSignal) =>

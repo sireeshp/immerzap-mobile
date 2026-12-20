@@ -2,7 +2,6 @@ import { roundStats } from '@/casino/bets';
 import { playSections, type Manifest, type PlaySection } from '@/play/experience';
 import { pathFor } from '@/shows/api';
 import { aimAt, dragView, pointInView, swipeShot, waveDetector, wrapYaw } from '@/shows/gesture';
-import { VOICE_LINE, voiceRoomIn } from '@/shows/voice';
 
 describe('flicks and aiming', () => {
   it('turns a flick into direction, height and power the server accepts', () => {
@@ -69,16 +68,6 @@ it('adds up finished rounds only', () => {
     { status: 'settled', stakeMinorUnits: 100, returnMinorUnits: 0 },
     { status: 'open', stakeMinorUnits: 500, returnMinorUnits: 0 },
   ])).toEqual({ rounds: 2, wins: 1, staked: 200, returned: 250, net: 50 });
-});
-
-it('takes a voice room only from the game’s host', () => {
-  const chat = [
-    { userId: 'host', text: `${VOICE_LINE}room_1` },
-    { userId: 'other', text: `${VOICE_LINE}room_evil` },
-  ];
-  expect(voiceRoomIn(chat, 'host')).toBe('room_1');
-  expect(voiceRoomIn(chat.slice(1), 'host')).toBeUndefined();
-  expect(voiceRoomIn([{ userId: 'host', text: `${VOICE_LINE}../account` }], 'host')).toBeUndefined();
 });
 
 describe('what can be played under a video', () => {

@@ -1,17 +1,22 @@
 /** Game shows: what the server sends for the catalogue, a room and Game Night. */
+import type { Field } from '@/shows/builder';
 
 export interface ShowGame {
   gameId: string; family: string; title: string; minimumAge: number; touchEdition?: boolean; crossPlay?: 'full' | 'ranked_by_input' | 'headset_to_play'; controls?: { touch: string; vr: string }; minPlayers: number; maxPlayers: number;
-  durationMinutes: number; howToPlay: string; playAt: string; available: boolean; aiPlayerSupport: boolean;
+  durationMinutes: number; imageUrl?: string; howToPlay: string; playAt: string; available: boolean; aiPlayerSupport: boolean;
 }
 
-export interface Catalog { items: ShowGame[]; regions: Record<string, string>; languages: Record<string, string> }
+export interface Catalog {
+  items: ShowGame[]; regions: Record<string, string>; languages: Record<string, string>;
+  /** What a host chooses when opening a room. */
+  roomFields?: Field[];
+}
 
 export interface Player { userId: string; name: string; score: number; bot: boolean }
 
 export interface Room {
   roomId: string; code: string; gameId: string; status: 'lobby' | 'playing' | 'finished'; hostId: string;
-  channel: string; playerCount: number; spectatorCount: number; players: Player[];
+  channel: string; title?: string; customGameId?: string | null; playerCount: number; spectatorCount: number; players: Player[];
   chat: { userId: string; name: string; text: string; at: string }[];
   lastReveal: { step: number; phase: string; out: string[]; reveal: Record<string, any> } | null;
   roundId?: string; round?: number; rounds?: number; phase?: string; secondsLeft?: number;

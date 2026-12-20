@@ -18,6 +18,7 @@ import { listenForAlertTaps, registerForAlerts } from '@/alerts/push';
 import { refreshAccount, renewSignIn } from '@/auth/signIn';
 import { Live } from '@/social/Live';
 import { recoverPurchases } from '@/purchases/store';
+import { offerGuestWatched } from '@/watch/local';
 
 export default function RootLayout() {
   const { ready, token } = useSession();
@@ -43,6 +44,9 @@ export default function RootLayout() {
     registerForAlerts(false).catch(() => undefined);
     // Finish a purchase that was interrupted before the server confirmed it.
     recoverPurchases().catch(() => undefined);
+    // Once the sign-in sheet has gone: an alert raised while it closes can be lost.
+    const ask = setTimeout(() => offerGuestWatched().catch(() => undefined), 800);
+    return () => clearTimeout(ask);
   }, [ready, token, syncAccount]);
 
   useEffect(() => {

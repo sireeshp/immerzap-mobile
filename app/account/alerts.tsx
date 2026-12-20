@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { followNotice, type NoticeAction, openApproval, registerForAlerts } from '@/alerts/push';
+import { followNotice, openGameRoom, type NoticeAction, openApproval, registerForAlerts } from '@/alerts/push';
 import { apiBase } from '@/api/config';
 import { api } from '@/api/http';
 import { useChannel } from '@/api/realtime';
@@ -10,7 +10,7 @@ import { useSession } from '@/state/session';
 
 interface Notice {
   id: string; type: string; title: string; body: string; read?: boolean; created_at?: string;
-  data?: { approvalId?: string; url?: string }; open?: NoticeAction;
+  data?: { approvalId?: string; url?: string; roomId?: string }; open?: NoticeAction;
 }
 interface Approval { approvalId: string; name: string; amount_minor_units: number; currency: string; requestedBy?: string }
 
@@ -68,6 +68,7 @@ function Alerts() {
   const tap = (n: Notice) => {
     if (!n.read) read.mutate(n.id);
     if (n.type === 'purchase_approval') openApproval(n.data?.url);
+    else if (n.type === 'game_invite' && n.data?.roomId) openGameRoom(n.data.roomId);
     else followNotice(n.open);
   };
 

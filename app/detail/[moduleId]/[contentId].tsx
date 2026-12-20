@@ -22,6 +22,8 @@ import { go, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
 import { DownloadButton } from '@/downloads/DownloadButton';
 import { ReplayButton } from '@/downloads/ReplayButton';
 import { useTimeUp } from '@/api/access';
+import { Credits } from '@/components/Credits';
+import { Handoff } from '@/components/Handoff';
 import { PlayDrawer } from '@/play/PlayDrawer';
 import { useLocalUri } from '@/downloads/offline';
 import { Badge } from '@/components/Badge';
@@ -63,9 +65,10 @@ import type {
 } from '@/types/content';
 
 export default function DetailScreen() {
-  const { moduleId, contentId } = useLocalSearchParams<{
+  const { moduleId, contentId, play } = useLocalSearchParams<{
     moduleId: string;
     contentId: string;
+    play?: string;
   }>();
 
   const { data, isLoading, isError, error, refetch } = useContentDetail(
@@ -96,7 +99,7 @@ export default function DetailScreen() {
       ) : data?.item ? (
         <>
           <View style={{ flex: 1 }}><DetailBody data={data} /></View>
-          {data.item.contentId ? <PlayDrawer key={data.item.contentId} contentId={data.item.contentId} /> : null}
+          {data.item.contentId ? <PlayDrawer key={data.item.contentId} contentId={data.item.contentId} startOpen={play === '1'} /> : null}
         </>
       ) : (
         <ErrorState error={new Error('Content not found')} />
@@ -198,7 +201,7 @@ function DetailBody({
   // Where the video is, saved so it can be continued later.
   const { resume } = useLocalSearchParams<{ resume?: string }>();
   const startAt = useRef(Number(resume) || 0);
-  const keepProgress = useProgressSaver(item.contentId, !info.isLive);
+  const keepProgress = useProgressSaver(item, !info.isLive);
 
   // Ad schedule
   const [adState, setAdState] = useState<{ kind: 'idle' | 'preroll' | 'content' | 'postroll' }>(
@@ -434,6 +437,7 @@ function DetailBody({
         </View>
 
         <Text style={styles.title}>{info.title ?? item.contentId}</Text>
+        <Credits list={item.collaborations} badge={item.sponsorBadge} />
 
         {info.subtitle ? <Text style={styles.subtitle}>{info.subtitle}</Text> : null}
 
@@ -452,6 +456,12 @@ function DetailBody({
         />
         {canDownload && <DownloadButton id={item.contentId!} url={remoteUri} title={info.title} thumbnailUrl={info.thumbnailUrl} />}
         {!!item.contentId && session.signedIn && <ReplayButton contentId={item.contentId} title={info.title} thumbnailUrl={info.thumbnailUrl} />}
+        {!!item.contentId && session.signedIn && !locked && (
+          <Handoff
+            what={() => ({ contentId: item.contentId, positionSeconds: info.isLive ? 0 : Math.floor(startAt.current), screenState: { moduleId: item.moduleId } })}
+            note={info.isLive ? 'The headset opens the live stream.' : 'The headset picks up where you are.'}
+          />
+        )}
       </View>
 
       {/* Brand experiences */}

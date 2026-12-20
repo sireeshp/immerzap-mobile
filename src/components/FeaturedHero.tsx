@@ -15,16 +15,21 @@ import {
   spacing,
   typography,
 } from '@/theme/tokens';
-import type { ContentItem } from '@/types/content';
+import type { CardSize, ContentItem } from '@/types/content';
 import { useSession, tierMeets } from '@/state/session';
 import { track } from '@/analytics/tracker';
 import { Badge } from './Badge';
+import { CardActions } from './cardActions';
+import { Credits } from './Credits';
+import { HERO_HEIGHT } from './shelf';
 
 interface FeaturedHeroProps {
   item: ContentItem;
+  size?: CardSize;
 }
 
-export function FeaturedHero({ item }: FeaturedHeroProps) {
+export function FeaturedHero({ item, size = 'large' }: FeaturedHeroProps) {
+  const small = size === 'small';
   const info = item.info ?? {};
   const session = useSession();
   const [imgError, setImgError] = useState(false);
@@ -55,13 +60,14 @@ export function FeaturedHero({ item }: FeaturedHeroProps) {
   const ctaIcon = locked ? 'lock' : info.canEnableAR ? 'view-in-ar' : info.is360 ? 'vrpano' : 'play-arrow';
 
   return (
+    <View style={styles.wrap}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${info.title ?? item.contentId ?? 'Featured content'}, ${locked ? 'locked' : 'play'}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.wrap, pressed && styles.pressed]}
+      style={({ pressed }) => pressed && styles.pressed}
     >
-      <View style={[styles.media, { borderColor: `${accent}50`, shadowColor: accent }, shadows.card]}>
+      <View style={[styles.media, { height: HERO_HEIGHT[size], borderColor: `${accent}50`, shadowColor: accent }, shadows.card]}>
         {thumbnail ? (
           <Image
             source={{ uri: thumbnail }}
@@ -108,7 +114,7 @@ export function FeaturedHero({ item }: FeaturedHeroProps) {
               {info.subtitle}
             </Text>
           ) : null}
-          <Text style={styles.title} numberOfLines={2}>
+          <Text style={[styles.title, small && styles.titleSmall]} numberOfLines={small ? 1 : 2}>
             {info.title ?? item.contentId}
           </Text>
 
@@ -117,7 +123,7 @@ export function FeaturedHero({ item }: FeaturedHeroProps) {
               <MaterialIcons name={ctaIcon as any} size={20} color={colors.textInverse} />
               <Text style={styles.ctaText}>{ctaLabel}</Text>
             </View>
-            {info.description ? (
+            {info.description && !small ? (
               <Text style={styles.descSnippet} numberOfLines={1}>
                 {info.description}
               </Text>
@@ -126,14 +132,17 @@ export function FeaturedHero({ item }: FeaturedHeroProps) {
         </View>
       </View>
     </Pressable>
+    <Credits list={item.collaborations} badge={item.sponsorBadge} />
+    {/* The picture itself is the main button; these are the others. */}
+    <CardActions item={{ ...item, actions: item.actions?.slice(1) }} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginHorizontal: spacing.l, marginBottom: spacing.l },
+  wrap: { marginHorizontal: spacing.l, marginBottom: spacing.l, gap: spacing.xs },
   pressed: { opacity: 0.95, transform: [{ scale: 0.995 }] },
   media: {
-    height: 380,
     borderRadius: radius.lg,
     overflow: 'hidden',
     borderWidth: 1,
@@ -162,6 +171,7 @@ const styles = StyleSheet.create({
     lineHeight: 36,
     ...typography.display,
   },
+  titleSmall: { fontSize: sizes.xl, lineHeight: 24 },
   ctaRow: {
     flexDirection: 'row',
     alignItems: 'center',

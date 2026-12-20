@@ -1,5 +1,6 @@
 /** Search videos (by title or by what is said), people and athletes. */
 import { useQuery } from '@tanstack/react-query';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useFeatures } from '@/api/client';
 import { api } from '@/api/http';
@@ -119,8 +120,11 @@ function Athletes({ q }: { q: string }) {
 const TABS = ['Videos', 'People', 'Athletes'] as const;
 
 export default function SearchScreen() {
-  const [text, setText] = useState('');
-  const [q, setQ] = useState('');
+  // `?q=` arrives from a spoken search.
+  const asked = useLocalSearchParams<{ q?: string }>().q ?? '';
+  const [text, setText] = useState(asked);
+  const [q, setQ] = useState(asked);
+  useEffect(() => { if (asked) { setText(asked); setQ(asked); } }, [asked]);
   const [tab, setTab] = useState<(typeof TABS)[number]>('Videos');
   // Wait for a pause in typing before asking.
   useEffect(() => {

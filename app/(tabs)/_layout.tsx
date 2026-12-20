@@ -55,7 +55,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.text,
+        tabBarActiveTintColor: layout?.branding?.branding?.primaryColorHex ?? colors.text,
         tabBarInactiveTintColor: colors.textDim,
         tabBarShowLabel: true,
         tabBarLabelStyle: {

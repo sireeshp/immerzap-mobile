@@ -1,7 +1,6 @@
-/** Moving to a headset, the two sets of leaderboards, what a match offers, and voice for a game room. */
+/** Moving to a headset, the two sets of leaderboards, what a match offers, and one call for a game room. */
 import { playSections, type Manifest, type PlaySection } from '@/play/experience';
 import type { Catalog, Room } from '@/shows/api';
-import { VOICE_LINE, voiceRoomIn } from '@/shows/voice';
 import { api, as, enable, newUser, refused, type Account } from './helpers';
 
 let host: Account;
@@ -60,15 +59,16 @@ it('offers match games beside a match and none beside a film', async () => {
   await expect(beside(film)).resolves.toBeNull();
 });
 
-it('gives a game room a voice room the others can join', async () => {
+it('gives phones and headsets one call per game room', async () => {
   await as(host);
   const made = await room('majority_trap');
-  const path = `/game-shows/rooms/${made.code}`;
-  const voice = await api<{ id: string }>('/rooms', { body: { name: `Game ${made.code}`, is_public: false, max_participants: 50 } });
-  const out = await api<Room>(`${path}/action`, { body: { type: 'chat', data: { text: `${VOICE_LINE}${voice.id}` } } });
-  expect(voiceRoomIn(out.chat, out.hostId)).toBe(voice.id);
+  // This server has no voice service: reaching its "not configured" answer shows the route takes the name.
+  expect((await refused(api(`/rooms/game_${made.roomId}/livekit-token`, { method: 'POST' }))).message).toBe('LiveKit is not configured on this server');
+});
 
-  await newUser('Guest');
-  await api(`${path}/join`, { body: {} });
-  await expect(api(`/rooms/${voice.id}/join`, { method: 'POST' })).resolves.toMatchObject({ id: voice.id });
+it('carries a video and its position between devices', async () => {
+  await as(host);
+  const { code } = await api<{ code: string }>('/me/handoff', { body: { contentId: 'vid_x', positionSeconds: 95, screenState: { moduleId: 'm' } } });
+  await expect(api(`/me/handoff/${code}/claim`, { body: {} }))
+    .resolves.toMatchObject({ state: { contentId: 'vid_x', positionSeconds: 95, screenState: { moduleId: 'm' } } });
 });

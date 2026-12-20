@@ -23,6 +23,7 @@ export const openSession = (id: string, invite?: string | null) => go(`/rooms/se
 function OpenRooms() {
   const { signedIn } = useSession();
   const [name, setName] = useState('');
+  const [code, setCode] = useState('');
   const rooms = useQuery({ queryKey: ['rooms'], queryFn: () => api<{ items: Room[] }>('/rooms') });
   const act = useAct('rooms');
   return (
@@ -33,6 +34,13 @@ function OpenRooms() {
       {rooms.data?.items.map(r => (
         <Card key={r.id} icon="chat" title={r.name} detail={`${r.participant_count ?? 0} here`} onPress={() => go(`/rooms/${enc(r.id)}`)} />
       ))}
+      <Field label="Code for a private room" value={code} onChangeText={setCode} autoCapitalize="characters" />
+      <Button secondary label="JOIN WITH CODE" busy={act.isPending} disabled={!code.trim()}
+        onPress={() => requireSignIn(signedIn) && act.mutate(async () => {
+          const room = await api<Room>('/rooms/join-by-code', { body: { inviteCode: code.trim() } });
+          setCode('');
+          go(`/rooms/${enc(room.id)}`);
+        })} />
       <Field label="New room" value={name} onChangeText={setName} maxLength={60} placeholder="Room name" />
       <Button secondary label="CREATE ROOM" busy={act.isPending} disabled={!name.trim()}
         onPress={() => requireSignIn(signedIn) && act.mutate(async () => {

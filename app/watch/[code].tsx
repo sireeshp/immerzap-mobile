@@ -12,6 +12,7 @@ import { go, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { PlayerFlat } from '@/player/PlayerFlat';
 import { useTimeUp } from '@/api/access';
+import { CreditsFor } from '@/components/Credits';
 import { PlayDrawer } from '@/play/PlayDrawer';
 import { useFeatures } from '@/api/client';
 import { PlayerImmersive, type ImmersiveEvent } from '@/player/PlayerImmersive';
@@ -326,6 +327,7 @@ export default function PartyScreen() {
           ))}
         </ScrollView>
 
+        <CreditsFor target={code} />
         {party?.contentId ? <PlayDrawer key={party.contentId} contentId={party.contentId} /> : null}
 
         <View style={styles.composer}>

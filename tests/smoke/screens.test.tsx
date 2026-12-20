@@ -32,8 +32,17 @@ beforeAll(async () => {
   set('casino/[gameId].tsx', { gameId: 'roulette' });
   set('casino/live/[table].tsx', { table: 'roulette-1' });
   set('betting/[matchId].tsx', { matchId: await first('/betting/matches', 'matchId') });
-  const match = await first('/match-host/matches', 'matchId');
-  set('host/[id].tsx', { id: (await api<any>('/match-host/sessions', { body: { matchId: match } })).sessionId });
+  // The list can hold a simulated match that has just ended: take the first still being played.
+  let hosted = '';
+  for (const { matchId } of (await api<any>('/match-host/matches')).items) {
+    try {
+      hosted = (await api<any>('/match-host/sessions', { body: { matchId } })).sessionId;
+      break;
+    } catch (e) {
+      if ((e as { status?: number }).status !== 409) throw e;
+    }
+  }
+  set('host/[id].tsx', { id: hosted });
   set('shows/[gameId].tsx', { gameId: await first('/game-shows/games', 'gameId') });
   // A live sports channel, so the detail screen is opened with its Play drawer.
   const live = (await api<any>('/containers/container_live')).modules[0];

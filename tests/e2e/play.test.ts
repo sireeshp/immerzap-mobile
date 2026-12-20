@@ -83,8 +83,12 @@ it('places a sports bet within the account limits and lists it', async () => {
   const account = await api<any>('/betting/account');
   expect(account).toEqual(expect.objectContaining({ minStake: 100, maxStake: 500_000, maxSelections: 8 }));
   const { items } = await api<any>('/betting/matches');
-  const match = await api<any>(`/betting/matches/${items.find((m: any) => m.status !== 'finished').matchId}`);
-  const market = match.markets.find((m: any) => !m.suspended);
+  // A simulated match pauses its markets at moments of play: take the first with one open.
+  let market: any;
+  for (const { matchId } of items.filter((m: any) => m.status !== 'finished')) {
+    market = (await api<any>(`/betting/matches/${matchId}`)).markets.find((m: any) => !m.suspended);
+    if (market) break;
+  }
   const pick = market.selections[0];
   const bet = (stakeMinorUnits: number, key: string) => api<any>('/betting/bets', {
     body: { selections: [{ selectionId: pick.selectionId, odds: pick.odds }], stakeMinorUnits, idempotencyKey: key },

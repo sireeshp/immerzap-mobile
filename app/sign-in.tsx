@@ -1,4 +1,5 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
+import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ApiError } from '@/api/http';
 import {
@@ -6,7 +7,8 @@ import {
   signInWithPassword, signUp, startCode, startRecovery,
 } from '@/auth/signIn';
 import { Button, Field, leave, Muted, Problem, Screen } from '@/components/ui';
-import { useSession } from '@/state/session';
+import { getSession, useSession } from '@/state/session';
+import { interestsDue } from '@/state/welcome';
 import { radius } from '@/theme/tokens';
 
 export default function SignInScreen() {
@@ -29,7 +31,13 @@ export default function SignInScreen() {
   const switchTo = (to: typeof mode) => { setMode(to); setError(undefined); setNote(''); setPassword(''); setChallenge(''); setSent(false); setCode(''); setLink(''); };
 
   useEffect(() => { AppleAuthentication.isAvailableAsync().then(setApple).catch(() => undefined); }, []);
-  useEffect(() => { if (signedIn) leave(); }, [signedIn]);
+  // A first sign-in on this phone goes on to the interests step; after that, straight back.
+  useEffect(() => {
+    if (!signedIn) return;
+    interestsDue(getSession().user!.userId)
+      .then(due => (due ? router.replace('/welcome?step=preferences' as Href) : leave()))
+      .catch(leave);
+  }, [signedIn]);
 
   async function run(sign: () => Promise<unknown>) {
     setBusy(true);

@@ -32,6 +32,7 @@ export function FeatureCards({ containerId }: { containerId: string }) {
     { in: 'container_social', on: features.talent_hire, feature: 'talent_hire', icon: 'record-voice-over', title: 'Hire talent', detail: 'Commentators and stars', path: '/talent' },
     { in: 'container_play', on: true, icon: 'military-tech', title: 'Arena', detail: 'Contests, tournaments and daily games', path: '/arena' },
     { in: 'container_play', on: features.game_shows, feature: 'game_shows', icon: 'sports-esports', title: 'Game shows', detail: 'Room games and Game Night', path: '/shows' },
+    { in: 'container_play', on: features.game_builder, feature: 'game_builder', icon: 'add-circle', title: 'Make a game', detail: 'Your own quiz or bingo, written with AI if you like', path: '/shows/create' },
     { in: 'container_play', on: features.fantasy, feature: 'fantasy', icon: 'emoji-events', title: 'Fantasy', detail: 'Pick your eleven, free to play', path: '/fantasy' },
     { in: 'container_play', on: features.user_games, feature: 'user_games', icon: 'groups', title: "Friends' games", detail: 'Predictions, quizzes and draws', path: '/games' },
     { in: 'container_play', on: access.paid_games?.show, feature: 'paid_games', icon: 'payments', title: 'Paid games', detail: 'Predict a match for a prize', path: '/paid' },

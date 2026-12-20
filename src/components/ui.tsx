@@ -129,6 +129,7 @@ export function Field({ label, ...input }: TextInputProps & { label?: string }) 
     <View style={{ gap: 4 }}>
       {label ? <Text style={styles.muted}>{label}</Text> : null}
       <TextInput
+        accessibilityLabel={label}
         placeholderTextColor={colors.textDim}
         autoCorrect={false}
         {...input}

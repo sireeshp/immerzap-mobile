@@ -1,5 +1,8 @@
 /** Where tapping a card goes. Decided by `contentType`: rooms and contests have no video to play. */
 import { router, type Href } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { trackAd } from '@/analytics/ads';
+import { pathFor } from '@/shows/api';
 import type { ContentItem } from '@/types/content';
 
 const SCREENS: Record<string, string> = {
@@ -9,12 +12,25 @@ const SCREENS: Record<string, string> = {
   'predict.question': '/games',
 };
 
-export function openItem(item: ContentItem): void {
+export function openItem(item: ContentItem, { play }: { play?: boolean } = {}): void {
+  if (item.ad) {
+    trackAd(item, 'companion_click');
+    if (item.ad.ctaUrl) WebBrowser.openBrowserAsync(item.ad.ctaUrl).catch(() => undefined);
+    return;
+  }
   const type = item.contentType ?? '';
+  if (type === 'game.play' && item.gameId) {
+    const at = item.playAt ?? '/game-shows/rooms';
+    // A room game has its own page, with how to play and the button that opens a room.
+    const to = at === '/game-shows/rooms' ? `/shows/${encodeURIComponent(item.gameId)}` : pathFor(item.gameId, at);
+    router.push(to as Href);
+    return;
+  }
+  const query = [item.progressSec ? `resume=${Math.floor(item.progressSec)}` : '', play ? 'play=1' : ''].filter(Boolean).join('&');
   const path =
     SCREENS[type] ??
     (type === 'ProductGrid'
       ? `/shop/${encodeURIComponent(item.contentId ?? '')}`
-      : `/detail/${encodeURIComponent(item.moduleId ?? '')}/${encodeURIComponent(item.contentId ?? '')}`);
+      : `/detail/${encodeURIComponent(item.moduleId ?? '')}/${encodeURIComponent(item.contentId ?? '')}${query ? `?${query}` : ''}`);
   router.push(path as Href);
 }

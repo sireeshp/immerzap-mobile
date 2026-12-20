@@ -31,14 +31,14 @@ export default function BettingScreen() {
   const { signedIn } = useSession();
   const matches = useQuery({
     queryKey: ['betting', 'matches'],
-    queryFn: () => api<{ simulated?: boolean; mode: string; items: Match[] }>('/betting/matches'),
+    queryFn: () => api<{ simulated?: boolean; chipsNotice?: string; mode: string; items: Match[] }>('/betting/matches'),
     refetchInterval: 10_000,
   });
   useLeaveIfDisabled(matches.error);
   const data = matches.data;
 
   return (
-    <Screen title="Betting" chips={data?.simulated}>
+    <Screen title="Betting" chips={data?.simulated ? data.chipsNotice ?? true : false}>
       {data ? (
         <Muted>{data.mode === 'simulation' ? 'Simulated matches. No real money.' : 'Real money, run by a licensed operator. 18+ only.'}</Muted>
       ) : null}

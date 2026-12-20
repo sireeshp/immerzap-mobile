@@ -3,6 +3,8 @@ import { Alert } from 'react-native';
 import { api } from '@/api/http';
 import { getEnvironment, ENVIRONMENTS, saveEnvironment } from '@/api/config';
 import { useFeatures } from '@/api/client';
+import { useScreenText } from '@/api/screenText';
+import { SyncHint } from '@/components/SyncHint';
 import { signOut } from '@/auth/signIn';
 import { Button, Card, Chip, go, Heading, Muted, Problem, Screen, Wrap } from '@/components/ui';
 import { endLocalSession, forgetResponses, useSession } from '@/state/session';
@@ -10,6 +12,8 @@ import { endLocalSession, forgetResponses, useSession } from '@/state/session';
 export default function AccountScreen() {
   const { signedIn, user, tier } = useSession();
   const features = useFeatures();
+  // The server writes this screen's words only when it can hold a conversation.
+  const voice = useScreenText('screen_voice');
   const [environment, setEnvironment] = useState(getEnvironment());
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -40,6 +44,7 @@ export default function AccountScreen() {
       {signedIn ? (
         <>
           <Card icon="person" title={user?.displayName || user?.email || 'Signed in'} detail={`${tier.toUpperCase()} plan`} />
+          {voice ? <Card icon="mic" title={voice.title || 'Talk to Immerzap'} detail={voice.description} onPress={() => go('/voice')} /> : null}
           <Card icon="person-outline" title="My profile" onPress={() => go('/people/me')} />
           <Card icon="face" title="Profile picture" onPress={() => go('/account/avatar')} />
           <Card icon="alternate-email" title="Email and phone" onPress={() => go('/account/details')} />
@@ -59,6 +64,7 @@ export default function AccountScreen() {
           {features.subscriptions !== false ? <Card icon="star" title="Plans" onPress={() => go('/account/plans')} /> : null}
           <Card icon="notifications" title="Alerts and purchase requests" onPress={() => go('/account/alerts')} />
           <Card icon="qr-code-scanner" title="Sign in a headset or TV" onPress={() => go('/account/link')} />
+          <Card icon="view-in-ar" title="Continue from headset" detail="Enter the code your headset shows" onPress={() => go('/account/handoff')} />
           <Card icon="devices" title="Signed-in devices" onPress={() => go('/account/devices')} />
           <Card icon="verified-user" title="Identity check" detail={user?.age_verified ? 'Verified adult' : null} onPress={() => go('/account/verify')} />
           <Card icon="confirmation-number" title="My passes" onPress={() => go('/passes')} />
@@ -72,7 +78,7 @@ export default function AccountScreen() {
       ) : (
         <>
           <Muted>You are browsing as a guest.</Muted>
-          <Button label="SIGN IN" onPress={() => go('/sign-in')} />
+          <SyncHint />
           <Card icon="lock" title="Privacy" onPress={() => go('/account/privacy')} />
         </>
       )}

@@ -53,7 +53,12 @@ it('shows a game room’s tabs and gives a headset code', async () => {
   await fireEvent.press(view.getByText('CONTINUE IN HEADSET'));
   await waitFor(() => view.getByText(/Headset code:/), wait);
   await fireEvent.press(view.getByText('Voice'));
-  expect(view.getByText('OPEN A VOICE ROOM')).toBeTruthy();
+  // Any player joins the call named after the room; this server has no voice service to hand out.
+  const sent = jest.spyOn(global, 'fetch');
+  await fireEvent.press(view.getByText('JOIN VOICE'));
+  await waitFor(() => view.getByText('LiveKit is not configured on this server'), wait);
+  expect(sent.mock.calls.map(c => String(c[0]))).toContainEqual(expect.stringContaining(`/rooms/game_${room.roomId}/livekit-token`));
+  sent.mockRestore();
   await view.unmount();
 }, 40_000);
 

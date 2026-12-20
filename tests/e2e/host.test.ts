@@ -19,7 +19,15 @@ it('offers languages, paces and matches', async () => {
   expect(options.paces).toEqual(['calm', 'normal', 'lively']);
   const { items } = await api<{ items: HostMatch[] }>('/match-host/matches');
   expect(items[0]).toEqual(expect.objectContaining({ simulated: true }));
-  session = await api<HostSession>('/match-host/sessions', { body: { matchId: items[0].matchId, language: 'en', pace: 'lively', delaySeconds: 0, watchCode: 'ABC123' } });
+  // The list can hold a simulated match that has just ended: take the first still being played.
+  for (const match of items) {
+    try {
+      session = await api<HostSession>('/match-host/sessions', { body: { matchId: match.matchId, language: 'en', pace: 'lively', delaySeconds: 0, watchCode: 'ABC123' } });
+      break;
+    } catch (e) {
+      if ((e as { status?: number }).status !== 409) throw e;
+    }
+  }
   expect(session.watchCode).toBe('ABC123');
   expect(session.channel).toBe(`host:${session.sessionId}`);
   expect(hostScore(session.match.score)).toMatch(/ - /);

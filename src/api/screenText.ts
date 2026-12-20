@@ -29,6 +29,7 @@ export const SCREEN_PATHS: Record<string, string> = {
   '/account/devices': 'screen_devices',
   '/account/verify': 'screen_kyc',
   '/account/alerts': 'screen_notifications',
+  '/voice': 'screen_voice',
 };
 
 /** Text for `screenId`, or for the screen being shown. Undefined until the server has answered. */

@@ -43,6 +43,18 @@ The e2e and smoke tests start `e2e/local_api.py`: the backend in `../immerzap-ap
 
 ---
 
+## Guests, sign-in and shelves
+
+- Guests browse and watch; sign-in is asked only when something needs an account. Their half-watched videos stay on the phone (`src/watch/local.ts`); after sign-in the app asks "Add to your account?" ("Not mine" leaves them on the phone).
+- After an account's first sign-in on a phone, the interests step is shown once.
+- Shelves follow the server's `display` (`banner`, `row`, `grid` or `list`; `small`, `medium` or `large`). Without it, `src/components/shelf.ts` uses the server's own defaults.
+- Cards draw the server's `actions`, audience count, sponsor badge and "Paid partnership" label; `game.play` cards open the game.
+- Handoff works both ways: "Continue in headset" (game seat or video) and Account → "Continue from headset". Game-room voice is the call `game_{roomId}`, shared with the headset app.
+- Advert cards send `impression` (half visible for a second) and `companion_click` with the tracking id, only with analytics consent. The `signin_hint` switch turns the guest hint off.
+- Panels (`panel_*` modules, as on Play) are tabs, with each item's `group` as a sub-heading. Private rooms are entered with their invite code.
+- Games people make: Game shows → "Make your own game" (AI draft or by hand, drawn from `GET /game-shows/builder`), My games, open rooms and shared games, invites and stats.
+- White label: set `expo.extra.tenant` in app.json. The server's name, logo and colours then dress Home and the tab bar (the installed app's name and icon are still set at build time).
+
 ## Games on the phone
 
 | Kind | Layout and controls |
@@ -56,7 +68,7 @@ The e2e and smoke tests start `e2e/local_api.py`: the backend in `../immerzap-ap
 
 - **Touch Edition** games keep separate phone and headset leaderboards.
 - **Continue in headset** (People tab) gives a one-time code from `POST /me/handoff`. The headset app has to claim it.
-- **Voice** in a game room is an app convention: the host opens a private voice room and posts `Voice room: <id>` in the game chat. A headset shows the Join button only if it follows the same rule.
+- **Voice** in a game room is the call `game_{roomId}` (`POST /rooms/game_{roomId}/livekit-token`), the same one the headset app joins. The server mints a token for any signed-in person who knows the name.
 
 ## Backend
 
@@ -184,3 +196,11 @@ Full guide: [docs.expo.dev/build](https://docs.expo.dev/build/introduction/).
 - **@expo/vector-icons** (Material Icons)
 
 All Expo-managed — no `pod install` or Gradle to touch until you eject for AR.
+
+## Talking with the AI
+
+`src/voice` speaks the server's realtime voice protocol from a web view, so no native module is needed. It asks `POST /ai/voice/session` for the socket only after the microphone is open. The server chooses the voice and tools, and speaks English, Hindi, Arabic, Spanish and French.
+
+- **Assistant** (`/voice`): the account screen shows it when `GET /screens` has `screen_voice`. It can only navigate, search and open a game's page (`src/voice/commands.ts`); it cannot buy, bet, delete or send.
+- **Game builder**: "Talk it through with AI" shows when `GET /game-shows/builder` says `ai.voice.available`. The model fills the form; the person taps Save.
+- A native rebuild is needed for the new iOS microphone wording. Voice goes to an AI service, so the privacy policy and store data forms should say so.

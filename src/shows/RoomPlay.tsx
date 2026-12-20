@@ -8,13 +8,16 @@ import { useChannel } from '@/api/realtime';
 import { allowLandscape, GameBoard, LockableScroll, Tabs } from '@/components/layout';
 import { Body, Button, Card, Chip, Field, go, Heading, Loading, money, Muted, Problem, useLeaveIfDisabled, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
+import { CreditsFor } from '@/components/Credits';
 import { CHIPS_NOTICE } from '@/play/chips';
 import { enc, useAct } from '@/social/api';
 import { spacing } from '@/theme/tokens';
 import { flatCatalog, label, namer, type Catalog, type Night, type Room } from './api';
 import { POSITIONS } from './Board';
 import { Moves, Table } from './Moves';
-import { VOICE_LINE, voiceRoomIn } from './voice';
+import { Handoff } from '@/components/Handoff';
+import { PeoplePicker } from '@/social/PeoplePicker';
+import { LiveCall, type Call } from '@/social/LiveCall';
 
 /** What the last phase came to, in words. */
 function Reveal({ room, options }: { room: Room; options?: string[] }) {
@@ -82,36 +85,34 @@ function Show({ nightId }: { nightId: string }) {
   );
 }
 
-/** Moves your seat to the headset signed in to this account. The game carries on. */
-function Handoff({ roomId }: { roomId: string }) {
-  const give = useMutation({ mutationFn: () => api<{ code: string; expiresAt: string }>('/me/handoff', { body: { roomId } }) });
-  if (give.data) {
-    return (
-      <Card icon="view-in-ar" title={`Headset code: ${give.data.code}`}
-        detail={`Enter it in the headset before ${new Date(give.data.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. You keep your seat and score, and this phone stays your private screen.`} />
-    );
-  }
+/** Sends someone a notification with this room's code. */
+function Invite({ roomId }: { roomId: string }) {
+  const [sent, setSent] = useState<string[]>([]);
+  const send = useMutation({
+    mutationFn: (userId: string) => api<{ invited: string[] }>(`/game-shows/rooms/${enc(roomId)}/invite`, { body: { userIds: [userId] } }),
+    onSuccess: r => setSent(now => [...now, ...r.invited]),
+  });
   return (
     <>
-      <Button secondary label="CONTINUE IN HEADSET" busy={give.isPending} onPress={() => give.mutate()} />
-      <Problem error={give.error} />
+      <PeoplePicker label="Invite someone" picked={sent} onPick={p => send.mutate(p.userId)} />
+      {sent.length ? <Muted>Invite sent.</Muted> : null}
+      <Problem error={send.error} />
     </>
   );
 }
 
-/** Talk to the others: the host opens a voice room and the rest join it from here. */
-function Voice({ room, me, announce }: { room: Room; me: string; announce: (text: string) => void }) {
-  const open = voiceRoomIn(room.chat, room.hostId);
-  const start = useMutation({
-    mutationFn: () => api<{ id: string }>('/rooms', { body: { name: `Game ${room.code}`, is_public: false, max_participants: 50 } }),
-    onSuccess: r => announce(`${VOICE_LINE}${r.id}`),
+/** Talk to the others. Phones and headsets meet in the same call, named after the game room. */
+function Voice({ roomId }: { roomId: string }) {
+  const [call, setCall] = useState<Call | null>(null);
+  const join = useMutation({
+    mutationFn: () => api<Call>(`/rooms/${enc(`game_${roomId}`)}/livekit-token`, { method: 'POST' }),
+    onSuccess: setCall,
   });
-  if (open) return <Button secondary label="JOIN VOICE" onPress={() => go(`/rooms/${enc(open)}`)} />;
-  if (room.hostId !== me) return <Muted>The host has not opened a voice room.</Muted>;
   return (
     <>
-      <Button secondary label="OPEN A VOICE ROOM" busy={start.isPending} onPress={() => start.mutate()} />
-      <Problem error={start.error} />
+      <Button secondary label="JOIN VOICE" busy={join.isPending} onPress={() => join.mutate()} />
+      <Problem error={join.error} />
+      <LiveCall call={call} onClose={() => setCall(null)} />
     </>
   );
 }
@@ -184,9 +185,11 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
   const stage = (
     <>
       {nightId ? <Show nightId={nightId} /> : null}
-      {game ? <Body>{game.title}{game.touchEdition ? ' · Touch Edition' : ''}</Body> : null}
+      {room.customGameId && room.title ? <Body>{room.title}</Body>
+        : game ? <Body>{game.title}{game.touchEdition ? ' · Touch Edition' : ''}</Body> : null}
       <Muted>Room {room.code} · {room.playerCount} playing{room.spectatorCount ? ` · ${room.spectatorCount} watching` : ''}</Muted>
       {room.gameId === 'private_texas_holdem' ? <Muted>{CHIPS_NOTICE}</Muted> : null}
+      <CreditsFor target={room.gameId} />
       <Problem error={act.error ?? state.error} />
       {room.status === 'lobby' ? <Body>Share the code {room.code} to invite people.</Body> : null}
       {room.status === 'playing' ? (
@@ -200,7 +203,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
         <>
           <Reveal room={room} options={asked.current.before ?? asked.current.now} />
           <Results room={room} />
-          {!nightId && !embedded ? <Button secondary label="PLAY AGAIN" onPress={() => router.replace(`/shows/${enc(room.gameId)}` as never)} /> : null}
+          {!nightId && !embedded ? <Button secondary label="PLAY AGAIN" onPress={() => router.replace((room.customGameId ? '/shows/community' : `/shows/${enc(room.gameId)}`) as never)} /> : null}
         </>
       ) : null}
     </>
@@ -267,7 +270,8 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
         id: 'people', title: 'People', content: (
           <>
             {room.players.map(p => <Muted key={p.userId}>{p.name}{p.userId === me ? ' (you)' : ''}{p.bot ? ' · computer' : ''}{room.teams?.[p.userId] ? ` · team ${room.teams[p.userId]}` : ''}</Muted>)}
-            {inRoom && room.status !== 'finished' ? <Handoff roomId={room.roomId} /> : null}
+            {inRoom && room.status !== 'finished' ? <Invite roomId={room.roomId} /> : null}
+            {inRoom && room.status !== 'finished' ? <Handoff what={() => ({ roomId: room.roomId })} note="You keep your seat and score, and this phone stays your private screen." /> : null}
             {inRoom && room.status !== 'finished' ? (
               <Button secondary label="LEAVE ROOM" disabled={act.isPending}
                 onPress={() => act.mutate(async () => {
@@ -301,7 +305,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
           </>
         ),
       },
-      voiceOn && inRoom && { id: 'voice', title: 'Voice', content: <Voice room={room} me={me} announce={chat} /> },
+      voiceOn && inRoom && { id: 'voice', title: 'Voice', content: <Voice roomId={room.roomId} /> },
     ]} />
   );
 

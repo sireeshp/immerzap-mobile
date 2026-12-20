@@ -1,5 +1,5 @@
 import { openItem } from './openItem';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import * as Haptics from 'expo-haptics';
 import { Image, type ImageContentFit } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -23,13 +23,21 @@ import {
 import type { ContentItem } from '@/types/content';
 import { useSession, tierMeets } from '@/state/session';
 import { track } from '@/analytics/tracker';
+import { useAdView } from '@/analytics/ads';
 import { Badge } from './Badge';
+import { CardActions } from './cardActions';
+import { Credits } from './Credits';
 
 interface ContentCardProps {
   item: ContentItem;
   variant?: 'tile' | 'feature' | 'list';
   width?: number | 'auto';
   disableNav?: boolean;
+  /** Picture height, and a list row's picture size, as the shelf asks. */
+  height?: number;
+  thumb?: { width: number; height: number };
+  /** No space after the card: the shelf spaces them. */
+  flush?: boolean;
 }
 
 const BLUR_HASH = 'L6Pj0^jE.AyE_3t7t7R**0o#DgR4';
@@ -40,10 +48,15 @@ export function ContentCard({
   variant = 'tile',
   width,
   disableNav = false,
+  height,
+  thumb,
+  flush,
 }: ContentCardProps) {
   const info = item.info ?? {};
   const session = useSession();
   const [imgError, setImgError] = useState(false);
+  const box = useRef<ComponentRef<typeof View>>(null);
+  useAdView(box, item);
 
   const accent = accentForContent({
     isLive: info.isLive,
@@ -53,7 +66,7 @@ export function ContentCard({
     badgeColor: info.badgeColor,
   });
   const duration = fmtDuration(info.durationSec);
-  const thumbnail = !imgError ? (info.thumbnailUrl || info.posterUrl) : undefined;
+  const thumbnail = !imgError ? (item.ad?.imageUrl || info.thumbnailUrl || info.posterUrl) : undefined;
   const locked = !!info.isLocked && !tierMeets(session.tier, info.requiredTier);
 
   const cardWidth: number | `${number}%` | undefined =
@@ -67,7 +80,8 @@ export function ContentCard({
       ? undefined
       : 180;
 
-  const cardHeight = variant === 'feature' ? 180 : variant === 'list' ? 90 : 110;
+  const cardHeight = height ?? (variant === 'feature' ? 180 : variant === 'list' ? 90 : 110);
+  const watched = item.progressSec && item.durationSec ? Math.min(1, item.progressSec / item.durationSec) : 0;
 
   function onPress() {
     if (disableNav) return;
@@ -85,6 +99,17 @@ export function ContentCard({
     openItem(item);
   }
 
+  const audience = item.audienceCount
+    ? `${item.audienceCount.toLocaleString()} watching${item.audienceSimulated ? ' (demo)' : ''}`
+    : '';
+  const extra = (
+    <>
+      {item.ad ? <Text style={styles.subtitle}>Advertisement</Text> : null}
+      {audience ? <Text style={styles.subtitle}>{audience}</Text> : null}
+      <Credits list={item.collaborations} badge={item.sponsorBadge} />
+    </>
+  );
+
   const a11yLabel = [
     info.title ?? item.contentId,
     info.isLive ? 'live' : null,
@@ -99,6 +124,7 @@ export function ContentCard({
   // Horizontal "list" variant for bet/shop where info-density matters
   if (variant === 'list') {
     return (
+      <View ref={box} collapsable={false}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={a11yLabel}
@@ -106,7 +132,7 @@ export function ContentCard({
         onPress={onPress}
         style={({ pressed }) => [styles.listRow, pressed && styles.pressed]}
       >
-        <View style={[styles.listMedia, { borderColor: `${accent}40` }]}>
+        <View style={[styles.listMedia, thumb, { borderColor: `${accent}40` }]}>
           {thumbnail ? (
             <Image
               source={{ uri: thumbnail }}
@@ -136,25 +162,28 @@ export function ContentCard({
               {info.subtitle}
             </Text>
           ) : null}
+          {extra}
         </View>
       </Pressable>
+      <CardActions item={item} />
+      </View>
     );
   }
 
   // Featured / tile variant
   const containerStyle: ViewStyle = {
     width: cardWidth as ViewStyle['width'],
-    marginRight: width === 'auto' ? 0 : spacing.m,
+    marginRight: flush || width === 'auto' ? 0 : spacing.m,
   };
 
   return (
+    <View ref={box} style={containerStyle} collapsable={false}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
       accessibilityHint="Opens content details"
       onPress={onPress}
       style={({ pressed }) => [
-        containerStyle,
         styles.cardBase,
         pressed && styles.pressed,
       ]}
@@ -219,6 +248,7 @@ export function ContentCard({
             )}
           </View>
         )}
+        {watched ? <View style={[styles.watched, { width: `${watched * 100}%` }]} /> : null}
       </View>
 
       <View style={styles.textBlock}>
@@ -230,8 +260,12 @@ export function ContentCard({
             {info.subtitle}
           </Text>
         ) : null}
+        {extra}
       </View>
     </Pressable>
+    {/* Outside the card, so a screen reader can reach each button. */}
+    <CardActions item={item} mainOnly={typeof cardWidth === 'number' && cardWidth < 160} />
+    </View>
   );
 }
 
@@ -265,6 +299,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     flexWrap: 'wrap',
   },
+  watched: { position: 'absolute', left: 0, bottom: 0, height: 3, backgroundColor: colors.brand },
   mediaBottomRight: { position: 'absolute', right: spacing.s, bottom: spacing.s },
   liveBadge: {
     flexDirection: 'row',

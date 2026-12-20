@@ -2,7 +2,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/api/http';
 import { Body, Button, Chip, Heading, leave, Loading, Muted, Problem, Screen, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
@@ -19,6 +19,12 @@ export default function WelcomeScreen() {
   const taxonomy = useQuery({ queryKey: ['onboarding', 'taxonomy'], queryFn: () => api<{ groups: Group[] }>('/onboarding/preferences/taxonomy'), enabled: signedIn });
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<Record<string, string[]>>({});
+
+  // What was chosen before, here or in the headset. Saving replaces it all, so it starts selected.
+  const chosen = useQuery({ queryKey: ['onboarding', 'mine'], queryFn: () => api<Record<string, string[]>>('/me/preferences'), enabled: signedIn, retry: false, gcTime: 0 });
+  useEffect(() => {
+    if (chosen.data) setPicked(now => ({ ...chosen.data, ...now }));
+  }, [chosen.data]);
 
   const slides = only ? [] : [...(welcome.data?.slides ?? []), ...(walk.data?.slides ?? [])];
   const slide = slides[index];

@@ -19,7 +19,7 @@ import { playSections, type Manifest, type PlaySection } from './experience';
 
 type Open = { kind: 'room'; code: string } | { kind: 'host'; id?: string } | null;
 
-export function PlayDrawer({ contentId }: { contentId: string }) {
+export function PlayDrawer({ contentId, startOpen = false }: { contentId: string; startOpen?: boolean }) {
   const { signedIn } = useSession();
   const features = useFeatures();
   const [open, setOpen] = useState<Open>(null);
@@ -30,7 +30,7 @@ export function PlayDrawer({ contentId }: { contentId: string }) {
   if (!manifest.data || !sections) return null;
 
   return (
-    <Sheet title="Play" startOpen={false} share={0.55}>
+    <Sheet title="Play" startOpen={startOpen} share={0.55}>
       {open ? <Button secondary label="ALL GAMES" onPress={() => setOpen(null)} /> : null}
       {!signedIn ? (
         <>

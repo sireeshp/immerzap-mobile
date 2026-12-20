@@ -315,3 +315,13 @@ Handle the tap (Expo: `src/components/openItem.ts`; Unity: `ContentTap.cs`), oth
 
 ## Shelf display (not deployed yet)
 Each module has `display.style` (`banner`, `row`, `grid`, `list`) and `display.cardSize` (`small`, `medium`, `large`); use them instead of guessing from `moduleType` (keep the old guess when `display` is absent). `featuredDisplay` is the same for the featured item.
+
+## Play panels, game art, private rooms, adverts (not deployed yet)
+- Play is 4 modules (`panel_play_*`): one headset panel / phone tab each. Items carry `group` for sub-headings; an advert card can sit inside a panel.
+- Each `game.play` card: its own 16:9 picture (`images/games/v1/{gameId}.jpg`, no lettering), `info.title`, `info.subtitle` ("Social strategy · 6-12 players") and `info.description` (how to play). Draw the title yourself; tap = Play, "Invite friends" is secondary.
+- `/game-shows/games` records also carry `imageUrl`.
+- Private rooms need an invite code: `POST /rooms/{id}/join {inviteCode}` or `POST /rooms/join-by-code`; owner renews it with `POST /rooms/{id}/invite-code`.
+- Adverts come from our backend only (including exchange fill). No ad SDK.
+
+## Make and host your own game (not deployed yet)
+Contract: `immerzap-api/docs/GAME_BUILDER.md`.

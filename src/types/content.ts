@@ -93,6 +93,9 @@ export interface AppLayout {
   containers?: ContainerRef[];
   defaultEnvironment?: DefaultEnvironment;
   environments?: Environment[];
+  collaborations?: Collaboration[];
+  /** White label: a partner's own name and colours. */
+  branding?: { slug: string; name: string; branding?: Branding } | null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -340,6 +343,38 @@ export interface ContentItem {
   moduleId?: string;
   moduleType?: string;
   info?: ContentInfo;
+  /** Where the person got to, on a "continue watching" card. */
+  progressSec?: number;
+  durationSec?: number;
+  /** A sponsor's card: it opens their page, not a video. */
+  ad?: AdCreative & { imageUrl?: string };
+  actions?: CardAction[];
+  audienceCount?: number;
+  /** The count is made up for a demo, and must not pass as real. */
+  audienceSimulated?: boolean;
+  sponsorBadge?: SponsorBadge;
+  collaborations?: Collaboration[];
+  /** A card for a game (`game.play`): which, and where it is played. */
+  gameId?: string;
+  playAt?: string;
+  /** The sub-heading it sits under inside a panel. */
+  group?: string;
+}
+
+export type ShelfStyle = 'banner' | 'row' | 'grid' | 'list';
+export type CardSize = 'small' | 'medium' | 'large';
+/** How the admin wants a shelf drawn on this device. */
+export interface Display { style?: ShelfStyle; cardSize?: CardSize }
+
+export interface CardAction { actionId: string; label: string }
+export interface SponsorBadge { label: string; logoUrl?: string; colorHex?: string }
+export interface Collaboration {
+  id?: string; kind: string; name: string; logoUrl?: string; linkUrl?: string;
+  /** "Paid partnership" when it was paid for: always shown. */
+  label?: string;
+}
+export interface Branding {
+  appName?: string; logoUrl?: string; primaryColorHex?: string; accentColorHex?: string; backgroundColorHex?: string;
 }
 
 export interface ContainerModule {
@@ -347,6 +382,9 @@ export interface ContainerModule {
   moduleType?: string;
   title?: string;
   items?: ContentItem[];
+  display?: Display;
+  /** "center": the shelf to keep in the middle. */
+  position?: string;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -360,6 +398,7 @@ export interface ContainerResponse {
   autoCloseWithVideo?: boolean;
   modules?: ContainerModule[];
   featured?: ContentItem;
+  featuredDisplay?: Display;
   emptyMessage?: string;
   nextPageUrl?: string;
 }

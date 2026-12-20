@@ -40,6 +40,8 @@ export interface MonetizationEvent {
   /** Stays the same across resends, so the server counts an event once. */
   id: string;
   type: EventType;
+  /** The server's own name for it, where that differs from the type. */
+  name?: string;
   tsMs: number;
   sessionId: string;
   contentId?: string;
@@ -190,7 +192,7 @@ function toWire(e: MonetizationEvent): AnalyticsEvent {
     // Events queued by an older build have no id.
     event_id: e.id ?? `${e.sessionId}_${e.tsMs}_${e.type}`,
     // The server names events "video.start", "session.start" and so on.
-    event_name: e.type.replace('_', '.'),
+    event_name: e.name ?? e.type.replace('_', '.'),
     session_id: e.sessionId,
     occurred_at: e.tsMs,
     device_id: deviceId,
