@@ -53,6 +53,8 @@ Guests can browse and watch; sign-in is asked for to play, chat, buy or react. T
 | Location: a new native build, and location declared in the store privacy forms | app + stores |
 | Wallet card top-up is off until an admin creates the `wallet_card_topup` flag. Enable it only where the store allows a web payment, and say so in the review notes. Example, US iPhone: `PUT /admin/feature-flags/wallet_card_topup` with `{"enabled": false, "rules": [{"enabled": true, "stores": ["apple"], "countries": ["US"]}]}`. The country is where the person is, not their App Store country | owner |
 | Wallet store purchase: the API must list packs in `/commerce/store-products` (`productType: "wallet"`), verify them as consumables, credit the wallet once and answer `entitlement: "wallet"`. Then create the products in both stores. Hidden until then | backend + stores |
+| Game shows: the server hides casino games (including Hold'em) and betting from the Apple and Google apps by default | owner |
+| Game shows: crowd games are only tested with 12 players, the question bank is small, and prediction and bingo games have no live sports feed | backend |
 | Store purchases are not tied to an account on the server; the app only resends them for the buyer, or on Restore | backend |
 
 ## Project structure

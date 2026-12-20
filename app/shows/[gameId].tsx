@@ -1,0 +1,54 @@
+/** One game: how it is played, and opening a room for it. */
+import { useQuery } from '@tanstack/react-query';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { api, ApiError } from '@/api/http';
+import { Body, Button, Chip, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, Wrap } from '@/components/ui';
+import { useSession } from '@/state/session';
+import { enc, useAct } from '@/social/api';
+import { flatCatalog, flatRules, type Catalog, type Room } from '@/shows/api';
+
+export default function ShowGameScreen() {
+  const { gameId } = useLocalSearchParams<{ gameId: string }>();
+  const { signedIn } = useSession();
+  const catalog = useQuery({ queryKey: ['show-catalog'], queryFn: () => api<Catalog>('/game-shows/catalog'), select: flatCatalog });
+  const game = catalog.data?.items.find(g => g.gameId === gameId);
+  const packs = useQuery({ queryKey: ['show-packs', gameId], queryFn: () => api<{ items: { packId: string; title: string }[] }>(`/game-shows/${enc(gameId)}/content-packs`) });
+  const [region, setRegion] = useState('global');
+  const [language, setLanguage] = useState('en');
+  const rules = useQuery({ queryKey: ['show-rules', gameId, language], queryFn: () => api<{ howToPlay: string }>(`/game-shows/${enc(gameId)}/rules?lang=${language}`) });
+  const [bots, setBots] = useState<number>();
+  const [pack, setPack] = useState('');
+  const act = useAct();
+
+  if (!game) return <Screen title="Game">{catalog.error ? <Problem error={catalog.error} /> : <Loading />}</Screen>;
+  // Enough computer players to start alone, unless the person chooses otherwise.
+  const fill = bots ?? Math.max(0, Math.min(20, game.minPlayers - 1));
+  const create = () => requireSignIn(signedIn) && act.mutate(async () => {
+    const room = await api<Room>('/game-shows/rooms', { body: { gameId, bots: fill, region, language, contentPackIds: pack ? [pack] : [] } });
+    router.push(`/shows/room/${enc(room.roomId)}` as never);
+  });
+  const needsAge = game.minimumAge >= 18 && act.error instanceof ApiError && act.error.status === 403;
+
+  return (
+    <Screen title={game.title}>
+      <Body>{flatRules(gameId, language) ?? rules.data?.howToPlay ?? game.howToPlay}</Body>
+      <Muted>{game.minPlayers}-{game.maxPlayers} players · about {game.durationMinutes} min · {game.minimumAge}+ · free, no money</Muted>
+      <Heading>Questions from</Heading>
+      <Wrap>{Object.entries(catalog.data!.regions).map(([id, name]) => <Chip key={id} label={name} on={region === id} onPress={() => setRegion(id)} />)}</Wrap>
+      <Heading>Language of the instructions</Heading>
+      <Wrap>{Object.entries(catalog.data!.languages).map(([id, name]) => <Chip key={id} label={name} on={language === id} onPress={() => setLanguage(id)} />)}</Wrap>
+      {packs.data?.items.length ? (
+        <>
+          <Heading>Extra content</Heading>
+          <Wrap>{packs.data.items.map(p => <Chip key={p.packId} label={p.title} on={pack === p.packId} onPress={() => setPack(pack === p.packId ? '' : p.packId)} />)}</Wrap>
+        </>
+      ) : null}
+      <Heading>Computer players</Heading>
+      <Wrap>{[...new Set([0, fill, 1, 3, 5, 11])].filter(n => n < game.maxPlayers).sort((x, y) => x - y).map(n => <Chip key={n} label={String(n)} on={fill === n} onPress={() => setBots(n)} />)}</Wrap>
+      <Problem error={act.error} />
+      {needsAge ? <Button secondary label="VERIFY MY AGE" onPress={() => go('/account/verify')} /> : null}
+      <Button label="CREATE A ROOM" busy={act.isPending} onPress={create} />
+    </Screen>
+  );
+}

@@ -293,7 +293,7 @@ export default function PartyScreen() {
                   </Pressable>
                 ))}
               </View>
-              <BoardEditor onShare={markers => act(() => watch.share(code, me, 'board', markers).then(() => setSharing(false)))} />
+              <BoardEditor onShare={(markers, lines) => act(() => watch.share(code, me, 'board', markers, lines).then(() => setSharing(false)))} />
             </>
           ) : null}
           {party?.sharedScreen ? (

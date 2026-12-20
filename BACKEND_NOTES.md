@@ -218,3 +218,55 @@ Once a PIN is set, `POST /me/parental-controls` needs `pin`, and `POST /me/paren
 - Store purchases (Apple, Google, Meta) are re-checked with the store by the server. Still send new purchases, renewals and restores to `POST /commerce/verify` as the store reports them: it is the quickest way to restore access, and the only way for purchases made before this change.
 - `POST /commerce/verify` answers 402 `subscription_not_active` for a subscription that has already ended. Do not treat it as a failed purchase to retry: finish the store transaction and show the plan as ended.
 - `POST /commerce/verify` also answers 409 `purchase_belongs_to_another_account`: a store purchase works for the first Immerzap account that used it. Ask the person to sign in to that account, or contact support. Sending the same credit pack again adds no more credits.
+
+## Changes of 19 December 2026: payments, credits, identity
+
+**Payments: open Stripe's page.** Every card purchase now returns `checkoutUrl` by default (top-up, shop order, auction, collectable, pass, wardrobe item, stadium upgrade, talent booking, add-on, creator tier). Open that address (show it as a QR code in the headset). No card screen is needed in the app. Send `hosted: false` only if the app still draws its own Stripe sheet.
+
+**Credits differ by how the user pays.** Show the numbers the server gives; never hard-code 500 / 2000.
+- `GET /credits/packs` returns `channel`, the packs with `grantsCredits` for this app, each plan's `monthlyCredits`, and `websiteNote`.
+- When `websiteNote` is not null, show its `text` and link to its `url` ("more credits on our website"). When it is null, show no mention of the website: the store does not allow it there.
+- `/subscriptions/tiers`, `/me/subscription/addons` and `/commerce/store-products` give the same per-app numbers.
+- Always send `X-App-Store` and `X-App-Platform`, or the app is treated as the dearest store.
+
+**Wallet top-up adds the card fee.** The reply has `amount_minor_units` (charged), `fee_minor_units` and `walletCredit_minor_units` (added to the wallet). Show all three before the user pays.
+
+**Creator tiers renew monthly** (or yearly) until cancelled with `DELETE /athletes/{id}/subscribe`. Say so on the subscribe button.
+
+**Identity check.** `POST /me/kyc/session` now returns `verificationUrl`: open it (QR code in the headset). Stripe asks for the ID and a selfie there. Then poll `GET /me/kyc/status`. Do not upload photos or call `/me/kyc/session/complete` when `verificationUrl` is present.
+
+**Account and family** (new routes): `POST /auth/refresh`; `POST /me/email/verify` and `/me/phone/verify` with `{code}` (a changed email or phone applies only after this); `GET /me/avatars`, `PUT /me/avatar`; `GET /me/earnings`; `POST`/`DELETE` `/me/replays` and `/me/downloads`; `GET /me/family-invites` and accept or decline.
+
+**Parental controls.** Refusals are 403 with `reason: "parental_controls"`. `GET /app/access` returns `parental.timeUp`: stop playback when it is true.
+
+**Betting and casino.** The play currency is now `CHIPS`. Betting replies include `limits` (`minStake`, `maxStake`, `maxSelections`). `/casino/games` includes wheel `segments` and plinko `payouts`.
+
+## Live tables, several bets, offers (19 December 2026)
+
+All casino play is demo chips. Amounts are minor units.
+
+**Live tables.** `GET /casino/tables` lists `roulette-1`, `dragon-tiger-1`, `baccarat-1`, `andar-bahar-1`, `sic-bo-1`, `crash-1`, each with its `channel`, limits, paytable and rules.
+
+- Websocket: send `{"op":"subscribe","channel":"casino:roulette-1"}` on `/realtime/ws` (one channel per message). Frames have `type: "state"` and `payload`: `tableId`, `round`, `phase`, `secondsLeft`, `seedHash`; in `result` also `result` and `seed`. The current state arrives at once.
+- Phases: `betting`, `closed`, `result`. Table rounds take 30 s (20 / 5 / 5). Crash has `betting` (8 s), `flying` (with `multiplier`, no `secondsLeft`) and `result` (with `result.crashPoint`, 4 s). The multiplier grows as `e^(growthPerSecond × t)`, so the app can animate between frames.
+- Bet: `POST /casino/tables/{id}/bets` with `{"bets":[{"params":{"bet":"red"},"stakeMinorUnits":100}],"round":123}`. `round` is optional. 409 when betting is closed; at most 20 bets a round.
+- Crash: `params` is `{}` or `{"autoCashOut":2.0}`. `POST /casino/tables/crash-1/cashout` takes your bets out at the multiplier showing (409 if not flying).
+- Payout: subscribe to `user:{userId}` for `casino_result` frames, or read `GET /casino/tables/{id}/bets`.
+- History for everyone: `GET /casino/tables/{id}/results?limit=20`.
+- `GET /casino/tables/{id}` returns the same state if the socket is down.
+
+**Several bets in one roulette spin** (single-player game): `POST /casino/games/roulette/play` with `params: {"bets":[{"bet":"red","stakeMinorUnits":100},{"bet":"number","number":17,"stakeMinorUnits":100}]}`. `stakeMinorUnits` must equal the total. `result.bets` gives each return.
+
+**Paytables and rules.** Every item in `/casino/games` now has `paytable`, `segments` or `payouts`, and `rules` where the table has any. `pays` is the total returned per unit staked (2 is even money).
+
+**Play Safe.** `POST /me/play-session` when the casino or betting screen opens (optional `{"reminderMinutes":45}`, 0 to turn off). `GET /me/play-session` returns `active`, `startedAt`, `seconds`, `rounds`, `stakedMinorUnits`, `returnedMinorUnits`, `netMinorUnits`, `reminderMinutes`, `reminderDue`. A session ends after 30 minutes idle.
+
+**Friends online.** While the websocket is open the user shows as online. Send `{"op":"presence","activity":{"type":"casino","name":"Roulette"}}` when the screen changes. `GET /me/friends/online` lists people who follow each other with you; `activity` is null if they turned activity off.
+
+**Offers on collectables.** `POST /nft/{id}/offer` now returns 404 for a piece that does not exist and only takes fan-owned pieces that are not yours. `GET /nft/offers` returns `made` and `received`. The owner calls `POST /nft/offers/{offerId}/accept` or `/decline`; the buyer can `DELETE /nft/offers/{offerId}`. After acceptance the buyer pays with `POST /nft/{id}/buy` within 48 hours.
+
+**Bundles.** `POST /commerce/phygital/{id}/redeem` works once per unit bought: 403 not bought, 409 already redeemed, 404 no such bundle.
+
+## Game shows (19 December 2026)
+
+35 room games share one set of routes, plus Global Game Night. The flow, each game's move and the night routes are in `immerzap-api/docs/GAME_SHOWS.md`. Draw from `GET /game-shows/catalog`; hide games with `available: false`. Also new: `craps` and `three_card_poker` under `/casino/games` (actions `play` / `fold` for three card poker).

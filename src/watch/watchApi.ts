@@ -6,7 +6,7 @@
 import { apiBase } from '@/api/config';
 import { api } from '@/api/http';
 import { onSignOut } from '@/state/session';
-import type { Marker, Shared } from './SharedScreen';
+import type { Line, Marker, Shared } from './SharedScreen';
 
 export interface Membership {
   memberId: string;
@@ -80,7 +80,7 @@ export const watch = {
     memberships.delete(code);
     await call(`/${code}/leave`, { ...me });
   },
-  share: (code: string, me: Membership, kind: string, markers: Marker[] = []) => call(`/${code}/screen`, { ...me, kind, markers }),
+  share: (code: string, me: Membership, kind: string, markers: Marker[] = [], lines: Line[] = []) => call(`/${code}/screen`, { ...me, kind, markers, lines }),
   stopSharing: (code: string, me: Membership) => call(`/${code}/screen/stop`, { ...me }),
   /** The key goes after '#', which is never sent to the server's logs. */
   callUrl: (code: string, me: Membership) =>

@@ -1,0 +1,49 @@
+/** Game shows: what the server sends for the catalogue, a room and Game Night. */
+
+export interface ShowGame {
+  gameId: string; family: string; title: string; minimumAge: number; minPlayers: number; maxPlayers: number;
+  durationMinutes: number; howToPlay: string; playAt: string; available: boolean; aiPlayerSupport: boolean;
+}
+
+export interface Catalog { items: ShowGame[]; regions: Record<string, string>; languages: Record<string, string> }
+
+export interface Player { userId: string; name: string; score: number; bot: boolean }
+
+export interface Room {
+  roomId: string; code: string; gameId: string; status: 'lobby' | 'playing' | 'finished'; hostId: string;
+  channel: string; playerCount: number; spectatorCount: number; players: Player[];
+  chat: { userId: string; name: string; text: string; at: string }[];
+  lastReveal: { step: number; phase: string; out: string[]; reveal: Record<string, any> } | null;
+  roundId?: string; round?: number; rounds?: number; phase?: string; secondsLeft?: number;
+  public?: Record<string, any>; actors?: string[] | null; alive?: string[] | null; seedHash?: string;
+  teams?: Record<string, string> | null;
+  you?: { score: number; private: Record<string, any>; moved: boolean; yourTurn: boolean };
+}
+
+export interface Night {
+  nightId: string; title: string; startsAt: string; state: 'upcoming' | 'playing' | 'break' | 'finished' | 'cancelled';
+  segment: number | null; secondsLeft: number; host: { name: string; userId: string | null };
+  sponsor: { name?: string }; segments: { gameId: string; title: string; minutes: number; regionName: string }[];
+  offers?: { productId: string; title: string; priceMinorUnits?: number; currency?: string }[];
+}
+
+// The server names and words some games for a headset. On a phone they are flat.
+const FLAT: Record<string, { title?: string; howToPlay: string }> = {
+  shadow_chase_360: { title: 'Shadow Chase', howToPlay: 'One shadow hides on the board. Seekers pick squares and learn how close they came.' },
+  picture_storm_360: { title: 'Picture Storm', howToPlay: 'Memorise the picture, then say where something was.' },
+  spot_change_360: { title: 'Spot the Change', howToPlay: 'Study the picture, look again and say what changed.' },
+  scavenger_hunt_360: { title: 'Scavenger Hunt', howToPlay: 'Read the clue and tap where you think it is in the picture.' },
+  dont_turn_around: { howToPlay: 'Tap the light when asked, and ignore everything that tries to pull you away.' },
+};
+
+export const flat = <T extends { gameId: string; title: string }>(game: T): T => ({ ...game, ...FLAT[game.gameId] });
+export const flatCatalog = (c: Catalog): Catalog => ({ ...c, items: c.items.map(flat) });
+export const flatRules = (gameId: string, language: string) => (language === 'en' ? FLAT[gameId]?.howToPlay : undefined);
+
+export const label = (text: string) => text.replace(/_/g, ' ');
+
+/** Card codes such as "Td" read as "10♦". */
+export const card = (code: string) => `${code[0] === 'T' ? '10' : code[0]}${({ s: '♠', h: '♥', d: '♦', c: '♣' } as Record<string, string>)[code[1]] ?? code[1]}`;
+
+/** Ids become names wherever they appear in what the server reveals. */
+export const namer = (players: Player[]) => (id: string) => players.find(p => p.userId === id)?.name ?? id;

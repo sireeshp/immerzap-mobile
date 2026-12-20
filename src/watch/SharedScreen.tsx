@@ -6,7 +6,8 @@ import { ContextPanelView } from '@/components/ContextPanelView';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
 
 export interface Marker { x: number; y: number; label?: string; side: 'home' | 'away' | 'ball' }
-interface Board { markers?: Marker[]; lines?: { points: { x: number; y: number }[] }[] }
+export interface Line { points: { x: number; y: number }[] }
+interface Board { markers?: Marker[]; lines?: Line[] }
 export interface Shared { kind: string; title: string; memberId: string; sharedBy: string; version: number; data: unknown }
 
 const PANELS: Record<string, string> = { lineups: 'lineup', stats: 'stats', timeline: 'timeline', merch: 'merch' };
@@ -49,15 +50,24 @@ export function SharedScreen({ shared }: { shared: Shared }) {
   );
 }
 
-/** Place players and the ball by tapping, then share the board. */
-export function BoardEditor({ onShare }: { onShare: (markers: Marker[]) => void }) {
-  const [side, setSide] = useState<Marker['side']>('home');
+/** Tap to place players and the ball, or to draw a line point by point, then share the board. */
+export function BoardEditor({ onShare }: { onShare: (markers: Marker[], lines: Line[]) => void }) {
+  const [tool, setTool] = useState<Marker['side'] | 'line'>('home');
   const [markers, setMarkers] = useState<Marker[]>([]);
-  const add = (x: number, y: number) => setMarkers(all => {
-    if (all.length >= 30) return all;
-    const label = side === 'ball' ? '' : String(all.filter(m => m.side === side).length + 1);
-    return [...all.filter(m => side !== 'ball' || m.side !== 'ball'), { x, y, side, label }];
-  });
+  const [lines, setLines] = useState<Line[]>([]);
+  const [current, setCurrent] = useState<Line['points']>([]);
+  // A line needs two points; the server takes 30 lines of 60.
+  const drawn = current.length > 1 ? [...lines, { points: current }].slice(0, 30) : lines;
+
+  const add = (x: number, y: number) => {
+    if (tool === 'line') return setCurrent(all => [...all, { x, y }].slice(0, 60));
+    setMarkers(all => {
+      if (all.length >= 30) return all;
+      const label = tool === 'ball' ? '' : String(all.filter(m => m.side === tool).length + 1);
+      return [...all.filter(m => tool !== 'ball' || m.side !== 'ball'), { x, y, side: tool, label }];
+    });
+  };
+  const choose = (next: typeof tool) => { setLines(drawn); setCurrent([]); setTool(next); };
   const button = (label: string, onPress: () => void, on?: boolean) => (
     <Pressable key={label} accessibilityRole="button" style={[styles.button, on && { borderColor: colors.brand }]} onPress={onPress}>
       <Text style={styles.by}>{label}</Text>
@@ -65,11 +75,12 @@ export function BoardEditor({ onShare }: { onShare: (markers: Marker[]) => void 
   );
   return (
     <View style={styles.box}>
-      <Pitch board={{ markers }} onTap={add} />
+      <Pitch board={{ markers, lines: current.length > 1 ? [...lines, { points: current }] : lines }} onTap={add} />
       <View style={styles.row}>
-        {(['home', 'away', 'ball'] as const).map(s => button(s, () => setSide(s), side === s))}
-        {button('Clear', () => setMarkers([]))}
-        {button('Share board', () => markers.length && onShare(markers))}
+        {(['home', 'away', 'ball', 'line'] as const).map(t => button(t, () => choose(t), tool === t))}
+        {tool === 'line' ? button('New line', () => choose('line')) : null}
+        {button('Clear', () => { setMarkers([]); setLines([]); setCurrent([]); })}
+        {button('Share board', () => { if (markers.length || drawn.length) onShare(markers, drawn); })}
       </View>
     </View>
   );
