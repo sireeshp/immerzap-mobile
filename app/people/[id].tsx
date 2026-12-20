@@ -59,6 +59,7 @@ export default function ProfileScreen() {
               <Button secondary label="MESSAGE" busy={act.isPending}
                 onPress={() => requireSignIn(signedIn) && act.mutate(() => threadWith(id, name).then(t => go(`/social/thread/${enc(t)}?name=${enc(name)}`)))} />
               <Tip recipientId={id} name={name} />
+              <Button secondary label="THEIR STADIUM" onPress={() => requireSignIn(signedIn) && go(`/stadium?userId=${enc(id)}`)} />
               <Button secondary label="REPORT" onPress={() => go(`/report?userId=${enc(id)}&name=${enc(name)}`)} />
               <Button secondary label="BLOCK" onPress={() => requireSignIn(signedIn) && block()} />
             </>

@@ -14,13 +14,26 @@ export interface FeatureAccess {
 }
 
 /** Empty until the server answers, and on a server without the route. */
+const fetchAccess = () => api<Access>('/app/access');
+
+interface Access { features: Record<string, FeatureAccess>; parental?: { timeUp: boolean; dailyTimeLimitMinutes: number | null } }
+
 export function useAccess(): Record<string, FeatureAccess> {
-  const access = useQuery({
-    queryKey: ['access'],
-    queryFn: () => api<{ features: Record<string, FeatureAccess> }>('/app/access'),
-  });
+  const access = useQuery({ queryKey: ['access'], queryFn: fetchAccess });
   return access.data?.features ?? {};
 }
+
+/** True once today's watch limit is used up. Asked again every minute while something is playing. */
+export function useTimeUp(): boolean {
+  const access = useQuery({ queryKey: ['access'], queryFn: fetchAccess, refetchInterval: 60_000 });
+  return !!access.data?.parental?.timeUp;
+}
+
+/**
+ * Card (or wallet) payment for digital things is off unless the server's
+ * `digital_goods_checkout` switch turns it on for this store and country.
+ */
+export const useDigitalCheckout = () => useAccess().digital_goods_checkout?.show === true;
 
 /** True while an age or identity check is in the way. Guests are asked to sign in when they act. */
 export function useNeedsCheck(feature: string): boolean {

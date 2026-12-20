@@ -122,7 +122,9 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
         >
           {containerId === 'container_home' ? <ConsentBanner /> : null}
           <FeatureCards containerId={containerId} />
-          {containerId === 'container_home' ? <ContinueWatching /> : null}
+          {/* The server sends this row itself once it can; do not draw it twice. */}
+          {containerId === 'container_home' && !data?.modules?.some(m => m.moduleId === 'continue_watching')
+            ? <ContinueWatching /> : null}
 
           {showFeatured && data?.featured && <FeaturedHero item={data.featured} />}
 

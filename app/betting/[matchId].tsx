@@ -5,6 +5,7 @@ import { api } from '@/api/http';
 import { Body, Chip, Heading, Loading, Muted, Problem, Screen, useLeaveIfDisabled, Wrap } from '@/components/ui';
 import { scoreLine, toggleLeg, useSlip, type Match } from '@/play/betting';
 import { BetSlip } from '@/play/BetSlip';
+import { PlaySafe } from '@/play/PlaySafe';
 
 export default function MatchScreen() {
   const { matchId } = useLocalSearchParams<{ matchId: string }>();
@@ -18,7 +19,7 @@ export default function MatchScreen() {
   const m = match.data;
 
   return (
-    <Screen title={m ? `${m.home} v ${m.away}` : 'Match'} demo={m?.simulated}>
+    <Screen title={m ? `${m.home} v ${m.away}` : 'Match'} chips={m?.simulated}>
       {match.isLoading ? <Loading /> : null}
       <Problem error={match.error} />
       {m ? (
@@ -44,6 +45,7 @@ export default function MatchScreen() {
         </>
       ) : null}
       <BetSlip simulated={m?.simulated} />
+      <PlaySafe />
     </Screen>
   );
 }

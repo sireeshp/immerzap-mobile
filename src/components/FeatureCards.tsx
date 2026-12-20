@@ -25,6 +25,7 @@ export function FeatureCards({ containerId }: { containerId: string }) {
   const cards = [
     { in: 'container_live', on: !!channels.data?.items.length, icon: 'live-tv', title: 'TV channels', detail: 'Free channels and programme guide', path: '/tv' },
     { in: 'container_home', on: features.ai_studio, feature: 'ai_studio', icon: 'auto-awesome', title: 'AI Studio', detail: 'Make images, video and audio', path: '/studio' },
+    { in: 'container_live', on: features.match_host, feature: 'match_host', icon: 'sports', title: 'Match host', detail: 'Predictions and quizzes with friends through the match', path: '/host' },
     { in: 'container_live', on: true, icon: 'insights', title: 'Match insights', detail: 'Ask AI, coach, players and moments', path: '/insights' },
     { in: 'container_social', on: features.social, feature: 'social', icon: 'dynamic-feed', title: 'Feed', detail: 'Posts, communities and messages', path: '/social/feed' },
     { in: 'container_social', on: features.watch_rooms, feature: 'watch_rooms', icon: 'groups', title: 'Live rooms', detail: 'Hangouts, star sessions and concerts', path: '/rooms' },

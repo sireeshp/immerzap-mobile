@@ -24,6 +24,8 @@ const REASONS: Record<string, string> = {
 const CODES: Record<string, string> = {
   content_blocked: 'This breaks our community rules, so it was not sent. Change it and try again.',
   content_held_for_review: 'This needs a check by a moderator before it can appear. Change the wording, or try again later.',
+  purchase_belongs_to_another_account: 'This purchase belongs to another Immerzap account. Sign in to that account, or contact support.',
+  subscription_not_active: 'That subscription has ended.',
   pin_required: 'Enter your parental PIN again.',
   pin_incorrect: 'That PIN is not right.',
   pin_locked: 'Too many wrong PINs. Try again in 15 minutes.',

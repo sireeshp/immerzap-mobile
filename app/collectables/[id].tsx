@@ -1,11 +1,12 @@
-/** One collectable. Owners can list it, unlist it or send it; nobody pays for one here. */
+/** One collectable. Owners can list or send it; others can buy, bid or offer where card payment is allowed. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { useDigitalCheckout } from '@/api/access';
 import { api, type Request } from '@/api/http';
-import { Body, Button, Field, Heading, leave, Loading, money, Muted, Problem, Screen, useLeaveIfDisabled } from '@/components/ui';
-import { confirm } from '@/shop/api';
+import { Body, Button, Field, Heading, leave, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled } from '@/components/ui';
+import { confirm, openPayment } from '@/shop/api';
 import { PeoplePicker, personName, type Person } from '@/social/PeoplePicker';
 import { useSession } from '@/state/session';
 import type { Nft } from '.';
@@ -23,21 +24,43 @@ export default function CollectableScreen() {
     mutationFn: ({ path, ...req }: Request & { path: string }) => api(path, req),
     onSuccess: () => client.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith('nft') }),
   });
+  const paid = useDigitalCheckout();
+  const [amount, setAmount] = useState('');
+  const buy = useMutation({
+    mutationFn: async () => {
+      const res = await api<{ checkoutUrl?: string }>(`/nft/${id}/buy?hosted=true`, { method: 'POST' });
+      await openPayment(res.checkoutUrl);
+    },
+  });
+  const put = useMutation({
+    mutationFn: (kind: 'bid' | 'offer') => api(`/nft/${id}/${kind}`, { body: { amount_minor_units: Math.round(Number(amount.replace(',', '.')) * 100), currency: n?.currency || 'USD' } }),
+    onSuccess: () => { setAmount(''); return client.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith('nft') }); },
+  });
   useLeaveIfDisabled(item.error);
   const n = item.data;
   const owned = !!holdings.data?.items.some(h => h.id === raw);
   const listed = n?.status === 'listed';
+  const auction = listed && (n?.listing_type === 'auction' || n?.listing_type === 'open');
+  const offered = Math.round(Number(amount.replace(',', '.')) * 100);
   const minor = Math.round(Number(price.replace(',', '.')) * 100);
 
   return (
     <Screen title={n?.title || 'Collectable'}>
       {item.isLoading ? <Loading /> : null}
-      <Problem error={item.error ?? act.error} />
+      <Problem error={item.error ?? act.error ?? buy.error ?? put.error} />
       {n ? (
         <>
           {n.image_url ? <Image source={n.image_url} style={{ height: 320 }} contentFit="contain" /> : null}
           {listed && n.price_minor ? <Body>{`Listed at ${money(n.price_minor, n.currency)}`}</Body> : null}
-          {!owned ? <Muted>Not sold in the app yet.</Muted> : listed ? (
+          {auction && n.current_bid_minor ? <Body>{`Highest bid ${money(n.current_bid_minor, n.currency)}`}</Body> : null}
+          {!owned ? (!paid ? <Muted>Not sold in the app.</Muted> : (
+            <SignedIn why="Sign in to buy this.">
+              {listed && !auction ? <Button label="BUY" busy={buy.isPending} onPress={() => buy.mutate()} /> : null}
+              <Field label={auction ? 'Your bid (USD)' : 'Your offer (USD)'} value={amount} onChangeText={v => { setAmount(v); put.reset(); }} keyboardType="decimal-pad" />
+              <Button secondary={!auction} label={auction ? 'PLACE BID' : 'MAKE OFFER'} disabled={!(offered > 0)} busy={put.isPending} onPress={() => put.mutate(auction ? 'bid' : 'offer')} />
+              {put.isSuccess ? <Muted>Sent.</Muted> : null}
+            </SignedIn>
+          )) : listed ? (
             <Button secondary label="REMOVE LISTING" busy={act.isPending} onPress={() => act.mutate({ path: `/nft/listings/${id}`, method: 'DELETE' })} />
           ) : (
             <>

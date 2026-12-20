@@ -5,7 +5,7 @@ import {
   purchaseErrorListener, purchaseUpdatedListener, requestPurchase, type Purchase,
 } from 'expo-iap';
 import { Platform } from 'react-native';
-import { api } from '@/api/http';
+import { api, ApiError } from '@/api/http';
 import { refreshAccount } from '@/auth/signIn';
 import { getSession } from '@/state/session';
 
@@ -51,15 +51,26 @@ export async function loadSubscriptions(skus: string[]): Promise<StoreSub[]> {
 
 async function deliver(purchase: Purchase) {
   const receipt = platform === 'apple' ? await getReceiptDataIOS().catch(() => undefined) : undefined;
-  const { entitlement } = await api<{ entitlement: string | null }>('/commerce/verify', {
-    body: {
-      platform,
-      productId: purchase.productId,
-      transactionId: purchase.id,
-      purchaseToken: purchase.purchaseToken ?? undefined,
-      receipt,
-    },
-  });
+  let entitlement: string | null;
+  try {
+    ({ entitlement } = await api<{ entitlement: string | null }>('/commerce/verify', {
+      body: {
+        platform,
+        productId: purchase.productId,
+        transactionId: purchase.id,
+        purchaseToken: purchase.purchaseToken ?? undefined,
+        receipt,
+      },
+    }));
+  } catch (e) {
+    // An ended subscription is not a failed purchase: close it rather than sending it for ever.
+    if (e instanceof ApiError && e.detail === 'subscription_not_active') {
+      await finishTransaction({ purchase, isConsumable: false });
+      await SecureStore.deleteItemAsync(BUYER);
+      return;
+    }
+    throw e;
+  }
   // The server answers 200 for a product it does not know, having granted nothing.
   if (!entitlement) throw new Error('The server has not added this purchase yet. It stays with the store and will be tried again.');
   // Only now: an unfinished purchase is offered again, so nothing paid for gets lost.

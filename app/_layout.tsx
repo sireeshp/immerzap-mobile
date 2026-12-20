@@ -1,9 +1,11 @@
-import { Stack } from 'expo-router';
+import { router, Stack, type Href } from 'expo-router';
+import { firstLaunch } from '@/state/welcome';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useCallback, useEffect } from 'react';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { AppState, type AppStateStatus } from 'react-native';
 import { refreshGeo } from '@/api/geo';
 import { QueryProvider } from '@/api/QueryProvider';
@@ -13,7 +15,8 @@ import { colors } from '@/theme/tokens';
 import { beginSession, endSession, track } from '@/analytics/tracker';
 import { hydrateSession, useSession } from '@/state/session';
 import { listenForAlertTaps, registerForAlerts } from '@/alerts/push';
-import { refreshAccount } from '@/auth/signIn';
+import { refreshAccount, renewSignIn } from '@/auth/signIn';
+import { Live } from '@/social/Live';
 import { recoverPurchases } from '@/purchases/store';
 
 export default function RootLayout() {
@@ -22,9 +25,12 @@ export default function RootLayout() {
   // A 401 here is how a phone learns it was signed out from another device.
   const syncAccount = useCallback(() => {
     refreshAccount().catch(() => undefined);
+    renewSignIn().catch(() => undefined);
   }, []);
 
   useEffect(() => { hydrateSession(); }, []);
+  // Upright everywhere; game screens unlock it for themselves.
+  useEffect(() => { ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined); }, []);
   // Read only if already allowed; the question is asked from the screens that need it.
   useEffect(() => { refreshGeo().catch(() => undefined); }, []);
   // Once the screens exist, so a tap that opened the app can navigate.
@@ -75,6 +81,12 @@ export default function RootLayout() {
     };
   }, [syncAccount]);
 
+  // The first launch starts with the welcome screens.
+  useEffect(() => {
+    if (!ready) return;
+    firstLaunch().then(first => { if (first) router.push('/welcome' as Href); }).catch(() => undefined);
+  }, [ready]);
+
   // Nothing is asked of the server until we know who is asking.
   if (!ready) return null;
 
@@ -83,6 +95,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryProvider>
           <StatusBar style="light" />
+          <Live />
           <Stack
             screenOptions={{
               headerShown: false,

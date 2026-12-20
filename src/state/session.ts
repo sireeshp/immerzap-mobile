@@ -84,6 +84,11 @@ export async function startSession(auth: { token: string; userToken?: string | n
   forgetResponses();
 }
 
+export async function updateTokens(token: string, userToken: string | null) {
+  set({ token, userToken });
+  await persist();
+}
+
 export async function updateUser(user: User) {
   set({ user });
   await persist();

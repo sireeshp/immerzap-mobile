@@ -59,7 +59,7 @@ export default function FantasyMatchScreen() {
   };
 
   return (
-    <Screen title={m ? `${m.home} v ${m.away}` : 'Match'} demo={m?.simulated}>
+    <Screen title={m ? `${m.home} v ${m.away}` : 'Match'} chips={m?.simulated}>
       {match.isLoading ? <Loading /> : null}
       <Problem error={match.error ?? rules.error ?? mine.error} />
       {m ? <Muted>{m.league} · {matchStatus(m)}</Muted> : null}

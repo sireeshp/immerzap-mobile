@@ -23,6 +23,14 @@ const send = (frame: object) => {
   if (socket && open) socket.send(JSON.stringify(frame));
 };
 
+let activity: object | null = null;
+
+/** What this person is doing, shown to friends while the socket is up. */
+export function sendPresence(next: object | null) {
+  activity = next;
+  send({ op: 'presence', activity });
+}
+
 function connect() {
   clearTimeout(retry);
   const { token, deviceId } = getSession();
@@ -33,6 +41,7 @@ function connect() {
     ws.send(JSON.stringify({ op: 'auth', token, device_id: deviceId }));
     setOpen(true);
     channels.forEach((_, channel) => send({ op: 'subscribe', channel }));
+    if (activity) send({ op: 'presence', activity });
     ping = setInterval(() => send({ op: 'ping' }), 25_000);
   };
   ws.onmessage = event => {

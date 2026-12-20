@@ -6,7 +6,7 @@ import { api, ApiError } from '@/api/http';
 import { Body, Button, Chip, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { enc, useAct } from '@/social/api';
-import { flatCatalog, flatRules, type Catalog, type Room } from '@/shows/api';
+import { flatCatalog, flatRules, startingBots, type Catalog, type Room } from '@/shows/api';
 
 export default function ShowGameScreen() {
   const { gameId } = useLocalSearchParams<{ gameId: string }>();
@@ -23,7 +23,7 @@ export default function ShowGameScreen() {
 
   if (!game) return <Screen title="Game">{catalog.error ? <Problem error={catalog.error} /> : <Loading />}</Screen>;
   // Enough computer players to start alone, unless the person chooses otherwise.
-  const fill = bots ?? Math.max(0, Math.min(20, game.minPlayers - 1));
+  const fill = bots ?? startingBots(game);
   const create = () => requireSignIn(signedIn) && act.mutate(async () => {
     const room = await api<Room>('/game-shows/rooms', { body: { gameId, bots: fill, region, language, contentPackIds: pack ? [pack] : [] } });
     router.push(`/shows/room/${enc(room.roomId)}` as never);
@@ -34,6 +34,9 @@ export default function ShowGameScreen() {
     <Screen title={game.title}>
       <Body>{flatRules(gameId, language) ?? rules.data?.howToPlay ?? game.howToPlay}</Body>
       <Muted>{game.minPlayers}-{game.maxPlayers} players · about {game.durationMinutes} min · {game.minimumAge}+ · free, no money</Muted>
+      {game.crossPlay === 'headset_to_play' ? <Muted>Playing this one needs a headset. On your phone you can host and watch.</Muted> : null}
+      {game.touchEdition ? <Heading>Touch Edition</Heading> : null}
+      {game.controls ? <Muted>{`On a phone: ${game.controls.touch}. Scores are also ranked separately for phones and headsets.`}</Muted> : null}
       <Heading>Questions from</Heading>
       <Wrap>{Object.entries(catalog.data!.regions).map(([id, name]) => <Chip key={id} label={name} on={region === id} onPress={() => setRegion(id)} />)}</Wrap>
       <Heading>Language of the instructions</Heading>

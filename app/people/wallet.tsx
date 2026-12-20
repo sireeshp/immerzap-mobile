@@ -5,7 +5,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { Alert, AppState, Platform } from 'react-native';
 import { useAccess } from '@/api/access';
 import { buyWalletPack, loadWalletPacks } from '@/purchases/store';
 import { openPayment } from '@/shop/api';
@@ -14,6 +14,8 @@ import { Body, Button, Card, Chip, Heading, Loading, money, Muted, Problem, Scre
 import { usePages, when } from '@/social/api';
 
 interface Entry { id: string; kind: string; asset?: string; amount_minor_units: number; currency?: string; description?: string; created_at: string }
+
+interface Topup { checkoutUrl?: string; total_minor_units?: number; fee_minor_units?: number; walletCredit_minor_units?: number; currency?: string }
 
 // US dollars in cents; the wallet holds no other currency.
 const CARD_AMOUNTS = [500, 1000, 2000, 5000];
@@ -28,8 +30,19 @@ function AddMoney() {
 
   const payByCard = useMutation({
     mutationFn: async (amount: number) => {
-      const { checkoutUrl } = await api<{ checkoutUrl?: string }>('/wallet/topup', { body: { amount_minor_units: amount, currency: 'USD', hosted: true } });
-      await openPayment(checkoutUrl);
+      const t = await api<Topup>('/wallet/topup', { body: { amount_minor_units: amount, currency: 'USD', hosted: true } });
+      // The card fee is shown, with what reaches the wallet, before any payment page opens.
+      if (t.fee_minor_units) {
+        const pay = await new Promise<boolean>(resolve => Alert.alert(
+          `Pay ${money(t.total_minor_units ?? amount, t.currency)}?`,
+          `Includes a ${money(t.fee_minor_units!, t.currency)} card fee. ${money(t.walletCredit_minor_units ?? amount, t.currency)} is added to your wallet.`,
+          [{ text: 'Cancel', style: 'cancel', onPress: () => resolve(false) }, { text: 'Continue', onPress: () => resolve(true) }],
+          { onDismiss: () => resolve(false) },
+        ));
+        if (!pay) return false;
+      }
+      await openPayment(t.checkoutUrl);
+      return true;
     },
   });
   const buy = useMutation({ mutationFn: buyWalletPack, onSettled: reload });
@@ -54,7 +67,7 @@ function AddMoney() {
         <>
           <Muted>By card, on a secure payment page</Muted>
           <Wrap>{CARD_AMOUNTS.map(a => <Chip key={a} label={money(a)} disabled={payByCard.isPending} onPress={() => payByCard.mutate(a)} />)}</Wrap>
-          {payByCard.isSuccess ? <Muted>Your balance updates once the payment is confirmed.</Muted> : null}
+          {payByCard.data ? <Muted>Your balance updates once the payment is confirmed.</Muted> : null}
           <Button secondary label="REFRESH BALANCE" onPress={reload} />
         </>
       ) : null}

@@ -88,7 +88,7 @@ function Create() {
         </>
       ) : null}
 
-      <Field label="Entry in demo chips (optional)" value={chips} onChangeText={t => setChips(t.replace(/\D/g, ''))} keyboardType="number-pad" />
+      <Field label="Entry in play chips (optional)" value={chips} onChangeText={t => setChips(t.replace(/\D/g, ''))} keyboardType="number-pad" />
       {catalog.data?.limits.public ? <Wrap><Chip label="Public game" on={open} onPress={() => setOpen(!open)} /></Wrap> : null}
       {catalog.data ? <Muted>Your plan: up to {catalog.data.limits.players} players, {catalog.data.limits.openGames} open games.</Muted> : null}
       <Problem error={error} />
@@ -99,7 +99,7 @@ function Create() {
 
 export default function CreateGameScreen() {
   return (
-    <Screen title="Create a game" demo>
+    <Screen title="Create a game" chips>
       <SignedIn why="Sign in to create a game."><Create /></SignedIn>
     </Screen>
   );

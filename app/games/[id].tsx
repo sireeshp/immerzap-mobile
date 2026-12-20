@@ -92,7 +92,7 @@ function GameView({ id, code }: { id: string; code?: string }) {
 export default function GameScreen() {
   const { id, code } = useLocalSearchParams<{ id: string; code?: string }>();
   return (
-    <Screen title="Game" demo>
+    <Screen title="Game" chips>
       <SignedIn why="Sign in to play."><GameView id={id} code={code} /></SignedIn>
     </Screen>
   );

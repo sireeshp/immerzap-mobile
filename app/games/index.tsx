@@ -1,4 +1,4 @@
-/** Games friends make for each other. Demo chips only. */
+/** Games friends make for each other. Play chips only. */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/api/http';
@@ -50,7 +50,7 @@ function Games() {
 
 export default function GamesScreen() {
   return (
-    <Screen title="Friends' games" demo>
+    <Screen title="Friends' games" chips>
       <SignedIn why="Sign in to create and join games."><Games /></SignedIn>
     </Screen>
   );

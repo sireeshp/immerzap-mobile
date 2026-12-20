@@ -1,7 +1,7 @@
 /** Game shows: what the server sends for the catalogue, a room and Game Night. */
 
 export interface ShowGame {
-  gameId: string; family: string; title: string; minimumAge: number; minPlayers: number; maxPlayers: number;
+  gameId: string; family: string; title: string; minimumAge: number; touchEdition?: boolean; crossPlay?: 'full' | 'ranked_by_input' | 'headset_to_play'; controls?: { touch: string; vr: string }; minPlayers: number; maxPlayers: number;
   durationMinutes: number; howToPlay: string; playAt: string; available: boolean; aiPlayerSupport: boolean;
 }
 
@@ -32,8 +32,8 @@ const FLAT: Record<string, { title?: string; howToPlay: string }> = {
   shadow_chase_360: { title: 'Shadow Chase', howToPlay: 'One shadow hides on the board. Seekers pick squares and learn how close they came.' },
   picture_storm_360: { title: 'Picture Storm', howToPlay: 'Memorise the picture, then say where something was.' },
   spot_change_360: { title: 'Spot the Change', howToPlay: 'Study the picture, look again and say what changed.' },
-  scavenger_hunt_360: { title: 'Scavenger Hunt', howToPlay: 'Read the clue and tap where you think it is in the picture.' },
-  dont_turn_around: { howToPlay: 'Tap the light when asked, and ignore everything that tries to pull you away.' },
+  scavenger_hunt_360: { title: 'Scavenger Hunt', howToPlay: 'Read the clue, look around and tap where you think it is.' },
+  dont_turn_around: { howToPlay: 'Turn to the light when asked, and ignore everything that tries to pull you away.' },
 };
 
 export const flat = <T extends { gameId: string; title: string }>(game: T): T => ({ ...game, ...FLAT[game.gameId] });
@@ -42,8 +42,20 @@ export const flatRules = (gameId: string, language: string) => (language === 'en
 
 export const label = (text: string) => text.replace(/_/g, ' ');
 
+/** Computer players to ask for so one person can start. A game that needs a headset seats a phone as a watcher, so they fill every place. */
+export const startingBots = (g: { minPlayers: number; crossPlay?: string }) =>
+  Math.max(0, Math.min(20, g.crossPlay === 'headset_to_play' ? g.minPlayers : g.minPlayers - 1));
+
 /** Card codes such as "Td" read as "10♦". */
 export const card = (code: string) => `${code[0] === 'T' ? '10' : code[0]}${({ s: '♠', h: '♥', d: '♦', c: '♣' } as Record<string, string>)[code[1]] ?? code[1]}`;
 
 /** Ids become names wherever they appear in what the server reveals. */
 export const namer = (players: Player[]) => (id: string) => players.find(p => p.userId === id)?.name ?? id;
+
+/** Where a game that has its own screens is played. */
+export function pathFor(gameId: string, playAt: string) {
+  if (playAt.startsWith('/casino/')) return `/casino/${encodeURIComponent(gameId)}`;
+  if (playAt === '/betting/matches') return '/betting';
+  if (playAt === '/fantasy/matches') return '/fantasy';
+  return '/games';
+}

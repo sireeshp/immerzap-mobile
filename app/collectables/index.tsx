@@ -1,10 +1,10 @@
-/** Digital collectables. Buying and bidding are not sold in the app; yours can be listed or sent. */
+/** Digital collectables: yours, the market, and offers. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/http';
 import { Body, Button, Card, go, Heading, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Empty } from '@/components/ui';
 import { day } from '@/shop/api';
 
-export interface Nft { id: string; title?: string; image_url?: string; price_minor?: number; current_bid_minor?: number; currency?: string; status?: string; owner_id?: string }
+export interface Nft { id: string; title?: string; image_url?: string; price_minor?: number; current_bid_minor?: number; currency?: string; status?: string; owner_id?: string; listing_type?: string }
 interface Txn { id: string; nft_id: string; type: string; status: string; amount_minor: number; currency: string; created_at: string }
 interface Bid { id: string; nft_id: string; amount_minor: number; currency: string; status: string }
 
@@ -75,6 +75,7 @@ export default function CollectablesScreen() {
   return (
     <Screen title="Collectables">
       <Card icon="gavel" title="Auctions" onPress={() => go('/shop/auctions')} />
+      <Card icon="local-offer" title="Offers" detail="Made and received" onPress={() => go('/collectables/offers')} />
       <SignedIn why="Sign in to see your collectables."><Mine /></SignedIn>
       <Heading>Listed now</Heading>
       {browse.isLoading ? <Loading /> : null}

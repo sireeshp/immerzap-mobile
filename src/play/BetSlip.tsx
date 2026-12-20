@@ -1,12 +1,12 @@
 /** The selections picked so far, with stake and place button. */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { useRef, useState } from 'react';
 import { useNeedsCheck } from '@/api/access';
 import { api, ApiError } from '@/api/http';
 import { Body, Button, Card, Field, Heading, money, Muted, Problem, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
 import { useSession } from '@/state/session';
-import { clearSlip, removeLeg, reprice, useSlip, type Bet } from './betting';
+import { clearSlip, removeLeg, reprice, useSlip, type Account, type Bet } from './betting';
 
 export function BetSlip({ simulated }: { simulated?: boolean }) {
   const legs = useSlip();
@@ -17,6 +17,10 @@ export function BetSlip({ simulated }: { simulated?: boolean }) {
   // A retry of the same bet reuses its key, so it cannot be placed twice.
   const key = useRef({ of: '', id: '' });
   const units = Math.round(Number(stake) * 100);
+  const limits = useQuery({ queryKey: ['betting', 'account'], queryFn: () => api<Account>('/betting/account'), enabled: signedIn }).data;
+  const tooFew = units < (limits?.minStake ?? 1);
+  const tooMany = !!limits?.maxStake && units > limits.maxStake;
+  const tooLong = !!limits?.maxSelections && legs.length > limits.maxSelections;
 
   const place = useMutation({
     mutationFn: () => {
@@ -44,14 +48,16 @@ export function BetSlip({ simulated }: { simulated?: boolean }) {
   }
   return (
     <>
-      <Heading>Bet slip{simulated ? ' (demo)' : ''}</Heading>
+      <Heading>Bet slip{simulated ? ' (play chips)' : ''}</Heading>
       {legs.map(l => (
         <Card key={l.selectionId} title={`${l.label} @ ${l.odds.toFixed(2)}`} detail={`${l.match} · ${l.market}\nTap to remove`} onPress={() => removeLeg(l.selectionId)} />
       ))}
       <Body>Combined odds {legs.reduce((o, l) => o * l.odds, 1).toFixed(2)}</Body>
       <Field label="Stake" value={stake} onChangeText={setStake} keyboardType="decimal-pad" />
+      {limits?.minStake && limits.maxStake ? <Muted>Stake {money(limits.minStake, '')} to {money(limits.maxStake, '')}.</Muted> : null}
+      {tooLong ? <Muted>At most {limits!.maxSelections} selections in one bet.</Muted> : null}
       <Problem error={place.error} />
-      <Button label="PLACE BET" busy={place.isPending} disabled={!(units > 0) || unchecked} onPress={() => requireSignIn(signedIn) && place.mutate()} />
+      <Button label="PLACE BET" busy={place.isPending} disabled={!(units > 0) || tooFew || tooMany || tooLong || unchecked} onPress={() => requireSignIn(signedIn) && place.mutate()} />
     </>
   );
 }

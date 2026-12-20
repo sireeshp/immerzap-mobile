@@ -3,7 +3,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text,
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text,
   TextInput, View, type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,6 +12,8 @@ import { refreshGeo, useGeoPermission } from '@/api/geo';
 import { queryClient } from '@/api/queryClient';
 import { useScreenText } from '@/api/screenText';
 import { useSession } from '@/state/session';
+import { CHIPS_NOTICE } from '@/play/chips';
+import { LockableScroll } from './layout';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 
 export const go = (path: string) => router.push(path as Href);
@@ -29,8 +31,12 @@ export function useLeaveIfDisabled(...errors: unknown[]) {
   useEffect(() => { if (off) leave(); }, [off]);
 }
 
-export function Screen({ title, children, demo, screenId }: {
-  title: string; children: ReactNode; demo?: boolean;
+export function Screen({ title, children, chips, screenId, fill }: {
+  title: string; children: ReactNode;
+  /** Play money is in use: say so. A string is the server's own wording. */
+  chips?: boolean | string;
+  /** The children lay out the whole body themselves, as a game board does. */
+  fill?: boolean;
   /** For a screen that shows more than one server screen, such as two tabs. */
   screenId?: string;
 }) {
@@ -42,13 +48,15 @@ export function Screen({ title, children, demo, screenId }: {
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Text style={styles.title} numberOfLines={1}>{server?.title || title}</Text>
-        {demo ? <Text style={styles.demo}>DEMO</Text> : null}
       </View>
+      {chips ? <Text style={styles.chips}>{typeof chips === 'string' ? chips : CHIPS_NOTICE}</Text> : null}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          {server?.description ? <Text style={styles.muted}>{server.description}</Text> : null}
-          {children}
-        </ScrollView>
+        {fill ? children : (
+          <LockableScroll contentStyle={styles.body}>
+            {server?.description ? <Text style={styles.muted}>{server.description}</Text> : null}
+            {children}
+          </LockableScroll>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -173,7 +181,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.void },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, padding: spacing.l },
   title: { flex: 1, color: colors.text, fontSize: sizes.xl, ...typography.title },
-  demo: { color: colors.textInverse, backgroundColor: colors.brand, borderRadius: radius.sm, paddingHorizontal: spacing.s, paddingVertical: 2, fontSize: sizes.xs, ...typography.eyebrow },
+  chips: { color: colors.textInverse, backgroundColor: colors.brand, textAlign: 'center', paddingVertical: 4, marginBottom: spacing.s, fontSize: sizes.xs, ...typography.eyebrow },
   body: { paddingHorizontal: spacing.l, paddingBottom: spacing.xxxl, gap: spacing.m },
   button: { backgroundColor: colors.brand, borderRadius: radius.pill, padding: spacing.m, alignItems: 'center' },
   buttonSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },

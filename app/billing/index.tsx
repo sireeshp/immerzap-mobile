@@ -17,6 +17,41 @@ const MANAGE = Platform.OS === 'ios'
   ? 'https://apps.apple.com/account/subscriptions'
   : 'https://play.google.com/store/account/subscriptions?package=com.immerzap.mobile';
 
+interface Packs { items: (Addon & { grantsCredits: number })[]; websiteNote: { text: string; url: string } | null }
+
+/** How many AI credits each pack gives. The server says when the website may be mentioned. */
+function Credits() {
+  const packs = useQuery({ queryKey: ['credit-packs'], queryFn: () => api<Packs>('/credits/packs') });
+  const note = packs.data?.websiteNote;
+  if (!packs.data?.items.length && !note) return null;
+  return (
+    <>
+      <Heading>AI credits</Heading>
+      {packs.data?.items.map(p => <Muted key={p.addonId}>{`${p.name}: ${p.grantsCredits} credits · ${money(p.price_minor_units, p.currency || 'USD')}`}</Muted>)}
+      {note ? <Button secondary label={note.text.toUpperCase()} onPress={() => Linking.openURL(note.url)} /> : null}
+    </>
+  );
+}
+
+/** A product that comes with a digital item: claim the item once the product is bought. */
+function Phygital() {
+  const [id, setId] = useState('');
+  const redeem = useMutation({
+    mutationFn: () => api<{ digital_asset_url?: string }>(`/commerce/phygital/${encodeURIComponent(id.trim())}/redeem`, { method: 'POST' }),
+  });
+  const url = redeem.data?.digital_asset_url;
+  return (
+    <>
+      <Heading>Item that came with a product</Heading>
+      <Field label="Code from the product" value={id} onChangeText={v => { setId(v); redeem.reset(); }} autoCapitalize="none" />
+      <Problem error={redeem.error} />
+      {redeem.data ? <Body>Claimed.</Body> : null}
+      {url?.startsWith('https://') ? <Button secondary label="OPEN YOUR ITEM" onPress={() => Linking.openURL(url)} /> : null}
+      <Button secondary label="CLAIM" disabled={!id.trim()} busy={redeem.isPending} onPress={() => redeem.mutate()} />
+    </>
+  );
+}
+
 function Billing() {
   const userId = useSession().user?.userId;
   const client = useQueryClient();
@@ -66,6 +101,9 @@ function Billing() {
           ) : <Muted>Not sold in the app yet.</Muted>}
         </Card>
       ))}
+
+      <Credits />
+      <Phygital />
 
       <Heading>Redeem a code</Heading>
       <Field label="Bundle code" value={code} onChangeText={v => { setCode(v); redeem.reset(); }} autoCapitalize="characters" />

@@ -270,3 +270,48 @@ All casino play is demo chips. Amounts are minor units.
 ## Game shows (19 December 2026)
 
 35 room games share one set of routes, plus Global Game Night. The flow, each game's move and the night routes are in `immerzap-api/docs/GAME_SHOWS.md`. Draw from `GET /game-shows/catalog`; hide games with `available: false`. Also new: `craps` and `three_card_poker` under `/casino/games` (actions `play` / `fold` for three card poker).
+
+## AI match host (20 December 2026)
+
+One host for a friends' group through a whole match: predictions, quizzes, insights and reactions, each person in their own language and held back by their own stream delay. Routes, fields and the `host:{sessionId}` websocket channel: `immerzap-api/docs/MATCH_HOST.md`, section "For the apps". Draw each turn by its `slot` (`full`, `side_panel`, `lower_third`, `pitch`, `ticker`); label `simulated` matches; hide the feature on a 403 `match_host`. Not deployed yet.
+
+## Phone and headset (20 December 2026, not yet deployed)
+
+- Input: the server reads `X-App-Platform` (ios, android, web = touch) and the Meta store (= vr). Send `X-Input-Class: vr | touch` to say so outright; headset apps outside the Meta store should.
+- `GET /game-shows/catalog`: each game has `crossPlay` (`full`, `ranked_by_input`, `headset_to_play`), `touchEdition` (label these "Touch Edition") and, for ranked games, `controls.touch` / `controls.vr`.
+- Ranked games: `GET /game-shows/leaderboard?board=touch|vr&gameId=…`. `all` and `night` still count everyone together.
+- Shadow Chase 360: a phone that joins becomes a spectator; the same account joining from a headset in the lobby gets a seat.
+- Continue in headset: `POST /me/handoff {"roomId": …}`, then on the headset `POST /me/handoff/{code}/claim` and `POST /game-shows/rooms/{roomId}/join`. The seat and score stay; the game does not restart.
+- Casino, live table and betting responses carry `chipsNotice` ("Play chips — no cash value"). Show it wherever chips appear, in place of "Demo".
+`POST|GET /admin/scoring/matches`, `POST|DELETE /admin/scoring/matches/{id}/key`; scorer page `/scoring`. See docs/MATCH_HOST.md.
+
+## Content modules and Play sections
+
+- `GET /content/{contentId}/experience`: `kind`, `surface` (the centre of the layout), `projection` and `modules` (each with a `zone`: main, social, info, utility). Switched-off features are left out. A module being listed does not mean the item has data for it; hide an empty panel.
+- `GET /experience/types`: every kind and module. `GET /experience/play-menu`: the Play menu, games only.
+- Admin setting `experience.modules` changes the set for a kind. An item can carry its own `experienceKind` or `experienceModules`.
+
+## Server-driven switches (20 December 2026, not yet deployed)
+
+The server removes anything switched off from layout, containers, screens, content, casino lists and the Play menu. Render only what is sent: keep no list of your own for menus, shelves or games. A screen or card may return 403 `feature_disabled`; go back and refresh the layout.
+
+## Collaborations and white label (not deployed yet)
+- Draw `collaborations[]` on any item that carries it, and on `/app/layout`. Always show `label` when it is not empty ("Paid partnership").
+- White-label builds send `X-Tenant: <slug>` on `/app/layout` and use the returned `branding` (null = default look).
+- For watch parties and game shows call `GET /experience/collaborations?target=<id>`.
+
+## Games on the Play screen (not deployed yet)
+`/containers/container_play` now has `GameGrid` shelves. Each card: `contentType: "game.play"`, `gameId`, `playAt`.
+Handle the tap (Expo: `src/components/openItem.ts`; Unity: `ContentTap.cs`), otherwise it opens a plain detail page:
+- `playAt` `/casino/games` → that casino game; `/betting/matches` → Bet; `/fantasy/matches` → Fantasy; `/challenges` → friends' games
+- `/game-shows/rooms` → create a room: `POST /game-shows/rooms {gameId, ...}` (Expo already does this in `PlayDrawer.start`).
+
+## Cards and Home (not deployed yet)
+- Draw `actions[]` as the card's buttons (first = main): `watch`, `resume`, `watch_together`, `play_along`, `play`, `invite`, `join`, `view_odds`, `join_contest`, `predict`, `open_ad`.
+- Show `info.badgeLabel` ("LIVE"), `audienceCount` when present, and `sponsorBadge.label` / logo.
+- Put the module with `position: "center"` in the middle panel.
+- The server now sends `continue_watching` on Home when signed in: drop the app's own row when it is there.
+- `AdBanner` / `ad.banner`: draw `ad.imageUrl`, mark it "Advertisement", open `ad.ctaUrl` (not a detail page). Send `X-Device-Class` (`headset`, `phone`, `tv`, `web`).
+
+## Shelf display (not deployed yet)
+Each module has `display.style` (`banner`, `row`, `grid`, `list`) and `display.cardSize` (`small`, `medium`, `large`); use them instead of guessing from `moduleType` (keep the old guess when `display` is absent). `featuredDisplay` is the same for the featured item.

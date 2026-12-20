@@ -20,6 +20,9 @@ import { useContentDetail, useFeatures } from '@/api/client';
 import { Engagement } from '@/components/Engagement';
 import { go, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
 import { DownloadButton } from '@/downloads/DownloadButton';
+import { ReplayButton } from '@/downloads/ReplayButton';
+import { useTimeUp } from '@/api/access';
+import { PlayDrawer } from '@/play/PlayDrawer';
 import { useLocalUri } from '@/downloads/offline';
 import { Badge } from '@/components/Badge';
 import { ContextPanelView } from '@/components/ContextPanelView';
@@ -91,7 +94,10 @@ export default function DetailScreen() {
       ) : isError && !data ? (
         <ErrorState error={error} onRetry={refetch} />
       ) : data?.item ? (
-        <DetailBody data={data} />
+        <>
+          <View style={{ flex: 1 }}><DetailBody data={data} /></View>
+          {data.item.contentId ? <PlayDrawer key={data.item.contentId} contentId={data.item.contentId} /> : null}
+        </>
       ) : (
         <ErrorState error={new Error('Content not found')} />
       )}
@@ -178,6 +184,8 @@ function DetailBody({
   // VOD mp4 only: no live streams, locked or DRM content.
   const canDownload =
     !!item.contentId && !info.isLive && !locked && !info.isDrm && /\.mp4(\?|$)/i.test(remoteUri);
+
+  const timeUp = useTimeUp();
 
   // Caption selection
   const [caption, setCaption] = useState<Caption | null>(null);
@@ -351,7 +359,9 @@ function DetailBody({
       contentContainerStyle={styles.scroll}
       showsVerticalScrollIndicator={false}
     >
-      {isPlaying && activeVideoUri ? (
+      {timeUp ? (
+        <Text style={styles.description}>Today’s watch time is used up. It resets tomorrow, or a parent can change it under Safer play.</Text>
+      ) : isPlaying && activeVideoUri ? (
         <View>
           {(adState.kind === 'preroll' || adState.kind === 'postroll') && (
             <AdBanner slot={data.adSchedule?.[adState.kind]} />
@@ -440,7 +450,8 @@ function DetailBody({
           onPlay={startPlayback}
           onUnlock={showUpgrade}
         />
-        {canDownload && <DownloadButton id={item.contentId!} url={remoteUri} />}
+        {canDownload && <DownloadButton id={item.contentId!} url={remoteUri} title={info.title} thumbnailUrl={info.thumbnailUrl} />}
+        {!!item.contentId && session.signedIn && <ReplayButton contentId={item.contentId} title={info.title} thumbnailUrl={info.thumbnailUrl} />}
       </View>
 
       {/* Brand experiences */}

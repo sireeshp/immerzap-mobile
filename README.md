@@ -2,7 +2,7 @@
 
 Polished React Native (Expo) client for the Immerzap content platform. Renders the same `AppLayout` / `ContainerResponse` / `ContentDetail` schemas the Unity client consumes, against the live FastAPI backend.
 
-**Status:** content browsing, video playback, betting markets, fantasy, shop, stats panels — all working. AR / VR are stubbed (Coming Soon CTA) and ready to wire to a native module in a follow-up.
+**Status:** features follow the backend; what still needs work outside the app is listed under *Needed before these work for real users*. AR / VR are stubbed (Coming Soon CTA) and ready to wire to a native module in a follow-up.
 
 ---
 
@@ -17,6 +17,20 @@ npx expo run:ios      # or: npx expo run:android
 
 ---
 
+## Tests
+
+```bash
+npm run typecheck
+npm test              # unit tests, no server
+npm run test:e2e      # the app's API client against the real backend
+npm run test:smoke    # every screen rendered with real backend data
+npm run test:all      # typecheck and all three
+```
+
+The e2e and smoke tests start `e2e/local_api.py`: the backend in `../immerzap-api` (or `IMMERZAP_API_DIR`) with its `.venv`, on an in-memory database at `127.0.0.1:8787`. It reads no `.env` file and has no Stripe, store, storage or email keys, so card payments, store purchases, photo uploads, SMS and email delivery are **not** covered: test those on real devices against QA.
+
+---
+
 ## What's in the box
 
 - **6 bottom tabs** matching `AppLayout.navigation.items`: Home, Live, Social, Bet, Play, Shop.
@@ -28,6 +42,21 @@ npx expo run:ios      # or: npx expo run:android
 - **Haptic feedback** on every interaction.
 
 ---
+
+## Games on the phone
+
+| Kind | Layout and controls |
+|---|---|
+| Casino, live tables, Hold'em | Game on top, history, analytics and rules in tabs, bets in a bottom sheet. Turns to landscape. Play money is marked "Play chips — no cash value" |
+| Under a match (detail and watch screens) | A Play drawer below the video; room games and the match host open inside it. Betting and fantasy open their own screens |
+| Penalty, bowling / darts | Flick / drag and release, with a tap fallback |
+| Lightstick | Tap or wave the phone |
+| Don't Turn Around, scavenger hunt | Drag to look around, or move the phone |
+| Game shows | Stage, your move, then People, Chat, Scores and Voice tabs |
+
+- **Touch Edition** games keep separate phone and headset leaderboards.
+- **Continue in headset** (People tab) gives a one-time code from `POST /me/handoff`. The headset app has to claim it.
+- **Voice** in a game room is an app convention: the host opens a private voice room and posts `Voice room: <id>` in the game chat. A headset shows the Join button only if it follows the same rule.
 
 ## Backend
 
@@ -47,15 +76,18 @@ Guests can browse and watch; sign-in is asked for to play, chat, buy or react. T
 | Creator channel subscriptions: create the store products (`creator.<athleteId>.<tierId>`) | stores |
 | Push taps: the push carries the alert's data but not its `open` target, so most taps land on Alerts | backend |
 | Tips and paid bookings are taken from the wallet, not through the stores, so Apple or Google may reject a build that offers them. Turn off `tips` (and `talent_hire`, which hides all of Talent) for store builds | owner |
-| Changing email or phone is not in the app: the API sends a code but returns no `challengeId` and never applies the change | backend |
 | Code and email-link sign-in do not ask for the two-step code | backend |
-| Replays, downloads and follow suggestions stay empty: nothing on the API fills them | backend |
 | Location: a new native build, and location declared in the store privacy forms | app + stores |
 | Wallet card top-up is off until an admin creates the `wallet_card_topup` flag. Enable it only where the store allows a web payment, and say so in the review notes. Example, US iPhone: `PUT /admin/feature-flags/wallet_card_topup` with `{"enabled": false, "rules": [{"enabled": true, "stores": ["apple"], "countries": ["US"]}]}`. The country is where the person is, not their App Store country | owner |
 | Wallet store purchase: the API must list packs in `/commerce/store-products` (`productType: "wallet"`), verify them as consumables, credit the wallet once and answer `entitlement: "wallet"`. Then create the products in both stores. Hidden until then | backend + stores |
+| Buying collectables, bids, offers, paid wardrobe items and stadium upgrades are off until an admin creates the `digital_goods_checkout` flag (same shape as `wallet_card_topup`). These are digital goods paid by card or wallet balance: turn it on only where the store allows that | owner |
+| Custom merchandise: the server refuses every order (`custom_orders_not_open`), so the app shows a preview only | backend |
+| Follow suggestions are always empty | backend |
+| Backend work in progress on 20 December (scoring API, content experience modules, betting lobby) has no app screens yet; check its contracts once it is committed | app + backend |
+| Match host: the backend part is not deployed yet, and no live data supplier is connected, so only simulated matches can be hosted. The app hides it until the server lists `match_host` | backend |
+| A bundle that comes with a product can only be claimed by typing its code: the API has no list of them | backend |
 | Game shows: the server hides casino games (including Hold'em) and betting from the Apple and Google apps by default | owner |
 | Game shows: crowd games are only tested with 12 players, the question bank is small, and prediction and bingo games have no live sports feed | backend |
-| Store purchases are not tied to an account on the server; the app only resends them for the buyer, or on Restore | backend |
 
 ## Project structure
 
@@ -130,21 +162,21 @@ Full guide: [docs.expo.dev/build](https://docs.expo.dev/build/introduction/).
 ## Known limitations (today)
 
 - **AR & VR are stubbed** — chips show "coming soon" tooltips. See above.
-- **Not sold in the app yet:** paid passes, add-ons and collectables.
+- **Not sold in the app yet:** paid passes and add-ons.
 - **Location** is used only to send the country and state with requests. It is asked for from a button, never on launch.
 - **Analytics** is collected only after the person allows it (asked on Home; changed under Account, Privacy).
 - **Captions** are drawn by the app over the player, so they do not show in full screen, picture-in-picture or Cardboard.
 - **Blocking** hides the person's posts, comments and chat messages; unblock under Account, Privacy.
-- **No offline cache** — pure React Query in-memory. Wire `@tanstack/react-query-persist-client` + AsyncStorage for offline.
-- **No analytics / crash reporting** — add Sentry (`npx expo install sentry-expo`) before launch.
-- **Splash / app icon are placeholder grey squares** — replace `assets/icon.png` and `assets/splash.png` with your brand assets before publishing.
+- **Not checked on a real phone:** flick, drag, wave and tilt controls, and landscape. The simulator cannot do them; tune `src/shows/gesture.ts` after playing.
+- **Gaze Predict** offers large tiles, not taps on the video: the server sends names, with no positions in the picture.
+- **No crash reporting** — add one (for example `@sentry/react-native`) before launch.
 
 ---
 
 ## Tech stack
 
-- **Expo SDK 51** + **Expo Router 3** (file-system routing)
-- **React Native 0.74** + TypeScript (strict)
+- **Expo SDK 58** + **Expo Router** (file-system routing)
+- **React Native 0.88** + TypeScript (strict)
 - **React Query 5** for data fetching, caching, retries, refresh
 - **expo-video** for HLS / MP4 playback (replaces deprecated `expo-av`)
 - **expo-image** for fast, cached images with blur-hash placeholders

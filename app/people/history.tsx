@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '@/api/http';
 import { Card, Chip, Empty, go, Loading, Problem, Screen, SignedIn, Wrap } from '@/components/ui';
 import { enc, useAct } from '@/social/api';
+import { removeFromAccount } from '@/downloads/saved';
 
 interface Item {
   contentId: string; moduleId: string; info?: { title?: string; subtitle?: string };
@@ -22,14 +23,14 @@ function Lists({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
       const { items } = await api<{ items: Saved[] }>(PATHS[tab]);
       return {
         items: items.map((i, n) => ({
-          contentId: i.contentId ?? i.content_id ?? '', moduleId: i.moduleId ?? i.module_id ?? '',
+          contentId: i.contentId ?? i.content_id ?? '', moduleId: i.moduleId ?? i.module_id ?? 'saved',
           info: i.info ?? { title: i.title }, key: i.id ?? i.contentId ?? i.content_id ?? String(n),
         })),
       };
     },
     refetchOnMount: 'always',
   });
-  const act = useAct('favorites', 'engagement');
+  const act = useAct('favorites', 'engagement', 'replays', 'downloads');
 
   return (
     <>
@@ -45,6 +46,11 @@ function Lists({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
       {list.data?.items.map(i => (
         <Card key={i.key} title={i.info?.title || i.contentId || 'Video'} detail={i.info?.subtitle}
           onPress={i.moduleId && i.contentId ? () => go(`/detail/${enc(i.moduleId)}/${enc(i.contentId)}`) : undefined}>
+          {tab === 'replays' || tab === 'downloads' ? (
+            <Wrap>
+              <Chip label="Remove" onPress={() => act.mutate(() => removeFromAccount(tab, i.contentId))} />
+            </Wrap>
+          ) : null}
           {tab === 'favorites' ? (
             <Wrap>
               <Chip label="Remove" onPress={() => act.mutate(() => api(`/content/${enc(i.contentId)}/favorite`, { method: 'DELETE' }))} />

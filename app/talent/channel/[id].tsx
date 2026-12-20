@@ -55,7 +55,7 @@ export default function ChannelScreen() {
           detail={!t.priceMinor ? 'Free'
           // Once the store sells it, only the store's price is shown, on the button.
           : store.data?.some(p => p.sku === skuOf(t)) ? 'Renews monthly until you cancel in your store account.'
-          : `${money(t.priceMinor, t.currency)} ${t.cadence ?? 'monthly'}`}>
+          : `${money(t.priceMinor, t.currency)} ${t.cadence ?? 'monthly'}, renews until you cancel`}>
           {t.priceMinor ? (() => {
             const product = store.data?.find(p => p.sku === skuOf(t));
             if (product) {

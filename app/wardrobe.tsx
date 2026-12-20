@@ -1,0 +1,76 @@
+/** Things your avatar can wear. Paid items are sold only where the server allows card payment. */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+import { useDigitalCheckout } from '@/api/access';
+import { api } from '@/api/http';
+import { Button, Card, Heading, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled } from '@/components/ui';
+import { openPayment } from '@/shop/api';
+
+interface Item { id: string; label: string; slot: string; rarity?: string; priceMinor: number; currency?: string }
+
+function Wardrobe() {
+  const client = useQueryClient();
+  const paid = useDigitalCheckout();
+  const catalogue = useQuery({ queryKey: ['wardrobe-catalogue'], queryFn: () => api<{ items: Item[] }>('/wardrobe/catalogue') });
+  const mine = useQuery({ queryKey: ['wardrobe'], queryFn: () => api<{ ownedItemIds: string[]; equipped: Record<string, string | null> }>('/me/wardrobe') });
+  const reload = () => client.invalidateQueries({ queryKey: ['wardrobe'] });
+  const act = useMutation({
+    mutationFn: async ({ path, body }: { path: string; body: unknown }) => {
+      const res = await api<{ ok?: boolean; checkoutUrl?: string }>(path, { body });
+      if (res?.ok === false) await openPayment(res.checkoutUrl);
+    },
+    onSettled: reload,
+  });
+  // The payment page is outside the app, so look again on the way back.
+  useEffect(() => {
+    const back = AppState.addEventListener('change', s => { if (s === 'active') reload(); });
+    return () => back.remove();
+  }, []);
+  useLeaveIfDisabled(catalogue.error, mine.error);
+  const items = catalogue.data?.items ?? [];
+
+  return (
+    <>
+      {catalogue.isLoading || mine.isLoading ? <Loading /> : null}
+      <Problem error={catalogue.error ?? mine.error ?? act.error} />
+      {[...new Set(items.map(i => i.slot))].map(slot => (
+        <SlotGroup key={slot} slot={slot}>
+          {items.filter(i => i.slot === slot).map(i => {
+            const owned = !!mine.data?.ownedItemIds.includes(i.id);
+            const on = mine.data?.equipped[slot] === i.id;
+            const buy = (useImrz: boolean) => act.mutate({ path: '/wardrobe/purchase', body: { itemId: i.id, useImrz, hosted: true } });
+            return (
+              <Card key={i.id} title={i.label} detail={[i.rarity, on ? 'Wearing' : owned ? 'Yours' : i.priceMinor ? money(i.priceMinor, i.currency) : 'Free'].filter(Boolean).join(' · ')}>
+                {on ? <Button secondary label="TAKE OFF" busy={act.isPending} onPress={() => act.mutate({ path: '/me/wardrobe/unequip', body: { slot } })} />
+                  : owned ? <Button label="WEAR" busy={act.isPending} onPress={() => act.mutate({ path: '/me/wardrobe/equip', body: { itemId: i.id } })} />
+                  : !i.priceMinor ? <Button label="GET" busy={act.isPending} onPress={() => buy(false)} />
+                  : paid ? (
+                    <>
+                      <Button label="BUY BY CARD" busy={act.isPending} onPress={() => buy(false)} />
+                      <Button secondary label="PAY FROM WALLET" busy={act.isPending} onPress={() => buy(true)} />
+                    </>
+                  ) : <Muted>Not sold in the app.</Muted>}
+              </Card>
+            );
+          })}
+        </SlotGroup>
+      ))}
+    </>
+  );
+}
+
+const SlotGroup = ({ slot, children }: { slot: string; children: React.ReactNode }) => (
+  <>
+    <Heading>{slot.replace(/_/g, ' ')}</Heading>
+    {children}
+  </>
+);
+
+export default function WardrobeScreen() {
+  return (
+    <Screen title="Wardrobe">
+      <SignedIn why="Sign in to dress your avatar."><Wardrobe /></SignedIn>
+    </Screen>
+  );
+}

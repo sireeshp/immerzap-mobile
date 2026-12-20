@@ -41,6 +41,13 @@ export default function AccountScreen() {
         <>
           <Card icon="person" title={user?.displayName || user?.email || 'Signed in'} detail={`${tier.toUpperCase()} plan`} />
           <Card icon="person-outline" title="My profile" onPress={() => go('/people/me')} />
+          <Card icon="face" title="Profile picture" onPress={() => go('/account/avatar')} />
+          <Card icon="alternate-email" title="Email and phone" onPress={() => go('/account/details')} />
+          <Card icon="tune" title="My interests" onPress={() => go('/welcome?step=preferences')} />
+          <Card icon="checkroom" title="Wardrobe" onPress={() => go('/wardrobe')} />
+          <Card icon="stadium" title="My stadium" onPress={() => go('/stadium')} />
+          <Card icon="payments" title="Earnings" onPress={() => go('/account/earnings')} />
+          {features.social ? <Card icon="group" title="Friends online" onPress={() => go('/social/friends')} /> : null}
           {features.social ? <Card icon="mail" title="Messages" onPress={() => go('/social/messages')} /> : null}
           <Card icon="history" title="History and favourites" onPress={() => go('/people/history')} />
           <Card icon="account-balance-wallet" title="Wallet" onPress={() => go('/people/wallet')} />

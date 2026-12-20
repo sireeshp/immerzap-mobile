@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { api } from '@/api/http';
 import { queryClient } from '@/api/queryClient';
-import { endLocalSession, forgetResponses, getSession, startSession, updateUser, type User } from '@/state/session';
+import { endLocalSession, forgetResponses, getSession, startSession, updateTokens, updateUser, type User } from '@/state/session';
 
 interface AuthResponse { token: string; userToken?: string; user: User }
 
@@ -73,6 +73,18 @@ export async function signOut() {
   // Best effort: the tokens are dropped here even if the server cannot be reached.
   await api('/auth/signout', { method: 'POST' }).catch(() => undefined);
   await endLocalSession();
+}
+
+let renewed = 0;
+
+/** Swaps the token for a fresh one, at most once a day, so a phone in use stays signed in. */
+export async function renewSignIn() {
+  const { token } = getSession();
+  if (!token || Date.now() - renewed < 24 * 60 * 60 * 1000) return;
+  const fresh = await api<{ token: string; userToken?: string }>('/auth/refresh', { method: 'POST' });
+  if (getSession().token !== token) return;
+  renewed = Date.now();
+  await updateTokens(fresh.token, fresh.userToken ?? null);
 }
 
 /** Re-reads the account (plan, age check). A signed-out device gets 401 here. */

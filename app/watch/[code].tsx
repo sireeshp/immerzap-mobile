@@ -8,9 +8,12 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useContentDetail } from '@/api/client';
-import { requireSignIn, useLeaveIfDisabled } from '@/components/ui';
+import { go, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { PlayerFlat } from '@/player/PlayerFlat';
+import { useTimeUp } from '@/api/access';
+import { PlayDrawer } from '@/play/PlayDrawer';
+import { useFeatures } from '@/api/client';
 import { PlayerImmersive, type ImmersiveEvent } from '@/player/PlayerImmersive';
 import { resolvePlayer } from '@/player/resolvePlayer';
 import { watch, type Membership, type PartyState } from '@/watch/watchApi';
@@ -40,6 +43,8 @@ export default function PartyScreen() {
   const [text, setText] = useState('');
   const [callUrl, setCallUrl] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const timeUp = useTimeUp();
+  const hostOn = useFeatures().match_host;
   const endsAt = useRef(0);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -151,12 +156,19 @@ export default function PartyScreen() {
           <Pressable style={styles.chip} onPress={() => Share.share({ message: `Watch with me on Immerzap. Code: ${code}` })}>
             <Text style={styles.chipText}>INVITE</Text>
           </Pressable>
+          {hostOn ? (
+            <Pressable style={styles.chip} onPress={() => go(`/host?watchCode=${encodeURIComponent(code)}`)}>
+              <Text style={styles.chipText}>HOST</Text>
+            </Pressable>
+          ) : null}
           <Pressable style={styles.chip} onPress={leave}>
             <Text style={styles.chipText}>LEAVE</Text>
           </Pressable>
         </View>
 
-        {info?.primaryUrl ? (
+        {timeUp ? (
+          <Text style={[styles.muted, styles.pad]}>Today’s watch time is used up.</Text>
+        ) : info?.primaryUrl ? (
           IMMERSIVE.includes(mode) ? (
             <PlayerImmersive
               info={info} uri={info.primaryUrl} mode={mode as never}
@@ -313,6 +325,8 @@ export default function PartyScreen() {
             </Text>
           ))}
         </ScrollView>
+
+        {party?.contentId ? <PlayDrawer key={party.contentId} contentId={party.contentId} /> : null}
 
         <View style={styles.composer}>
           <TextInput

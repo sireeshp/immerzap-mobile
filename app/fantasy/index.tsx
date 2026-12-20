@@ -55,7 +55,7 @@ export default function FantasyScreen() {
   useLeaveIfDisabled(matches.error);
 
   return (
-    <Screen title="Fantasy" demo={matches.data?.items.some(m => m.simulated)}>
+    <Screen title="Fantasy" chips={matches.data?.items.some(m => m.simulated)}>
       {server?.description ? null : <Muted>Free to play. Pick eleven players before the match starts.</Muted>}
       {matches.data && !matches.data.items.length ? <Empty>No matches open right now.</Empty> : null}
       {matches.isLoading ? <Loading /> : null}

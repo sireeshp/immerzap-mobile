@@ -5,10 +5,11 @@ export interface Selection { selectionId: string; label: string; odds: number }
 export interface Market { marketKey: string; name: string; suspended: boolean; selections: Selection[] }
 export interface Match {
   matchId: string; sport: string; league: string; home: string; away: string;
-  status: 'pre' | 'live' | 'finished'; startsInSeconds?: number; score?: { home: number; away: number };
+  status: 'pre' | 'live' | 'finished'; startsInSeconds?: number; simulated?: boolean; score?: { home: number; away: number };
   clock?: string | null; lastEvent?: string | null; suspended?: boolean; refreshSec?: number; markets?: Market[];
 }
-export interface Account { balanceMinorUnits: number; currency: string; simulated?: boolean }
+export interface Limits { minStake?: number; maxStake?: number; maxSelections?: number }
+export interface Account extends Limits { balanceMinorUnits: number; currency: string; simulated?: boolean }
 export interface Bet {
   betId: string; status: string; type: string; stakeMinorUnits: number; odds: number;
   potentialReturnMinorUnits: number; returnMinorUnits: number; currency: string; cashOutMinorUnits?: number | null;

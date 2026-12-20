@@ -7,7 +7,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Body, Button, Chip, Field, Muted, Wrap } from '@/components/ui';
 import { colors, radius } from '@/theme/tokens';
 import { card, label, namer, type Room } from './api';
-import { ChaseBoard, HuntPicture, Picture, POSITIONS } from './Board';
+import { ChaseBoard, Picture } from './Board';
+import { aimAt, waveDetector } from './gesture';
+import { DragAim, LookAround, SwipePad, Tiles, type Look } from './Touch';
 
 type Send = (move: Record<string, unknown>) => void;
 interface Props { room: Room; me: string; send: Send; busy: boolean }
@@ -21,10 +23,7 @@ function Pick<T extends string | number>({ items, value, onPick, name = String }
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
-/** "Somewhere behind, up high" in terms of the flat picture. */
-const flatClue = (clue: string) => clue.replace('behind', 'near the left or right edge').replace('to your right', 'on the right')
-  .replace('to your left', 'on the left').replace('ahead', 'in the middle').replace('up high', 'near the top')
-  .replace('down low', 'near the bottom').replace('at eye level', 'halfway up');
+const clueWords = (clue: string) => clue.charAt(0).toUpperCase() + clue.slice(1);
 
 /** One choice sent the moment it is tapped. */
 function Options({ options, send, busy, field = 'option', values }: {
@@ -37,17 +36,64 @@ function Options({ options, send, busy, field = 'option', values }: {
   );
 }
 
+/** Flick or drag; the tapped target below does the same without a gesture. */
+function Skill({ game, sport, send, busy }: { game: string; sport: string; send: Send; busy: boolean }) {
+  const [taps, setTaps] = useState(false);
+  return (
+    <>
+      {taps ? <Shoot sport={sport} send={send} busy={busy} />
+        : game === 'darts' ? <DragAim busy={busy} onThrow={send} /> : <SwipePad sport={sport} busy={busy} onShot={send} />}
+      <Button secondary label={taps ? 'USE GESTURES' : 'USE TAPS INSTEAD'} onPress={() => setTaps(!taps)} />
+    </>
+  );
+}
+
+/**
+ * Look where asked and nowhere else. `turned` is all the turning done, which is
+ * how the server knows whether the lure worked.
+ */
+function Turn({ kind, yaw, send, busy }: { kind: string; yaw: number; send: Send; busy: boolean }) {
+  const [view, setView] = useState<Look>({ yaw: 0, pitch: 0 });
+  const turned = useRef(0);
+  const last = useRef(0);
+  const look = (next: Look) => {
+    turned.current = Math.min(360, turned.current + Math.abs(next.yaw - last.current) % 360);
+    last.current = next.yaw;
+    setView({ yaw: next.yaw, pitch: 0 });
+  };
+  return (
+    <>
+      <Body>{kind === 'look' ? 'Turn to the light' : kind === 'lure' ? 'Something at the edge… stay where you are' : 'Stay where you are'}</Body>
+      <LookAround label="Room around you" view={view} onView={look} light={kind === 'look' ? yaw : undefined} />
+      <Button label={kind === 'look' ? 'I AM LOOKING AT IT' : 'I AM STAYING'} busy={busy}
+        onPress={() => send({ yaw: view.yaw, turned: Math.round(turned.current) })} />
+    </>
+  );
+}
+
+/** Look around, then touch where the thing is hiding. */
+function Hunt({ send, busy }: { send: Send; busy: boolean }) {
+  const [view, setView] = useState<Look>({ yaw: 0, pitch: 0 });
+  const [at, setAt] = useState<Look>();
+  return (
+    <>
+      <LookAround label="Picture to search" view={view} onView={setView} onPick={setAt} picked={at} />
+      <Button secondary label="MARK THE CENTRE" onPress={() => setAt(view)} />
+      <Button label="SEND" busy={busy} disabled={!at} onPress={() => send({ ...at })} />
+    </>
+  );
+}
+
 /** Tap the target to aim: x and y run from -100 to 100. */
 function Shoot({ sport, send, busy }: { sport: string; send: Send; busy: boolean }) {
   const [aim, setAim] = useState<{ x: number; y: number }>();
   const [power, setPower] = useState(70);
   const [size, setSize] = useState(1);
-  const clamp = (n: number) => Math.max(-100, Math.min(100, Math.round(n)));
   return (
     <>
       <Muted>{sport === 'bowling' ? 'Tap left or right of the middle to aim.' : 'Tap the target to aim.'}</Muted>
       <Pressable accessibilityLabel="Target" style={styles.target} onLayout={e => setSize(e.nativeEvent.layout.width || 1)}
-        onPress={e => setAim({ x: clamp((e.nativeEvent.locationX / size) * 200 - 100), y: clamp(100 - (e.nativeEvent.locationY / size) * 200) })}>
+        onPress={e => setAim(aimAt(e.nativeEvent.locationX, e.nativeEvent.locationY, size))}>
         <View pointerEvents="none" style={styles.cross} />
         {aim ? <View pointerEvents="none" style={[styles.dot, { left: `${(aim.x + 100) / 2}%`, top: `${(100 - aim.y) / 2}%` }]} /> : null}
       </Pressable>
@@ -81,7 +127,24 @@ function Lightstick({ beats, send }: { beats: number[]; send: Send }) {
     if (Math.abs(off) <= 1000 && !offsets.current.has(nearest)) offsets.current.set(nearest, off);
   };
 
-  if (!running) return <Button label="START THE BEAT" onPress={start} />;
+  // A sharp wave of the phone counts the same as a tap.
+  const waveRef = useRef(wave);
+  waveRef.current = wave;
+  useEffect(() => {
+    if (!running) return;
+    let sub: { remove: () => void } | undefined;
+    let gone = false;
+    const jolted = waveDetector();
+    (async () => {
+      const { Accelerometer } = require('expo-sensors') as typeof import('expo-sensors');
+      if (gone || !(await Accelerometer.isAvailableAsync())) return;
+      Accelerometer.setUpdateInterval(50);
+      sub = Accelerometer.addListener(g => { if (jolted(g, Date.now())) waveRef.current(); });
+    })().catch(() => undefined);
+    return () => { gone = true; sub?.remove(); };
+  }, [running]);
+
+  if (!running) return <><Muted>Tap, or wave the phone, on each flash.</Muted><Button label="START THE BEAT" onPress={start} /></>;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Wave" onPressIn={wave} style={[styles.pad, lit && styles.padLit]}>
       <Body>WAVE</Body>
@@ -185,20 +248,7 @@ export function Moves({ room, me, send, busy }: Props) {
         </>
       );
     case 'dont_turn_around':
-      return (
-        <>
-          <Body>{p.kind === 'look' ? 'Tap the light' : p.kind === 'lure' ? 'Something at the edge… stay in the middle' : 'Stay in the middle'}</Body>
-          <View style={styles.strip}>
-            {[-90, -45, 0, 45, 90].map(yaw => (
-              <Pressable key={yaw} accessibilityRole="button" disabled={busy} onPress={() => send({ yaw, turned: Math.abs(yaw) })}
-                accessibilityLabel={`${yaw === 0 ? 'Middle' : yaw < 0 ? 'Left' : 'Right'}${p.kind === 'look' && p.yaw === yaw ? ', light' : ''}`}
-                style={[styles.spot, p.kind === 'look' && p.yaw === yaw && styles.tileOn]}>
-                <Body>{p.kind === 'look' && p.yaw === yaw ? '✦' : yaw === 0 ? '●' : '·'}</Body>
-              </Pressable>
-            ))}
-          </View>
-        </>
-      );
+      return <Turn kind={p.kind} yaw={p.yaw} send={send} busy={busy} />;
     case 'territory_clash':
       return (
         <>
@@ -317,9 +367,15 @@ export function Moves({ room, me, send, busy }: Props) {
           <Button label="BINGO!" busy={busy} onPress={() => send({ claim: 'bingo' })} />
         </>
       );
+    case 'gaze_predict':
+      return (
+        <>
+          <Body>{p.question}</Body>
+          <Tiles options={p.options} busy={busy} onPick={pick => send({ pick })} />
+        </>
+      );
     case 'next_event_prediction':
     case 'cricket_over_challenge':
-    case 'gaze_predict':
       return (
         <>
           <Body>{p.question}</Body>
@@ -329,15 +385,14 @@ export function Moves({ room, me, send, busy }: Props) {
     case 'penalty_shootout':
     case 'darts':
     case 'seated_bowling':
-      return <Shoot sport={p.sport} send={send} busy={busy} />;
+      return <Skill game={room.gameId} sport={p.sport} send={send} busy={busy} />;
     case 'concert_lightstick':
       return <Lightstick beats={p.beatsMs} send={send} />;
     case 'scavenger_hunt_360':
       return (
         <>
-          <Body>Find the {p.find}. {flatClue(p.clue)}.</Body>
-          <HuntPicture onPick={(yaw, pitch) => { setA(yaw); setB(pitch); }} />
-          {submit({ yaw: a, pitch: b }, a !== undefined)}
+          <Body>Find the {p.find}. {clueWords(p.clue)}.</Body>
+          <Hunt send={send} busy={busy} />
         </>
       );
     case 'horse_racing_lounge':
