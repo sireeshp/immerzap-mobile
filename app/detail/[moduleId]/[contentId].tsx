@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import {
   Alert,
   Pressable,
@@ -9,7 +9,7 @@ import {
   View,
   Platform,
 } from 'react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
@@ -35,12 +35,16 @@ import { useCues } from '@/player/captions';
 import { DubPicker, type Dub } from '@/player/Dubbing';
 import { LiveCaptions } from '@/player/LiveCaptions';
 import { useProgressSaver } from '@/watch/progress';
+import { useAudience } from '@/watch/audience';
+import { lockFor } from '@/components/access';
+import { AdCard, EndPanel, SponsorLine } from '@/components/Placements';
+import { Watched } from '@/analytics/attention';
 import type { ImmersiveEvent } from '@/player/PlayerImmersive';
 import { hasImmersive } from '@/player/resolvePlayer';
 import { useSession, tierMeets } from '@/state/session';
 import { track } from '@/analytics/tracker';
 import { api } from '@/api/http';
-import { watch } from '@/watch/watchApi';
+import { startParty } from '@/watch/start';
 import {
   accentForContent,
   colors,
@@ -98,7 +102,7 @@ export default function DetailScreen() {
         <ErrorState error={error} onRetry={refetch} />
       ) : data?.item ? (
         <>
-          <View style={{ flex: 1 }}><DetailBody data={data} /></View>
+          <View style={{ flex: 1 }}><DetailBody data={data} refresh={() => refetch()} /></View>
           {data.item.contentId ? <PlayDrawer key={data.item.contentId} contentId={data.item.contentId} startOpen={play === '1'} /> : null}
         </>
       ) : (
@@ -154,8 +158,10 @@ const PANEL_FEATURE: Record<string, string> = { betting: 'betting', fantasy: 'fa
 
 function DetailBody({
   data,
+  refresh,
 }: {
   data: NonNullable<ReturnType<typeof useContentDetail>['data']>;
+  refresh: () => void;
 }) {
   const item = data.item!;
   const info: ContentInfo = item.info ?? {};
@@ -171,7 +177,7 @@ function DetailBody({
   });
   const duration = fmtDuration(info.durationSec);
 
-  const locked = !!info.isLocked && !tierMeets(session.tier, info.requiredTier);
+  const tierLocked = !!info.isLocked && !tierMeets(session.tier, info.requiredTier);
   const hasUpsell = !!data.premiumUpsell?.enabled;
 
   // Quality selection: pick highest by default, allow override.
@@ -184,9 +190,12 @@ function DetailBody({
   const remoteUri = activeQuality?.url || info.primaryUrl || '';
   const localUri = useLocalUri(item.contentId ?? '');
   const videoUri = localUri ?? remoteUri;
-  // VOD mp4 only: no live streams, locked or DRM content.
+  // The server's own refusal of a paid video says more than the card's plan does.
+  const refusal = lockFor(info.access ?? activeQuality?.access);
+  const locked = tierLocked || !!refusal;
+  // VOD mp4 only: no live streams, locked, DRM or protected (paid) content.
   const canDownload =
-    !!item.contentId && !info.isLive && !locked && !info.isDrm && /\.mp4(\?|$)/i.test(remoteUri);
+    !!item.contentId && !info.isLive && !locked && !info.isDrm && !info.access?.protected && !activeQuality?.access?.protected && /\.mp4(\?|$)/i.test(remoteUri);
 
   const timeUp = useTimeUp();
 
@@ -207,6 +216,12 @@ function DetailBody({
   const [adState, setAdState] = useState<{ kind: 'idle' | 'preroll' | 'content' | 'postroll' }>(
     { kind: 'idle' },
   );
+  // How far into the advert on screen, for its skip button.
+  const [adAt, setAdAt] = useState(0);
+  useEffect(() => setAdAt(0), [adState.kind]);
+  // For the pause advert and the end card.
+  const [paused, setPaused] = useState(false);
+  const [finished, setFinished] = useState(false);
   // Playback gate
   const [isPlaying, setIsPlaying] = useState(false);
   const upsellRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -215,10 +230,30 @@ function DetailBody({
   // A drag on the 360° video looks around; it must not scroll the page too.
   const [dragging, setDragging] = useState(false);
 
+  // Counted as watching only while the video itself is on screen, never an advert.
+  const audience = useAudience(isPlaying && !timeUp && adState.kind === 'content' ? item.contentId : undefined);
+
   function showUpgrade() {
+    if (refusal) {
+      if (refusal.path) router.push(refusal.path as Href);
+      return;
+    }
     if (hasUpsell) scrollRef.current?.scrollTo({ y: upsellYRef.current, animated: true });
     else go('/account/plans');
   }
+
+  // Signing in or changing plan changes what the server will hand over.
+  const viewer = `${session.signedIn}:${session.tier}`;
+  const seenAs = useRef(viewer);
+  useEffect(() => {
+    if (seenAs.current === viewer) return;
+    seenAs.current = viewer;
+    refresh();
+  }, [viewer]);
+  // Back from plans or passes: ask again.
+  const refused = useRef(false);
+  refused.current = !!refusal;
+  useFocusEffect(useCallback(() => { if (refused.current) refresh(); }, []));
 
   // Opened from "continue watching": play straight away.
   useEffect(() => {
@@ -264,9 +299,14 @@ function DetailBody({
       setAdState({ kind: 'content' });
     }
     setIsPlaying(true);
+    setFinished(false);
+    setPaused(false);
   }
 
   function onPlayerEvent(e: ImmersiveEvent) {
+    if (adState.kind === 'content') audience(e);
+    if (adState.kind === 'content' && (e.kind === 'pause' || e.kind === 'play')) setPaused(e.kind === 'pause');
+    else if (e.kind === 'progress') setAdAt(Math.floor(e.current));
     if (e.kind === 'progress' && adState.kind === 'content') {
       startAt.current = e.current;
       keepProgress(e.current, e.duration);
@@ -318,11 +358,13 @@ function DetailBody({
         } else {
           setAdState({ kind: 'idle' });
           setIsPlaying(false);
+          setFinished(true);
         }
       } else if (adState.kind === 'postroll') {
         track({ type: 'ad_complete', contentId: item.contentId, meta: { slot: 'postroll' } });
         setAdState({ kind: 'idle' });
         setIsPlaying(false);
+        setFinished(true);
       }
     }
     if (e.kind === 'enter_vr') {
@@ -338,6 +380,15 @@ function DetailBody({
         meta: { source: 'hotspot', label: e.label, url: e.url },
       });
     }
+  }
+
+  function skipAd() {
+    if (adState.kind !== 'preroll' && adState.kind !== 'postroll') return;
+    track({ type: 'ad_skip', contentId: item.contentId, meta: { slot: adState.kind, atSec: adAt } });
+    if (adState.kind === 'preroll') return setAdState({ kind: 'content' });
+    setAdState({ kind: 'idle' });
+    setIsPlaying(false);
+    setFinished(true);
   }
 
   // The active video URI changes when ad is playing
@@ -367,8 +418,9 @@ function DetailBody({
       ) : isPlaying && activeVideoUri ? (
         <View>
           {(adState.kind === 'preroll' || adState.kind === 'postroll') && (
-            <AdBanner slot={data.adSchedule?.[adState.kind]} />
+            <AdBanner slot={data.adSchedule?.[adState.kind]} at={adAt} onSkip={skipAd} />
           )}
+          <Watched surface="content" id={adState.kind === 'content' ? item.contentId : undefined} contentId={item.contentId} title={info.title}>
           <PlayerHost
             key={adState.kind}
             info={playerInfo}
@@ -381,6 +433,11 @@ function DetailBody({
             dubUrl={adState.kind === 'content' && canDub ? dub?.url : undefined}
             muted={adState.kind === 'content' && liveDub}
           />
+          </Watched>
+          {adState.kind === 'content' && paused && data.pauseAd
+            ? <AdCard ad={data.pauseAd} spot="pause" contentId={item.contentId} onClose={() => setPaused(false)} />
+            : adState.kind === 'content' && data.bannerAd ? <AdCard ad={data.bannerAd} spot="companion" contentId={item.contentId} /> : null}
+          {adState.kind === 'content' && data.sponsor ? <SponsorLine sponsor={data.sponsor} contentId={item.contentId} /> : null}
           {!!item.contentId && info.isLive && adState.kind === 'content' && (
             <LiveCaptions streamId={item.contentId} onDubbing={setLiveDub} />
           )}
@@ -404,6 +461,8 @@ function DetailBody({
             />
           )}
         </View>
+      ) : finished && data.endCard ? (
+        <EndPanel card={data.endCard} contentId={item.contentId} onReplay={startPlayback} />
       ) : (
         <PosterHero
           posterUrl={info.posterUrl || info.thumbnailUrl}
@@ -445,12 +504,13 @@ function DetailBody({
           <Text style={styles.description}>{info.description}</Text>
         ) : null}
 
-        {locked && <LockBanner requiredTier={info.requiredTier} reason={info.lockReason} />}
+        {locked && <LockBanner requiredTier={info.requiredTier} reason={refusal?.message ?? info.lockReason} />}
 
         <ActionRow
           item={item}
           accent={accent}
           locked={locked}
+          lockLabel={refusal?.label}
           onPlay={startPlayback}
           onUnlock={showUpgrade}
         />
@@ -491,7 +551,9 @@ function DetailBody({
             .filter(p => features[PANEL_FEATURE[(p.panelType ?? '').toLowerCase()]] !== false)
             .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))
             .map((panel, i) => (
-              <ContextPanelView key={`${panel.panelId}-${i}`} panel={panel} />
+              <Watched key={`${panel.panelId}-${i}`} surface="panel" id={panel.panelId} contentId={item.contentId} title={panel.title}>
+                <ContextPanelView panel={panel} />
+              </Watched>
             ))}
         </View>
       )}
@@ -595,12 +657,14 @@ function ActionRow({
   item,
   accent,
   locked,
+  lockLabel,
   onPlay,
   onUnlock,
 }: {
   item: ContentItem;
   accent: string;
   locked: boolean;
+  lockLabel?: string;
   onPlay: () => void;
   onUnlock: () => void;
 }) {
@@ -615,7 +679,7 @@ function ActionRow({
     <View style={styles.actionRow}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={locked ? 'Unlock' : 'Watch now'}
+        accessibilityLabel={locked ? lockLabel ?? 'Unlock' : 'Watch now'}
         style={[styles.primaryAction, { backgroundColor: locked ? colors.locked : accent }]}
         onPress={locked ? onUnlock : onPlay}
       >
@@ -624,7 +688,7 @@ function ActionRow({
           size={22}
           color={colors.textInverse}
         />
-        <Text style={styles.primaryActionText}>{locked ? 'UNLOCK' : 'WATCH NOW'}</Text>
+        <Text style={styles.primaryActionText}>{locked ? lockLabel ?? 'UNLOCK' : 'WATCH NOW'}</Text>
       </Pressable>
 
       <View style={styles.secondaryActions}>
@@ -635,10 +699,7 @@ function ActionRow({
             sublabel="with friends"
             onPress={() => {
               if (!requireSignIn(signedIn)) return;
-              watch
-                .create(item.contentId!, item.moduleId!, info.title ?? '', user?.displayName)
-                .then(code => router.push(`/watch/${code}` as never))
-                .catch(e => Alert.alert('Watch together', e.message));
+              startParty(item.contentId!, item.moduleId!, info.title ?? '', user?.displayName);
             }}
           />
         )}
@@ -740,18 +801,22 @@ function QualityPicker({
   );
 }
 
-function AdBanner({ slot }: { slot?: AdVideoSlot }) {
+function AdBanner({ slot, at, onSkip }: { slot?: AdVideoSlot; at: number; onSkip: () => void }) {
   if (!slot) return null;
   const c = slot.creative;
+  const wait = Math.max(0, Math.ceil((slot.skipAfterSec ?? 5) - at));
   return (
     <View style={styles.adBanner}>
       <MaterialIcons name="info-outline" size={14} color={colors.textInverse} />
       <Text style={styles.adBannerText}>
         AD · {c?.advertiserName ?? 'Sponsor'}
-        {slot.skippable && slot.skipAfterSec
-          ? `  ·  skippable in ${slot.skipAfterSec}s`
-          : ''}
+        {slot.skippable && wait ? `  ·  skip in ${wait}s` : ''}
       </Text>
+      {slot.skippable && !wait ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Skip advert" onPress={onSkip} hitSlop={12} style={styles.skip}>
+          <Text style={styles.adBannerText}>SKIP AD ›</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -1104,6 +1169,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.md,
     borderTopRightRadius: radius.md,
   },
+  skip: { marginLeft: 'auto' },
   adBannerText: { color: colors.textInverse, fontSize: sizes.xs, ...typography.eyebrow },
 
   brandStrip: { marginTop: spacing.xl },

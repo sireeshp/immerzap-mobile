@@ -40,11 +40,15 @@ function Pitch({ board, onTap }: { board: Board; onTap?: (x: number, y: number) 
   );
 }
 
+const drawnAt = ({ videoSec = 0 }: { videoSec?: number }) => !videoSec ? 'It shows on the video above.'
+  : `Drawn at ${Math.floor(videoSec / 60)}:${String(Math.floor(videoSec % 60)).padStart(2, '0')}. It shows on the video above around that moment.`;
+
 export function SharedScreen({ shared }: { shared: Shared }) {
   return (
     <View style={styles.box}>
       <Text style={styles.by}>{shared.title} · shared by {shared.sharedBy}</Text>
-      {shared.kind === 'board' ? <Pitch board={(shared.data ?? {}) as Board} />
+      {shared.kind === 'overlay' ? <Text style={styles.by}>{drawnAt(shared.data as { videoSec?: number })}</Text>
+        : shared.kind === 'board' ? <Pitch board={(shared.data ?? {}) as Board} />
         : <ContextPanelView panel={{ panelId: 'shared', panelType: PANELS[shared.kind], title: shared.title, payload: shared.data as never }} />}
     </View>
   );

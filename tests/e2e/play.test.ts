@@ -84,17 +84,27 @@ it('places a sports bet within the account limits and lists it', async () => {
   expect(account).toEqual(expect.objectContaining({ minStake: 100, maxStake: 500_000, maxSelections: 8 }));
   const { items } = await api<any>('/betting/matches');
   // A simulated match pauses its markets at moments of play: take the first with one open.
-  let market: any;
-  for (const { matchId } of items.filter((m: any) => m.status !== 'finished')) {
-    market = (await api<any>(`/betting/matches/${matchId}`)).markets.find((m: any) => !m.suspended);
-    if (market) break;
-  }
-  const pick = market.selections[0];
-  const bet = (stakeMinorUnits: number, key: string) => api<any>('/betting/bets', {
-    body: { selections: [{ selectionId: pick.selectionId, odds: pick.odds }], stakeMinorUnits, idempotencyKey: key },
-  });
+  const open = async () => {
+    for (const { matchId } of items.filter((m: any) => m.status !== 'finished')) {
+      const market = (await api<any>(`/betting/matches/${matchId}`)).markets.find((m: any) => !m.suspended);
+      if (market) return market.selections[0];
+    }
+    throw new Error('no open market');
+  };
+  const bet = async (stakeMinorUnits: number, key: string) => {
+    const pick = await open();
+    return api<any>('/betting/bets', { body: { selections: [{ selectionId: pick.selectionId, odds: pick.odds }], stakeMinorUnits, idempotencyKey: key } });
+  };
   expect((await refused(bet(1, 'key-too-small'))).status).toBeGreaterThanOrEqual(400);
-  await bet(account.minStake, `key-${Date.now()}`);
+  // The odds move with play: one that changed between reading and betting is read again.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await bet(account.minStake, `key-${Date.now()}`);
+      break;
+    } catch (e) {
+      if (attempt === 5 || (e as { status?: number }).status !== 409) throw e;
+    }
+  }
   expect((await api<any>('/betting/bets')).items.length).toBeGreaterThan(0);
 }, 60_000);
 

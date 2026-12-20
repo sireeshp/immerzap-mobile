@@ -68,6 +68,9 @@ export default function AccountScreen() {
           <Card icon="devices" title="Signed-in devices" onPress={() => go('/account/devices')} />
           <Card icon="verified-user" title="Identity check" detail={user?.age_verified ? 'Verified adult' : null} onPress={() => go('/account/verify')} />
           <Card icon="confirmation-number" title="My passes" onPress={() => go('/passes')} />
+          {features.shop !== false ? <Card icon="redeem" title="Claim a coupon drop" detail="Enter a drop code or link" onPress={() => go('/shop/coupons')} /> : null}
+          <Card icon="home" title="Proof of address" onPress={() => go('/account/address')} />
+          <Card icon="place" title="Confirm your location" onPress={() => go('/account/location')} />
           <Button
             secondary label="SIGN OUT" busy={busy}
             onPress={() => { setBusy(true); signOut().finally(() => setBusy(false)); }}

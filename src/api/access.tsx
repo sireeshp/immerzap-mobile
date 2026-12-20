@@ -1,4 +1,5 @@
 /** What this person may see and use (`GET /app/access`). The server decides; the app only follows. */
+import { LocationAck } from '@/components/LocationAck';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Muted, Remedy } from '@/components/ui';
 import { refreshGeo, useGeoPermission } from './geo';
@@ -57,6 +58,8 @@ export function AccessNotice({ feature }: { feature: string }) {
         </>
       ) : null}
       {lost ? <Remedy reason={access.reason} /> : null}
+      {/* Before real money, the region is confirmed once. */}
+      {access?.money && access.show ? <LocationAck quiet /> : null}
       {/* Real money also depends on where the phone itself is. */}
       {!lost && access?.money && (location === 'ask' || location === 'blocked') ? (
         <>

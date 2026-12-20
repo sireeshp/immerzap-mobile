@@ -18,6 +18,7 @@ import { WebView as RNWebView, type WebViewMessageEvent } from 'react-native-web
 const WebView = RNWebView as unknown as React.ComponentType<React.ComponentProps<typeof RNWebView> & { ref?: React.Ref<RNWebView> }>;
 import * as WebBrowser from 'expo-web-browser';
 import { buildImmersiveHtml } from './buildImmersiveHtml';
+import { sphereDrawingScript, type Drawing } from './sphereDrawing';
 import type { TileSet } from './tiles';
 import { savedLookMode, saveLookMode, type LookMode } from './lookMode';
 import type { PlayerKind } from './resolvePlayer';
@@ -52,9 +53,13 @@ interface Props {
   tiles?: TileSet;
   /** True while a finger is on the video, so the page behind can stop scrolling. */
   onTouching?: (touching: boolean) => void;
+  /** Lines to show on the video (360° only). */
+  drawing?: Drawing;
+  /** Set to let a finger draw; gets each line as it is finished. */
+  onStroke?: (points: { x: number; y: number }[]) => void;
 }
 
-export function PlayerImmersive({ info, uri: fullUri, mode, height, onEvent, sync, startAt, tiles, onTouching }: Props) {
+export function PlayerImmersive({ info, uri: fullUri, mode, height, onEvent, sync, startAt, tiles, onTouching, drawing, onStroke }: Props) {
   const ref = useRef<RNWebView>(null);
   // If tiled playback fails on this phone, the full video plays instead.
   const [failed, setFailed] = useState<TileSet>();
@@ -122,10 +127,20 @@ export function PlayerImmersive({ info, uri: fullUri, mode, height, onEvent, syn
     })(); true;`);
   }, [sync?.playing, sync?.positionSec]);
 
+  // Sent again once the page reports the video is there.
+  const [loads, setLoads] = useState(0);
+  const drawn = useRef(false);
+  const inked = JSON.stringify(drawing ?? null);
+  useEffect(() => {
+    if (!drawing && !onStroke && !drawn.current) return;
+    drawn.current = true;
+    ref.current?.injectJavaScript(sphereDrawingScript(drawing ?? {}, !!onStroke));
+  }, [inked, !!onStroke, loads]);
+
   if (!source) return <View style={[styles.wrap, { height }]} />;
 
   function handleMessage(e: WebViewMessageEvent) {
-    let msg: ImmersiveEvent | { kind: 'tiles_failed' } | { kind: 'look'; mode: LookMode } | null = null;
+    let msg: ImmersiveEvent | { kind: 'tiles_failed' } | { kind: 'look'; mode: LookMode } | { kind: 'stroke'; points: { x: number; y: number }[] } | null = null;
     try {
       msg = JSON.parse(e.nativeEvent.data);
     } catch {
@@ -134,6 +149,8 @@ export function PlayerImmersive({ info, uri: fullUri, mode, height, onEvent, syn
     if (!msg) return;
     if (msg.kind === 'tiles_failed') return setFailed(tiles);
     if (msg.kind === 'look') return saveLookMode(msg.mode);
+    if (msg.kind === 'stroke') return onStroke?.(msg.points);
+    if (msg.kind === 'loaded') setLoads(n => n + 1);
     if (msg.kind === 'hotspot' && msg.url) {
       WebBrowser.openBrowserAsync(msg.url).catch(() => undefined);
     }

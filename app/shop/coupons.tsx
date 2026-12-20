@@ -1,10 +1,16 @@
-/** Coupons claimed from drops. `?drop=<id>` claims a new one. */
+/** Coupon drops: the open ones listed, or claimed from a link (`?drop=<id>`), a typed code or a pasted link. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import { useState } from 'react';
 import { api } from '@/api/http';
-import { Button, Card, go, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
+import { Button, Card, Field, go, Heading, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
 import { confirm, day } from '@/shop/api';
+
+/** The drop's id, typed as it is or inside a link. */
+const dropId = (text: string) => /[?&]drop=([^&\s]+)/.exec(text)?.[1] ?? text.trim();
+
+interface Drop { dropId: string; title: string; sponsorName?: string; endsAt?: string; description?: string }
 
 interface Coupon { id: string; label: string; description?: string; code: string; expiresAt?: string; redeemed: boolean }
 
@@ -13,7 +19,12 @@ function Coupons() {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: ['coupons'] });
   const list = useQuery({ queryKey: ['coupons'], queryFn: () => api<{ coupons: Coupon[] }>('/me/coupons') });
-  const claim = useMutation({ mutationFn: () => api(`/xr/drops/${encodeURIComponent(drop!)}/claim`, { method: 'POST' }), onSuccess: refresh });
+  const drops = useQuery({ queryKey: ['drops'], queryFn: () => api<{ items: Drop[] }>('/xr/drops') });
+  const [typed, setTyped] = useState('');
+  const claim = useMutation({
+    mutationFn: (id: string) => api(`/xr/drops/${encodeURIComponent(id)}/claim`, { method: 'POST' }),
+    onSuccess: () => { setTyped(''); return refresh(); },
+  });
   const redeem = useMutation({
     mutationFn: (id: string) => api<{ ok: boolean; productId?: string; url?: string }>(`/me/coupons/${encodeURIComponent(id)}/redeem`, { method: 'POST' }),
     onSuccess: r => {
@@ -25,7 +36,17 @@ function Coupons() {
 
   return (
     <>
-      {drop && !claim.isSuccess ? <Button label="CLAIM THIS DROP" busy={claim.isPending} onPress={() => claim.mutate()} /> : null}
+      {drop && claim.variables !== drop ? <Button label="CLAIM THIS DROP" busy={claim.isPending} onPress={() => claim.mutate(drop)} /> : null}
+      <Field label="Drop code or link" value={typed} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false} />
+      <Button secondary label="CLAIM A DROP" busy={claim.isPending} disabled={!typed.trim()} onPress={() => claim.mutate(dropId(typed))} />
+      {claim.isSuccess ? <Muted>Coupon added.</Muted> : null}
+      {drops.data?.items.length ? <Heading>Open now</Heading> : null}
+      {drops.data?.items.map(d => (
+        <Card key={d.dropId} icon="redeem" title={d.title} detail={[d.sponsorName, d.description, d.endsAt && `Until ${day(d.endsAt)}`].filter(Boolean).join('\n')}>
+          <Button secondary label="CLAIM" busy={claim.isPending && claim.variables === d.dropId} onPress={() => claim.mutate(d.dropId)} />
+        </Card>
+      ))}
+      {drops.data?.items.length ? <Heading>Your coupons</Heading> : null}
       {list.isLoading ? <Loading /> : null}
       <Problem error={list.error ?? claim.error ?? redeem.error} />
       {list.data && !list.data.coupons.length ? <Muted>No coupons yet.</Muted> : null}

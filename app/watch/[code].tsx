@@ -18,8 +18,11 @@ import { useFeatures } from '@/api/client';
 import { PlayerImmersive, type ImmersiveEvent } from '@/player/PlayerImmersive';
 import { resolvePlayer } from '@/player/resolvePlayer';
 import { watch, type Membership, type PartyState } from '@/watch/watchApi';
+import { useAudience } from '@/watch/audience';
+import { lockFor } from '@/components/access';
 import { CallSheet } from '@/watch/CallSheet';
-import { BoardEditor, SHARE_KINDS, SharedScreen } from '@/watch/SharedScreen';
+import { BoardEditor, SHARE_KINDS, SharedScreen, type Line, type Marker } from '@/watch/SharedScreen';
+import { VideoDrawing } from '@/watch/VideoDrawing';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 
 const REACTIONS = [
@@ -35,7 +38,7 @@ const IMMERSIVE = ['sphere360', 'sphere180', 'cubemap', 'stereo_tb', 'stereo_sbs
 export default function PartyScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const { width } = useWindowDimensions();
-  const { signedIn, user } = useSession();
+  const { signedIn, user, tier } = useSession();
   const [me, setMe] = useState<Membership>();
   const [failure, setFailure] = useState<unknown>();
   useLeaveIfDisabled(failure);
@@ -44,6 +47,8 @@ export default function PartyScreen() {
   const [text, setText] = useState('');
   const [callUrl, setCallUrl] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  // Lines being drawn on the video, until they are shared.
+  const [strokes, setStrokes] = useState<Line[]>();
   const timeUp = useTimeUp();
   const hostOn = useFeatures().match_host;
   const endsAt = useRef(0);
@@ -103,8 +108,12 @@ export default function PartyScreen() {
     return () => clearInterval(timer);
   }, [refresh]);
 
-  const { data } = useContentDetail(party?.moduleId, party?.contentId);
+  const { data, refetch } = useContentDetail(party?.moduleId, party?.contentId);
+  // Signing in or changing plan changes what the server will hand over.
+  useEffect(() => { if (party?.contentId) refetch(); }, [signedIn, tier]);
   const info = data?.item?.info;
+  const refusal = lockFor(info?.access);
+  const audience = useAudience(!timeUp && info?.primaryUrl ? party?.contentId : undefined);
 
   function share(playing: boolean, position: number) {
     if (!me || !party?.isHost) return;
@@ -113,6 +122,7 @@ export default function PartyScreen() {
   }
 
   function onPlayerEvent(e: ImmersiveEvent) {
+    audience(e);
     const now = host.current;
     if (e.kind === 'play' || e.kind === 'pause') {
       now.playing = e.kind === 'play';
@@ -142,6 +152,14 @@ export default function PartyScreen() {
     ? { playing: party.playing, positionSec: info?.isLive ? undefined : party.positionSec }
     : undefined;
   const mode = info ? resolvePlayer(info, {}) : 'flat';
+  // Drawings sit on flat video and on 360°; the other shapes have no agreed frame.
+  const space = mode === 'flat' ? 'video' as const : mode === 'sphere360' ? 'sphere' as const : undefined;
+  const shown = party?.sharedScreen?.kind === 'overlay' ? party.sharedScreen.data as { lines?: Line[]; markers?: Marker[]; space?: string; videoSec?: number } : undefined;
+  // Shown within ten seconds of the moment it was drawn on, as the headset does; 0 means always.
+  const onTime = !shown?.videoSec || Math.abs(host.current.position - shown.videoSec) <= 10;
+  const visible = shown && onTime && (shown.space ?? 'video') === space ? shown : undefined;
+  const drawing = strokes ? { lines: strokes } : visible;
+  const onStroke = strokes ? (points: Line['points']) => setStrokes(all => all && [...all, { points }].slice(0, 30)) : undefined;
 
   return (
     <SafeAreaView style={styles.root}>
@@ -169,18 +187,41 @@ export default function PartyScreen() {
 
         {timeUp ? (
           <Text style={[styles.muted, styles.pad]}>Today’s watch time is used up.</Text>
+        ) : refusal ? (
+          <View style={styles.pad}>
+            <Text style={styles.muted}>{refusal.message}</Text>
+            {refusal.path ? (
+              <Pressable style={styles.chip} accessibilityRole="button" onPress={() => go(refusal.path!)}>
+                <Text style={styles.chipText}>{refusal.label}</Text>
+              </Pressable>
+            ) : null}
+          </View>
         ) : info?.primaryUrl ? (
           IMMERSIVE.includes(mode) ? (
             <PlayerImmersive
               info={info} uri={info.primaryUrl} mode={mode as never}
               height={Math.round(((width - 32) * 9) / 16)} onEvent={onPlayerEvent} sync={sync}
+              drawing={space === 'sphere' ? drawing : undefined} onStroke={space === 'sphere' ? onStroke : undefined}
             />
           ) : (
-            <PlayerFlat uri={info.primaryUrl} onEvent={onPlayerEvent} sync={sync} />
+            <PlayerFlat uri={info.primaryUrl} onEvent={onPlayerEvent} sync={sync}
+              overlay={drawing || onStroke ? <VideoDrawing lines={drawing?.lines} markers={strokes ? undefined : visible?.markers} onStroke={onStroke} /> : null} />
           )
         ) : (
           <Text style={[styles.muted, styles.pad]}>Loading the video…</Text>
         )}
+
+        {strokes && me && space ? (
+          <View style={[styles.shareRow, styles.pad]}>
+            <Text style={styles.muted}>Draw on the video with your finger.</Text>
+            <Pressable style={styles.chip} onPress={() => setStrokes(strokes.slice(0, -1))}><Text style={styles.chipText}>UNDO</Text></Pressable>
+            <Pressable style={styles.chip} onPress={() => setStrokes(undefined)}><Text style={styles.chipText}>CANCEL</Text></Pressable>
+            <Pressable style={[styles.chip, !strokes.length && styles.off]} disabled={!strokes.length}
+              onPress={() => act(() => watch.share(code, me, 'overlay', [], strokes, { videoSec: info?.isLive ? 0 : host.current.position, space }).then(() => setStrokes(undefined)))}>
+              <Text style={styles.chipText}>SHARE DRAWING</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {party ? (
           <View style={styles.predict}>
@@ -300,6 +341,11 @@ export default function PartyScreen() {
           {sharing && me ? (
             <>
               <View style={styles.shareRow}>
+                {space && info?.primaryUrl ? (
+                  <Pressable style={styles.chip} onPress={() => { if (requireSignIn(signedIn)) { setStrokes([]); setSharing(false); } }}>
+                    <Text style={styles.chipText}>Draw on the video</Text>
+                  </Pressable>
+                ) : null}
                 {SHARE_KINDS.map(([kind, label]) => (
                   <Pressable key={kind} style={styles.chip} onPress={() => act(() => watch.share(code, me, kind).then(() => setSharing(false)))}>
                     <Text style={styles.chipText}>{label}</Text>

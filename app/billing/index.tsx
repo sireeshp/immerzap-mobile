@@ -1,12 +1,15 @@
 /** Your plan, add-ons, receipts and codes. New plans are bought on the Plans screen. */
+import { useDigitalCheckout } from '@/api/access';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Linking, Platform, Share } from 'react-native';
+import { useState, useEffect } from 'react';
+import { AppState, Linking, Platform, Share } from 'react-native';
 import { api, type Request } from '@/api/http';
 import { refreshAccount } from '@/auth/signIn';
 import { Body, Button, Card, Field, go, Heading, Loading, money, Muted, Problem, Screen, SignedIn } from '@/components/ui';
-import { confirm, day } from '@/shop/api';
+import { confirm, day, openPayment } from '@/shop/api';
 import { useSession } from '@/state/session';
+import { buyProduct } from '@/purchases/store';
+import { useStoreItems } from '@/purchases/useStoreItems';
 
 interface Sub { planId: string; status: string; currentPeriodEnd?: string | null; cancelAtPeriodEnd: boolean; platform?: string | null; addons: string[] }
 interface Addon { addonId: string; name: string; price_minor_units: number; currency: string }
@@ -23,11 +26,23 @@ interface Packs { items: (Addon & { grantsCredits: number })[]; websiteNote: { t
 function Credits() {
   const packs = useQuery({ queryKey: ['credit-packs'], queryFn: () => api<Packs>('/credits/packs') });
   const note = packs.data?.websiteNote;
+  const inStore = useStoreItems('ai_credits');
+  const buy = useMutation({ mutationFn: (sku: string) => buyProduct(sku) });
   if (!packs.data?.items.length && !note) return null;
   return (
     <>
       <Heading>AI credits</Heading>
-      {packs.data?.items.map(p => <Muted key={p.addonId}>{`${p.name}: ${p.grantsCredits} credits · ${money(p.price_minor_units, p.currency || 'USD')}`}</Muted>)}
+      {packs.data?.items.map(p => {
+        const store = inStore(p.addonId);
+        const label = `${p.name}: ${p.grantsCredits} credits · ${store?.price ?? money(p.price_minor_units, p.currency || 'USD')}`;
+        return store ? (
+          <Card key={p.addonId} title={label}>
+            <Button label={`BUY · ${p.grantsCredits} CREDITS`} busy={buy.isPending} onPress={() => buy.mutate(store.sku)} />
+          </Card>
+        ) : <Muted key={p.addonId}>{label}</Muted>;
+      })}
+      {buy.isSuccess ? <Body>Done.</Body> : null}
+      <Problem error={buy.error} />
       {note ? <Button secondary label={note.text.toUpperCase()} onPress={() => Linking.openURL(note.url)} /> : null}
     </>
   );
@@ -68,13 +83,25 @@ function Billing() {
     mutationFn: () => api<{ granted: string }>('/me/bundles/redeem', { body: { code: code.trim() } }),
     onSuccess: () => { setCode(''); client.invalidateQueries({ queryKey: ['my-passes'] }); return changed(); },
   });
+  const checkout = useDigitalCheckout();
+  const buy = useMutation({
+    mutationFn: async (id: string) =>
+      openPayment((await api<{ checkoutUrl?: string }>(`/me/subscription/addons/${encodeURIComponent(id)}?hosted=true`, { method: 'POST' })).checkoutUrl),
+  });
+  const inStore = useStoreItems('addon');
+  const creditsInStore = useStoreItems('ai_credits');
+  const storeBuy = useMutation({ mutationFn: (sku: string) => buyProduct(sku), onSuccess: changed });
+  useEffect(() => {
+    const back = AppState.addEventListener('change', s => { if (s === 'active') changed().catch(() => undefined); });
+    return () => back.remove();
+  }, []);
   const s = sub.data;
   const paid = !!s && s.planId !== 'free';
 
   return (
     <>
       {sub.isLoading ? <Loading /> : null}
-      <Problem error={sub.error ?? addons.error ?? receipts.error ?? act.error} />
+      <Problem error={sub.error ?? addons.error ?? receipts.error ?? act.error ?? buy.error ?? storeBuy.error} />
       {s ? (
         <Card
           icon="workspace-premium" title={`${s.planId.toUpperCase()} plan`}
@@ -94,13 +121,22 @@ function Billing() {
       <Card icon="family-restroom" title="Family" detail="People you share your plan with" onPress={() => go('/billing/family')} />
 
       <Heading>Add-ons</Heading>
-      {addons.data?.items.map(a => (
-        <Card key={a.addonId} title={a.name} detail={money(a.price_minor_units, a.currency)}>
-          {s?.addons.includes(a.addonId) ? (
-            <Button secondary label="REMOVE" busy={act.isPending} onPress={() => confirm(`Remove ${a.name}?`, 'You lose it straight away.', () => act.mutate({ path: `/me/subscription/addons/${encodeURIComponent(a.addonId)}`, method: 'DELETE' }))} />
-          ) : <Muted>Not sold in the app yet.</Muted>}
-        </Card>
-      ))}
+      {addons.data?.items.filter(a => !creditsInStore(a.addonId)).map(a => {
+        const store = inStore(a.addonId);
+        return (
+          <Card key={a.addonId} title={a.name} detail={store?.price ?? money(a.price_minor_units, a.currency)}>
+            {s?.addons.includes(a.addonId) ? (
+              <Button secondary label="REMOVE" busy={act.isPending} onPress={() => confirm(`Remove ${a.name}?`, 'You lose it straight away.', () => act.mutate({ path: `/me/subscription/addons/${encodeURIComponent(a.addonId)}`, method: 'DELETE' }))} />
+            ) : (
+              <>
+                {store ? <Button label={`BUY · ${a.name.toUpperCase()}`} busy={storeBuy.isPending} onPress={() => storeBuy.mutate(store.sku)} /> : null}
+                {checkout ? <Button secondary={!!store} label={store ? 'BUY ON THE WEB' : `BUY · ${a.name.toUpperCase()}`} busy={buy.isPending} onPress={() => buy.mutate(a.addonId)} />
+                  : store ? null : <Muted>Not sold in the app yet.</Muted>}
+              </>
+            )}
+          </Card>
+        );
+      })}
 
       <Credits />
       <Phygital />

@@ -1,4 +1,4 @@
-/** Plans, creator channels and wallet money bought through the App Store or Google Play, delivered only once the server accepts them. */
+/** Plans, creator channels, passes, add-ons, AI credits and wallet money bought through the App Store or Google Play, delivered only once the server accepts them. */
 import * as SecureStore from 'expo-secure-store';
 import {
   fetchProducts, finishTransaction, getAvailablePurchases, getPendingTransactionsIOS, getReceiptDataIOS, initConnection,
@@ -25,11 +25,14 @@ export async function loadStorePlans(): Promise<StorePlan[]> {
   });
 }
 
-/** Wallet packs the server sells through this store. Empty until it lists some. */
-export async function loadWalletPacks(): Promise<StorePlan[]> {
+/** What is bought once rather than by subscription. */
+export type StoreType = 'wallet' | 'ai_credits' | 'addon' | 'pass';
+
+/** One-off items of these kinds the server sells through this store, with the store's price. Empty until the store has them. */
+export async function loadStoreItems(...types: StoreType[]): Promise<StorePlan[]> {
   if (Platform.OS === 'web') return [];
   const listed = await api<{ available: boolean; items: (StorePlan & { productType?: string })[] }>('/commerce/store-products');
-  const packs = listed.available ? listed.items.filter(i => i.productType === 'wallet') : [];
+  const packs = listed.available ? listed.items.filter(i => types.includes(i.productType as StoreType)) : [];
   if (!packs.length) return [];
   await initConnection();
   const found = (await fetchProducts({ skus: packs.map(p => p.sku), type: 'in-app' })) ?? [];
@@ -113,7 +116,7 @@ export const buyPlan = (plan: StoreSub) => purchase(plan.sku, {
   },
 });
 
-export const buyWalletPack = (sku: string) => purchase(sku, { type: 'in-app', request: { apple: { sku }, google: { skus: [sku] } } });
+export const buyProduct = (sku: string) => purchase(sku, { type: 'in-app', request: { apple: { sku }, google: { skus: [sku] } } });
 
 /** Sends the store's purchases to the server again. `all` is the Restore button. */
 export async function recoverPurchases(all = false): Promise<number> {

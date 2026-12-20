@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { Alert, Linking } from 'react-native';
 import { api } from '@/api/http';
-import { Body, Button, Card, Chip, go, Loading, Muted, Problem, requireSignIn, Screen, Wrap } from '@/components/ui';
+import { Body, Button, Card, Chip, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { Tip } from '@/components/Tip';
 import { enc, useAct } from '@/social/api';
@@ -21,6 +21,8 @@ export default function ProfileScreen() {
   const { signedIn } = useSession();
   const profile = useQuery({ queryKey: ['profile', id], queryFn: () => api<Profile>(`/users/${enc(id)}`) });
   const act = useAct('profile', 'blocked', 'following', 'followers');
+  // Empty when they keep their activity to themselves.
+  const activity = useQuery({ queryKey: ['activity', id], queryFn: () => api<{ items: { postId: string; text?: string; at?: string }[] }>(`/users/${enc(id)}/activity`) });
   const p = profile.data;
   const name = p?.displayName ?? 'Fan';
   const send = (path: string, method: 'POST' | 'DELETE') =>
@@ -64,6 +66,12 @@ export default function ProfileScreen() {
               <Button secondary label="BLOCK" onPress={() => requireSignIn(signedIn) && block()} />
             </>
           )}
+          {!p.isBlocked && activity.data?.items.length ? (
+            <>
+              <Heading>Recent posts</Heading>
+              {activity.data.items.map(a => <Card key={a.postId} icon="forum" title={a.text || 'Picture'} onPress={() => go(`/social/post/${enc(a.postId)}`)} />)}
+            </>
+          ) : null}
         </>
       ) : null}
     </Screen>

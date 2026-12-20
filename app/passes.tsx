@@ -1,10 +1,15 @@
-/** Event passes: what you own, and what is on. Paid passes have no store product yet. */
+/** Event passes: what you own, and what is on. Paid ones are bought in the App Store or Google Play once it has them. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+import { useDigitalCheckout } from '@/api/access';
+import { openPayment } from '@/shop/api';
 import { api } from '@/api/http';
 import { Body, Button, Card, Heading, Loading, money, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled } from '@/components/ui';
 import { PeoplePicker, personName, type Person } from '@/social/PeoplePicker';
 import { useSession } from '@/state/session';
+import { buyProduct } from '@/purchases/store';
+import { useStoreItems } from '@/purchases/useStoreItems';
 
 interface Product { productId: string; title?: string; description?: string; priceMinorUnits: number; currency: string }
 interface Owned { entitlementId: string; productId: string; title?: string; status: string; expiresAt?: string; code?: string }
@@ -24,12 +29,31 @@ export default function PassesScreen() {
     onSuccess: () => setGiftTo(undefined),
   });
   useLeaveIfDisabled(products.error);
+  const inStore = useStoreItems('pass');
+  const storeBuy = useMutation({
+    mutationFn: (sku: string) => buyProduct(sku),
+    onSettled: () => client.invalidateQueries({ queryKey: ['my-passes'] }),
+  });
+  // Card and wallet payment for digital things only where the server allows it for this store and country.
+  const checkout = useDigitalCheckout();
+  const buy = useMutation({
+    mutationFn: async ({ id, method }: { id: string; method: 'card' | 'wallet' }) => {
+      const res = await api<{ status?: string; checkoutUrl?: string }>(`/passes/${encodeURIComponent(id)}/purchase`, { body: { method } });
+      if (res?.status === 'payment_required') await openPayment(res.checkoutUrl);
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: ['my-passes'] }),
+  });
+  // A card is paid for in the browser: look again on coming back.
+  useEffect(() => {
+    const back = AppState.addEventListener('change', s => { if (s === 'active') client.invalidateQueries({ queryKey: ['my-passes'] }); });
+    return () => back.remove();
+  }, []);
 
   const title = (productId: string) => products.data?.items.find(p => p.productId === productId)?.title;
 
   return (
     <Screen title="Passes">
-      <Problem error={products.error ?? mine.error ?? claim.error ?? gift.error} />
+      <Problem error={products.error ?? mine.error ?? claim.error ?? buy.error ?? storeBuy.error ?? gift.error} />
       {gift.isSuccess ? <Body>Gift sent.</Body> : null}
       {mine.data?.items.length ? <Heading>Yours</Heading> : null}
       {mine.data?.items.map(e => (
@@ -51,13 +75,24 @@ export default function PassesScreen() {
       {products.data && !products.data.items.length ? <Muted>No passes right now.</Muted> : null}
       {products.data?.items.map(p => {
         const owned = mine.data?.items.some(e => e.productId === p.productId);
+        const store = inStore(p.productId);
         return (
           <Card
             key={p.productId} title={p.title ?? 'Pass'}
             detail={[p.description, p.priceMinorUnits ? money(p.priceMinorUnits, p.currency) : 'Free'].filter(Boolean).join('\n')}
           >
             {owned ? <Muted>You have this.</Muted>
-              : p.priceMinorUnits ? <Muted>Not sold in the app yet.</Muted>
+              : p.priceMinorUnits ? (
+                <>
+                  {store ? <Button label={`BUY · ${store.price}`} busy={storeBuy.isPending} onPress={() => requireSignIn(signedIn) && storeBuy.mutate(store.sku)} /> : null}
+                  {checkout ? (
+                    <>
+                      <Button secondary={!!store} label={`BUY BY CARD · ${money(p.priceMinorUnits, p.currency)}`} busy={buy.isPending} onPress={() => requireSignIn(signedIn) && buy.mutate({ id: p.productId, method: 'card' })} />
+                      <Button secondary label="PAY FROM WALLET" busy={buy.isPending} onPress={() => requireSignIn(signedIn) && buy.mutate({ id: p.productId, method: 'wallet' })} />
+                    </>
+                  ) : store ? null : <Muted>Not sold in the app yet.</Muted>}
+                </>
+              )
               : <Button label="GET FREE PASS" busy={claim.isPending} onPress={() => requireSignIn(signedIn) && claim.mutate(p.productId)} />}
             {!p.priceMinorUnits && giftTo ? (
               <Button secondary label="GIFT THIS PASS" busy={gift.isPending} onPress={() => requireSignIn(signedIn) && gift.mutate(p.productId)} />

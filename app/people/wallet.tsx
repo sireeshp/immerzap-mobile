@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Alert, AppState, Platform } from 'react-native';
 import { useAccess } from '@/api/access';
-import { buyWalletPack, loadWalletPacks } from '@/purchases/store';
+import { buyProduct, loadStoreItems } from '@/purchases/store';
 import { openPayment } from '@/shop/api';
 import { api } from '@/api/http';
 import { Body, Button, Card, Chip, Heading, Loading, money, Muted, Problem, Screen, SignedIn, Empty, Wrap } from '@/components/ui';
@@ -25,7 +25,7 @@ function AddMoney() {
   const client = useQueryClient();
   // Off unless switched on: the stores only allow this in some countries.
   const card = access.wallet_card_topup?.show === true && access.wallet_topup?.show !== false;
-  const packs = useQuery({ queryKey: ['wallet-packs'], queryFn: loadWalletPacks });
+  const packs = useQuery({ queryKey: ['wallet-packs'], queryFn: () => loadStoreItems('wallet') });
   const reload = () => Promise.all(['wallet', 'wallet-history'].map(key => client.invalidateQueries({ queryKey: [key] })));
 
   const payByCard = useMutation({
@@ -45,7 +45,7 @@ function AddMoney() {
       return true;
     },
   });
-  const buy = useMutation({ mutationFn: buyWalletPack, onSettled: reload });
+  const buy = useMutation({ mutationFn: buyProduct, onSettled: reload });
 
   // The payment page is outside the app, so look again on the way back.
   useEffect(() => {

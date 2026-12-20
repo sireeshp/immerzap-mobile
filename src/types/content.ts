@@ -102,9 +102,19 @@ export interface AppLayout {
 //  SHARED SUB-OBJECTS
 // ─────────────────────────────────────────────────────────────────────────────
 
+export interface VideoAccess {
+  locked?: boolean;
+  /** Paid video: may be watched, not saved to the device. */
+  protected?: boolean;
+  reason?: 'sign_in' | 'plan' | 'pass' | 'unavailable';
+  plan?: string;
+  eventId?: string;
+}
+
 export interface QualityTrack {
   label?: string;
   url?: string;
+  access?: VideoAccess;
   bitrate?: number;
   width?: number;
   height?: number;
@@ -283,6 +293,8 @@ export interface ContentInfo {
   detailId?: string;
   primaryUrl?: string;
   actionUrl?: string;
+  /** Sent beside an emptied video address: this viewer may not watch, and why. */
+  access?: VideoAccess;
 
   // Flags
   isLive?: boolean;
@@ -511,4 +523,16 @@ export interface ContentDetail {
   brandExperiences?: BrandExperience[];
   premiumUpsell?: PremiumUpsell;
   liveChat?: LiveChatPayload | null;
+  /** Sold or demo adverts around the video. Absent for paying viewers. */
+  pauseAd?: PlacedAd;
+  bannerAd?: PlacedAd;
+  sponsor?: SponsorPlacement;
+  endCard?: EndCard;
+}
+
+export interface PlacedAd { creative?: AdCreative; imageUrl?: string; clickUrl?: string }
+export interface SponsorPlacement { creative?: AdCreative; provider?: string }
+export interface EndCard {
+  title?: string; subtitle?: string; imageUrl?: string;
+  ctas?: { label?: string; ctaUrl?: string; creative?: AdCreative }[];
 }

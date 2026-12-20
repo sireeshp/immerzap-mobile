@@ -25,9 +25,11 @@ interface Props {
   startAt?: number;
   /** A dub is playing instead of the video's own sound. */
   muted?: boolean;
+  /** Laid over the picture, the same size as it. */
+  overlay?: React.ReactNode;
 }
 
-export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, sync, startAt, muted }: Props) {
+export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, sync, startAt, muted, overlay }: Props) {
   const [w, setW] = useState(0);
   const [intrinsic, setIntrinsic] = useState<{ width: number; height: number } | null>(null);
   const fired = useRef({ q25: false, q50: false, q75: false, ended: false });
@@ -154,6 +156,7 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, s
         nativeControls
         allowsPictureInPicture
       />
+      {overlay}
     </View>
   );
 }

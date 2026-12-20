@@ -7,7 +7,7 @@ import { startingBots, flatCatalog, type Catalog, type Room } from '@/shows/api'
 import { getSession } from '@/state/session';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
 import type { CardAction, ContentItem } from '@/types/content';
-import { watch } from '@/watch/watchApi';
+import { startParty } from '@/watch/start';
 import { openItem } from './openItem';
 
 const signedIn = () => {
@@ -18,8 +18,7 @@ const signedIn = () => {
 
 async function watchTogether(item: ContentItem) {
   if (!signedIn()) return;
-  const code = await watch.create(item.contentId!, item.moduleId!, item.info?.title ?? '', getSession().user?.displayName);
-  router.push(`/watch/${code}` as Href);
+  startParty(item.contentId!, item.moduleId!, item.info?.title ?? '', getSession().user?.displayName);
 }
 
 async function invite(item: ContentItem) {

@@ -59,8 +59,9 @@ function remember(joined: Joined): Membership {
 }
 
 export const watch = {
-  async create(contentId: string, moduleId: string, title: string, name = 'Host') {
-    const joined = await call<Joined>('', { contentId, moduleId, title, name });
+  /** `open` offers the party to other people watching the same video. */
+  async create(contentId: string, moduleId: string, title: string, name = 'Host', open = false) {
+    const joined = await call<Joined>('', { contentId, moduleId, title, name, public: open });
     remember(joined);
     return joined.code;
   },
@@ -80,7 +81,8 @@ export const watch = {
     memberships.delete(code);
     await call(`/${code}/leave`, { ...me });
   },
-  share: (code: string, me: Membership, kind: string, markers: Marker[] = [], lines: Line[] = []) => call(`/${code}/screen`, { ...me, kind, markers, lines }),
+  share: (code: string, me: Membership, kind: string, markers: Marker[] = [], lines: Line[] = [], at?: { videoSec: number; space: 'video' | 'sphere' }) =>
+    call(`/${code}/screen`, { ...me, kind, markers, lines, ...at }),
   stopSharing: (code: string, me: Membership) => call(`/${code}/screen/stop`, { ...me }),
   /** The key goes after '#', which is never sent to the server's logs. */
   callUrl: (code: string, me: Membership) =>

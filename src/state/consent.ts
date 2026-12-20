@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react';
 import { api } from '@/api/http';
 import { getSession } from './session';
 
-export interface ConsentFlags { analytics: boolean; marketing: boolean; personalisation: boolean; thirdPartySharing: boolean }
+export interface ConsentFlags { analytics: boolean; marketing: boolean; personalisation: boolean; thirdPartySharing: boolean; attentionAds?: boolean }
 
 /** `undefined`: not asked yet. `null`: not loaded yet. */
 let choice: boolean | undefined | null = null;

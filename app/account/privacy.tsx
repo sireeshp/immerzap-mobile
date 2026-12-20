@@ -62,6 +62,7 @@ function Account() {
   return (
     <>
       <Problem error={consent.error ?? privacy.error ?? saveConsent.error ?? savePrivacy.error} />
+      <Choice label="Adverts based on what I look at" value={flags?.attentionAds} options={YES_NO} onPick={v => saveConsent.mutate({ attentionAds: v })} />
       <Choice label="Personalised suggestions" value={flags?.personalisation} options={YES_NO} onPick={v => saveConsent.mutate({ personalisation: v })} />
       <Choice label="Marketing messages" value={flags?.marketing} options={YES_NO} onPick={v => saveConsent.mutate({ marketing: v })} />
       <Choice label="Share data with partners" value={flags?.thirdPartySharing} options={YES_NO} onPick={v => saveConsent.mutate({ thirdPartySharing: v })} />

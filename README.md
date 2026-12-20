@@ -174,7 +174,7 @@ Full guide: [docs.expo.dev/build](https://docs.expo.dev/build/introduction/).
 ## Known limitations (today)
 
 - **AR & VR are stubbed** — chips show "coming soon" tooltips. See above.
-- **Not sold in the app yet:** paid passes and add-ons.
+- **Passes, add-ons and AI credits** show a store price only once the product exists in App Store Connect / Play Console.
 - **Location** is used only to send the country and state with requests. It is asked for from a button, never on launch.
 - **Analytics** is collected only after the person allows it (asked on Home; changed under Account, Privacy).
 - **Captions** are drawn by the app over the player, so they do not show in full screen, picture-in-picture or Cardboard.
@@ -204,3 +204,23 @@ All Expo-managed — no `pod install` or Gradle to touch until you eject for AR.
 - **Assistant** (`/voice`): the account screen shows it when `GET /screens` has `screen_voice`. It can only navigate, search and open a game's page (`src/voice/commands.ts`); it cannot buy, bet, delete or send.
 - **Game builder**: "Talk it through with AI" shows when `GET /game-shows/builder` says `ai.voice.available`. The model fills the form; the person taps Save.
 - A native rebuild is needed for the new iOS microphone wording. Voice goes to an AI service, so the privacy policy and store data forms should say so.
+
+## Who is watching
+
+`src/watch/audience.ts` sends `POST /audience/heartbeat` while a video plays (video page and watch parties): when it starts, every 30 seconds, and once with `stopped: true` on pause or exit. Adverts are not counted.
+
+## Paid digital things
+
+Passes, add-ons and AI credit packs are bought through the App Store or Google Play when `GET /commerce/store-products` lists them and the store has a product with that id (`sku`). Create AI credit packs as **consumable** products, add-ons and passes as **non-consumable**. Card and wallet payment also show where the server's `digital_goods_checkout` switch allows it for the store and country.
+
+## Drawing on a party's video
+
+Flat and 360° videos only. Points are fractions of the video frame. A drawing shows within 10 seconds of the moment it was drawn (`videoSec` 0: always), matching the headset.
+
+## Attention samples
+
+`src/analytics/attention.tsx` reports how long a video, context panel or advert was on screen (`POST /attention/samples`), only with analytics consent, and stops when the server replies `mode: "off"`.
+
+## Protected video, address proof
+
+A video marked `access.protected` cannot be downloaded. Proof of address is under Account.
