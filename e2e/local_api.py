@@ -160,4 +160,5 @@ def flag(body: dict):
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level=os.environ.get("E2E_LOG", "warning"))
+    # Held open longer than the default 5 s: iOS reuses idle connections and reports a closed one as lost.
+    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level=os.environ.get("E2E_LOG", "warning"), timeout_keep_alive=75)

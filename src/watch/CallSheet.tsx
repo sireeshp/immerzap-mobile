@@ -28,7 +28,7 @@ export function CallSheet({ url, onClose }: { url: string | null; onClose: () =>
           <Text style={styles.closeText}>CLOSE CALL</Text>
         </Pressable>
         <View style={{ flex: 1 }}>
-          {url && ready && (
+          {!!url && ready && (
             <WebView
               source={{ uri: url }}
               javaScriptEnabled

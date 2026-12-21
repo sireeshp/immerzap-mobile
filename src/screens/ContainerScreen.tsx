@@ -1,3 +1,4 @@
+import { useRoomy } from '@/theme/roomy';
 import { useCallback, useEffect, useState } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 import {
@@ -21,6 +22,9 @@ import { ConsentBanner } from '@/components/ConsentBanner';
 import { FeatureCards } from '@/components/FeatureCards';
 import { ContinueWatching } from '@/components/ContinueWatching';
 import { go } from '@/components/ui';
+import { isWeb, WebFooter } from '@/web/nav';
+import { Seo } from '@/web/Seo';
+import pages from '@/web/pages.json';
 import {
   ContainerSkeleton,
   EmptyState,
@@ -37,7 +41,12 @@ interface ContainerScreenProps {
 
 // Floating tab bar height + safe area. Increased from 40 to ensure last row clears
 // the absolute-positioned BlurView tab bar (78px) on every device.
-const BOTTOM_INSET = 120;
+const BOTTOM_INSET = isWeb ? 0 : 120;
+// Which web page each tab is, for its title and description.
+const PAGE: Record<string, keyof typeof pages> = {
+  container_home: '/', container_live: '/live', container_social: '/social',
+  container_bet: '/bet', container_play: '/play', container_shop: '/shop',
+};
 
 /** A shelf marked "center" goes to the middle of the others. */
 export function centred(modules: ContainerModule[]): ContainerModule[] {
@@ -49,6 +58,7 @@ export function centred(modules: ContainerModule[]): ContainerModule[] {
 }
 
 export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
+  const { gutter } = useRoomy();
   const { data, isLoading, isError, error, refetch, isRefetching } =
     useContainer(containerId);
 
@@ -103,22 +113,30 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
   return (
     <SafeAreaView style={[styles.root, brand?.backgroundColorHex ? { backgroundColor: brand.backgroundColorHex } : null]} edges={['top']}>
       <StatusBar style="light" />
+      {PAGE[containerId] ? <Seo title={pages[PAGE[containerId]]![0]!} description={pages[PAGE[containerId]]![1]} /> : null}
 
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingHorizontal: gutter }, isWeb && styles.page]}>
         {brand?.logoUrl ? <Image source={{ uri: brand.logoUrl }} style={styles.logo} contentFit="contain" /> : null}
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[styles.eyebrow, brand?.accentColorHex ? { color: brand.accentColorHex } : null]}>
-            {(brand?.appName ?? 'Immerzap').toUpperCase()}
-          </Text>
+          {isWeb ? null : (
+            <Text style={[styles.eyebrow, brand?.accentColorHex ? { color: brand.accentColorHex } : null]}>
+              {(brand?.appName ?? 'Immerzap').toUpperCase()}
+            </Text>
+          )}
           <Text style={styles.title}>{title}</Text>
           <Credits list={layout?.collaborations} />
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Search" hitSlop={8} style={{ marginRight: spacing.m }} onPress={() => go('/search')}>
-          <MaterialIcons name="search" size={30} color={colors.text} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Account" hitSlop={8} onPress={() => go('/account')}>
-          <MaterialIcons name="account-circle" size={32} color={colors.text} />
-        </Pressable>
+        {/* The website header has these. */}
+        {isWeb ? null : (
+          <>
+            <Pressable accessibilityRole="button" accessibilityLabel="Search" hitSlop={8} style={{ marginRight: spacing.m }} onPress={() => go('/search')}>
+              <MaterialIcons name="search" size={30} color={colors.text} />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Account" hitSlop={8} onPress={() => go('/account')}>
+              <MaterialIcons name="account-circle" size={32} color={colors.text} />
+            </Pressable>
+          </>
+        )}
       </View>
 
       {isLoading ? (
@@ -127,7 +145,7 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
         <ErrorState error={error} onRetry={refetch} />
       ) : (
         <ScrollView
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[styles.scroll, isWeb && styles.page]}
           showsVerticalScrollIndicator={false}
           onScroll={onScroll}
           scrollEventThrottle={400}
@@ -166,6 +184,7 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
           )}
 
           <View style={{ height: BOTTOM_INSET }} />
+          <WebFooter />
         </ScrollView>
       )}
     </SafeAreaView>
@@ -193,6 +212,7 @@ const styles = StyleSheet.create({
     ...typography.display,
   },
   scroll: { paddingBottom: spacing.xl },
+  page: { width: '100%', maxWidth: 1400, alignSelf: 'center' },
   loadingMore: {
     paddingVertical: spacing.l,
     alignItems: 'center',

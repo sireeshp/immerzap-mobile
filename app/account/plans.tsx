@@ -2,12 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import { useFeatures } from '@/api/client';
+import { PlanCompare, type Comparison } from '@/components/PlanCompare';
 import { api } from '@/api/http';
 import { Body, Button, Card, go, Loading, money, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled } from '@/components/ui';
 import { buyPlan, loadStorePlans, recoverPurchases } from '@/purchases/store';
 import { useSession } from '@/state/session';
 
-interface Tier { planId: string; name: string; price_minor_units: number; currency: string; features: string[] }
+interface Tier { planId: string; name: string; price_minor_units: number; currency: string; features: string[]; monthlyCredits?: number; imageUrl?: string | null }
 
 const MANAGE = Platform.OS === 'ios'
   ? 'https://apps.apple.com/account/subscriptions'
@@ -16,7 +17,7 @@ const MANAGE = Platform.OS === 'ios'
 export default function PlansScreen() {
   const { signedIn, tier } = useSession();
   const features = useFeatures();
-  const tiers = useQuery({ queryKey: ['tiers'], queryFn: () => api<{ tiers: Tier[] }>('/subscriptions/tiers'), enabled: signedIn });
+  const tiers = useQuery({ queryKey: ['tiers'], queryFn: () => api<{ tiers: Tier[]; comparison?: Comparison[] }>('/subscriptions/tiers'), enabled: signedIn });
   const store = useQuery({ queryKey: ['store-plans'], queryFn: loadStorePlans, enabled: signedIn && features.purchase_store_iap === true, retry: false });
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
@@ -42,12 +43,14 @@ export default function PlansScreen() {
       <Problem error={tiers.error ?? store.error ?? error} />
       {signedIn ? <Button secondary label="BILLING, RECEIPTS AND FAMILY" onPress={() => go('/billing')} /> : null}
       {message ? <Body>{message}</Body> : null}
+      {tiers.data?.tiers.length ? <PlanCompare tiers={tiers.data.tiers} current={tier} rows={tiers.data.comparison} /> : null}
       {tiers.data?.tiers.map(t => {
         const listed = store.data?.find(p => p.productId === t.planId);
         const current = t.planId === tier;
         return (
           <Card
             key={t.planId}
+            image={t.imageUrl}
             title={`${t.name}${current ? ' (your plan)' : ''}`}
             detail={`${listed?.price ?? (t.price_minor_units ? money(t.price_minor_units, t.currency) : 'Free')}${t.price_minor_units ? ' / month' : ''}\n${t.features.join(' · ')}`}
           >

@@ -8,6 +8,7 @@ import { SyncHint } from '@/components/SyncHint';
 import { signOut } from '@/auth/signIn';
 import { Button, Card, Chip, go, Heading, Muted, Problem, Screen, Wrap } from '@/components/ui';
 import { endLocalSession, forgetResponses, useSession } from '@/state/session';
+import { resetWelcome } from '@/state/welcome';
 
 export default function AccountScreen() {
   const { signedIn, user, tier } = useSession();
@@ -85,6 +86,9 @@ export default function AccountScreen() {
           <Card icon="lock" title="Privacy" onPress={() => go('/account/privacy')} />
         </>
       )}
+      <Card icon="slideshow" title="Welcome tour" detail="See the welcome screens again" onPress={() => go('/welcome')} />
+      {/* TESTING ONLY: remove with resetWelcome in src/state/welcome.ts. */}
+      <Card icon="bug-report" title="TEST: show welcome on next launch" detail="Opens it now and resets the first-launch flag" onPress={() => { resetWelcome().catch(() => undefined).then(() => go('/welcome')); }} />
 
       {__DEV__ && ENVIRONMENTS.qa ? (
         <>

@@ -57,7 +57,7 @@ function Mine() {
       {holdings.isLoading ? <Loading /> : null}
       {holdings.data && !holdings.data.items.length ? <Empty>You don’t own any yet.</Empty> : null}
       {holdings.data?.items.map(h => (
-        <Card key={h.id} title={h.title || 'Collectable'} detail={listed.some(l => l.id === h.id) ? 'Listed for sale' : null} onPress={() => open(h.id)} />
+        <Card key={h.id} image={h.image_url} title={h.title || 'Collectable'} detail={listed.some(l => l.id === h.id) ? 'Listed for sale' : null} onPress={() => open(h.id)} />
       ))}
       {bids.data?.items.length ? <Heading>Your bids and offers</Heading> : null}
       {bids.data?.items.map(b => <Card key={b.id} title={money(b.amount_minor, b.currency)} detail={b.status} onPress={() => open(b.nft_id)} />)}
@@ -82,7 +82,7 @@ export default function CollectablesScreen() {
       <Problem error={browse.error} />
       {browse.data && !browse.data.items.length ? <Muted>Nothing listed right now.</Muted> : null}
       {browse.data?.items.map(n => (
-        <Card key={n.id} title={n.title || 'Collectable'} detail={n.price_minor ? money(n.price_minor, n.currency) : null} onPress={() => open(n.id)} />
+        <Card key={n.id} image={n.image_url} title={n.title || 'Collectable'} detail={n.price_minor ? money(n.price_minor, n.currency) : null} onPress={() => open(n.id)} />
       ))}
     </Screen>
   );

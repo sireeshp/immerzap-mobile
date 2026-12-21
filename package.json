@@ -12,7 +12,12 @@
     "test": "jest --selectProjects unit",
     "test:e2e": "jest --selectProjects e2e --runInBand --forceExit",
     "test:smoke": "jest --selectProjects smoke --runInBand --forceExit",
-    "test:all": "npm run typecheck && jest --runInBand --forceExit"
+    "shots": "scripts/shots/capture.sh",
+    "test:all": "npm run typecheck && npm run -s check:jsx && jest --runInBand --forceExit && npm run -s test:web",
+    "web:build": "expo export --platform web --output-dir dist && node scripts/web/seo.mjs dist",
+    "web:serve": "node scripts/web/serve.mjs dist",
+    "test:web": "node --test tests/web/*.test.mjs",
+    "check:jsx": "node scripts/check-jsx-text.js"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
@@ -29,6 +34,7 @@
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
     "expo-device": "~58.0.5",
+    "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.18",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",

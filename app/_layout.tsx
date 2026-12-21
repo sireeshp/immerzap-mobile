@@ -1,10 +1,14 @@
 import { router, Stack, type Href } from 'expo-router';
+import { isWeb, TopNav } from '@/web/nav';
+import { loadCache } from '@/api/diskCache';
+import { startOffline } from '@/web/offline';
+import { ShotDriver } from '@/dev/ShotDriver';
 import { firstLaunch } from '@/state/welcome';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { AppState, type AppStateStatus } from 'react-native';
 import { refreshGeo } from '@/api/geo';
@@ -87,12 +91,20 @@ export default function RootLayout() {
 
   // The first launch starts with the welcome screens.
   useEffect(() => {
-    if (!ready) return;
+    // A website visitor came for the page they asked for.
+    if (!ready || isWeb) return;
     firstLaunch().then(first => { if (first) router.push('/welcome' as Href); }).catch(() => undefined);
   }, [ready]);
 
   // Nothing is asked of the server until we know who is asking.
-  if (!ready) return null;
+  // A page built ahead of time knows neither the screen size nor who is asking, so on the
+  // website only the header is built in; the screens are drawn once the browser is running.
+  const [running, setRunning] = useState(!isWeb);
+  useEffect(() => {
+    startOffline();
+    if (isWeb) loadCache().catch(() => undefined).then(() => setRunning(true));
+  }, []);
+  if (!ready && !isWeb) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.void }}>
@@ -100,7 +112,9 @@ export default function RootLayout() {
         <QueryProvider>
           <StatusBar style="light" />
           <Live />
-          <Stack
+          <ShotDriver />
+          {isWeb ? <TopNav /> : null}
+          {running ? <Stack
             screenOptions={{
               headerShown: false,
               animation: 'fade',
@@ -116,7 +130,7 @@ export default function RootLayout() {
                 presentation: 'modal',
               }}
             />
-          </Stack>
+          </Stack> : null}
         </QueryProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

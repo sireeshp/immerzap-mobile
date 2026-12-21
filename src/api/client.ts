@@ -50,7 +50,10 @@ export const api = {
 export function useLayout(options?: Partial<UseQueryOptions<AppLayout>>) {
   return useQuery<AppLayout>({
     queryKey: ['layout'],
-    queryFn: ({ signal }) => api.getLayout(signal),
+    queryFn: ({ signal }) => cached('layout', api.getLayout(signal)),
+    // The menu and screens are there with no network.
+    initialData: () => readCache<AppLayout>('layout'),
+    initialDataUpdatedAt: 0,
     staleTime: 5 * 60 * 1000,
     ...options,
   });

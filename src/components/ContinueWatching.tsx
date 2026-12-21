@@ -1,4 +1,5 @@
 /** Half-watched videos, at the top of Home: the account's, or for a guest this phone's. Hidden when empty. */
+import { useRoomy } from '@/theme/roomy';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -14,6 +15,9 @@ interface Progress { content_id: string; progress_sec: number; duration_sec: num
 
 export function ContinueWatching() {
   const { signedIn, user } = useSession();
+  const { large, gutter, scale } = useRoomy();
+  const side = { paddingHorizontal: gutter };
+  const picture = { width: Math.round(200 * scale), height: Math.round(112 * scale) };
   const rows = useQuery({
     queryKey: ['continue-watching', signedIn ? user?.userId : 'device'],
     // A guest's list is on the phone, so it needs no connection.
@@ -24,17 +28,17 @@ export function ContinueWatching() {
   if (!rows.data?.length) return null;
   return (
     <View style={styles.block}>
-      <Text style={styles.heading}>CONTINUE WATCHING</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      <Text style={[styles.heading, side]}>CONTINUE WATCHING</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.row, side, large && { gap: spacing.xl }]}>
         {rows.data.map(({ contentId, moduleId, title, image, at, duration }) => (
           <Pressable
             key={contentId}
             accessibilityRole="button"
             accessibilityLabel={`Resume ${title ?? 'video'}`}
-            style={styles.card}
+            style={[styles.card, { width: picture.width }]}
             onPress={() => go(`/detail/${encodeURIComponent(moduleId)}/${encodeURIComponent(contentId)}?resume=${at}`)}
           >
-            <Image source={{ uri: image }} style={styles.image} contentFit="cover" />
+            <Image source={{ uri: image }} style={[styles.image, picture]} contentFit="cover" />
             <View style={styles.bar}>
               <View style={[styles.done, { width: `${Math.min(100, (100 * at) / (duration || 1))}%` }]} />
             </View>
@@ -42,7 +46,7 @@ export function ContinueWatching() {
           </Pressable>
         ))}
       </ScrollView>
-      {!signedIn ? <View style={styles.hint}><SyncHint dismissable /></View> : null}
+      {!signedIn ? <View style={side}><SyncHint dismissable /></View> : null}
     </View>
   );
 }
@@ -66,12 +70,11 @@ async function fromAccount(): Promise<Omit<Watched, 'updatedAt'>[]> {
 
 const styles = StyleSheet.create({
   block: { marginBottom: spacing.l, gap: spacing.s },
-  heading: { color: colors.textDim, fontSize: sizes.xs, paddingHorizontal: spacing.l, ...typography.eyebrow },
-  row: { paddingHorizontal: spacing.l, gap: spacing.m },
-  card: { width: 200, gap: 4 },
-  image: { width: 200, height: 112, borderRadius: radius.md, backgroundColor: colors.surface },
+  heading: { color: colors.textDim, fontSize: sizes.xs, ...typography.eyebrow },
+  row: { gap: spacing.m },
+  card: { gap: 4 },
+  image: { borderRadius: radius.md, backgroundColor: colors.surface },
   bar: { height: 3, backgroundColor: colors.surface },
   done: { height: 3, backgroundColor: colors.brand },
-  hint: { paddingHorizontal: spacing.l },
   title: { color: colors.text, fontSize: sizes.s },
 });

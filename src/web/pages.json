@@ -1,0 +1,9 @@
+{
+  "/": ["Immerzap", "Live sports, entertainment and immersive 360° experiences, all in one place."],
+  "/live": ["Live sports and events", "Watch live sport and events, with watch parties and match insights."],
+  "/social": ["Watch together", "Live watch rooms, communities and talent. Watch with friends."],
+  "/bet": ["Matches and play-chip predictions", "Live and upcoming matches with free play chips that have no cash value."],
+  "/play": ["Games and contests", "Sports games, game shows, fantasy and quizzes to play with friends."],
+  "/shop": ["Shop", "Merchandise, collectables and event passes from Immerzap."],
+  "/passes": ["Event passes", "Passes for match days and live events."]
+}

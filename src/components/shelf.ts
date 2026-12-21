@@ -40,8 +40,8 @@ export const HERO_HEIGHT: Record<CardSize, number> = { small: 190, medium: 270, 
 const GRID_MIN: Record<CardSize, number> = { small: 105, medium: 160, large: 300 };
 
 /** As many columns as fit, so a tablet or a turned phone gets more. */
-export function gridCard(size: CardSize, available: number, gap: number): { width: number; height: number } {
-  const columns = Math.max(1, Math.floor((available + gap) / (GRID_MIN[size] + gap)));
+export function gridCard(size: CardSize, available: number, gap: number, scale = 1): { width: number; height: number } {
+  const columns = Math.max(1, Math.floor((available + gap) / (GRID_MIN[size] * scale + gap)));
   const width = Math.floor((available - gap * (columns - 1)) / columns);
   return { width, height: Math.round(width * 0.62) };
 }

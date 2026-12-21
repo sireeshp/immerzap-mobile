@@ -10,7 +10,7 @@ import { openPayment } from '@/shop/api';
 import { enc, when } from '@/social/api';
 
 interface Stadium { level: number; ownedUpgradeIds: string[]; graffiti?: { from: string; text: string; at?: string }[] }
-interface Upgrade { id: string; label: string; description?: string; priceMinor: number; currency?: string }
+interface Upgrade { id: string; label: string; description?: string; priceMinor: number; currency?: string; previewUrl?: string | null }
 
 function Mine() {
   const client = useQueryClient();
@@ -38,7 +38,7 @@ function Mine() {
       {stadium.data ? <Body>{`Level ${stadium.data.level}`}</Body> : null}
       <Heading>Upgrades</Heading>
       {catalogue.data?.upgrades.map(u => (
-        <Card key={u.id} title={u.label} detail={u.description}>
+        <Card key={u.id} image={u.previewUrl} title={u.label} detail={u.description}>
           {stadium.data?.ownedUpgradeIds.includes(u.id) ? <Muted>Yours</Muted>
             : paid ? (
               <>

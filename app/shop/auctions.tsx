@@ -6,7 +6,7 @@ import { Body, Button, Card, Field, Heading, Loading, money, Muted, Problem, req
 import { day, openPayment } from '@/shop/api';
 import { useSession } from '@/state/session';
 
-interface Auction { id: string; title?: string; description?: string; reserve_minor?: number; current_bid_minor?: number; current_bidder_id?: string; currency?: string; ends_at?: string; status?: string; nft_id?: string }
+interface Auction { id: string; image_url?: string; title?: string; description?: string; reserve_minor?: number; current_bid_minor?: number; current_bidder_id?: string; currency?: string; ends_at?: string; status?: string; nft_id?: string }
 interface Bid { id: string; auction_id: string; amount_minor: number; currency: string; created_at: string }
 
 export default function AuctionsScreen() {
@@ -40,7 +40,7 @@ export default function AuctionsScreen() {
         const over = a.status === 'closed' || a.status === 'ended' || (!!a.ends_at && Date.parse(a.ends_at) < Date.now());
         return (
           <Card
-            key={a.id} title={a.title ?? 'Auction'}
+            key={a.id} image={a.image_url} title={a.title ?? 'Auction'}
             detail={[a.description, `${a.current_bid_minor ? 'Current bid' : 'Starts at'} ${money(now, a.currency)}`, a.ends_at && `${over ? 'Ended' : 'Ends'} ${day(a.ends_at)}`, user && a.current_bidder_id === user.userId && 'You are the highest bidder'].filter(Boolean).join('\n')}
             onPress={() => { setOpen(a.id); setAmount(''); bid.reset(); }}
           >

@@ -1,6 +1,6 @@
 /** Proof of address: a photo of a recent bill or statement, sent for review. */
 import { fetch as upload } from 'expo/fetch';
-import { File } from 'expo-file-system';
+import { photoBody } from '@/web/photoBody';
 import * as ImagePicker from 'expo-image-picker';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -32,7 +32,7 @@ function Address() {
       const res = await upload(target.uploadUrl, {
         method: 'PUT',
         headers: { 'Content-Type': 'image/jpeg', ...target.uploadHeaders },
-        body: new File(photo),
+        body: await photoBody(photo),
       });
       if (!res.ok) throw new Error(`The photo could not be uploaded (${res.status}). Try again.`);
       await api('/me/kyc/address', { body: { documentRef: target.documentRef, document_type: type } });

@@ -14,12 +14,12 @@
  *   - panelType="merch"   → payload is List<ContainerModule>
  */
 
-import { StyleSheet, Text, View } from 'react-native';
-import { TouchableOpacity } from 'react-native-gesture-handler';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { ContentCard } from './ContentCard';
 import { FLAT_PANELS, FlatPanel } from './LivePanels';
 import { Badge } from './Badge';
+import { useRoomy } from '@/theme/roomy';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { iconFor } from '@/theme/icons';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -35,9 +35,11 @@ import type {
 
 interface ContextPanelViewProps {
   panel: ContextPanel;
+  /** Inside a tab, which already names it. */
+  bare?: boolean;
 }
 
-export function ContextPanelView({ panel }: ContextPanelViewProps) {
+export function ContextPanelView({ panel, bare }: ContextPanelViewProps) {
   // Live poll if server gave us a dataUrl + refreshSec
   const { data: refreshed } = usePanelData(panel.dataUrl, panel.refreshSec);
   const effectivePayload = refreshed ?? panel.payload;
@@ -51,23 +53,25 @@ export function ContextPanelView({ panel }: ContextPanelViewProps) {
 
   return (
     <View style={styles.panel}>
-      <View style={styles.panelHeader}>
-        <View style={[styles.iconChip, { backgroundColor: `${accent}22` }]}>
-          <MaterialIcons name={iconFor(panel.iconName)} size={18} color={accent} />
+      {bare ? null : (
+        <View style={styles.panelHeader}>
+          <View style={[styles.iconChip, { backgroundColor: `${accent}22` }]}>
+            <MaterialIcons name={iconFor(panel.iconName)} size={18} color={accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.panelTitle}>{panel.title}</Text>
+            {!!panel.panelType && (
+              <Text style={[styles.panelSubtitle, { color: accent }]}>
+                {panel.panelType.toUpperCase()}
+              </Text>
+            )}
+          </View>
+          {!!panel.badge && <Badge label={panel.badge} color={accent} variant="soft" />}
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.panelTitle}>{panel.title}</Text>
-          {panel.panelType && (
-            <Text style={[styles.panelSubtitle, { color: accent }]}>
-              {panel.panelType.toUpperCase()}
-            </Text>
-          )}
-        </View>
-        {panel.badge && <Badge label={panel.badge} color={accent} variant="soft" />}
-      </View>
+      )}
 
       <View style={styles.panelBody}>
-        {flat && <FlatPanel type={type} data={flat} accent={accent} />}
+        {!!flat && <FlatPanel type={type} data={flat} accent={accent} />}
         {modules.map((mod, i) => (
           <ModulePanelBlock
             key={`${mod.moduleId}-${i}`}
@@ -105,9 +109,19 @@ function ModulePanelBlock({ module, panel, accent }: ModulePanelBlockProps) {
     return <ShopBlock module={module} />;
   }
   return (
-    <View style={{ gap: spacing.s }}>
-      {items.slice(0, 6).map((item, i) => (
-        <ContentCard key={`${item.contentId}-${i}`} item={item} variant="list" />
+    <SideBySide items={items.slice(0, 6)} />
+  );
+}
+
+/** List cards: one under another on a phone, two to a row on a larger screen. */
+function SideBySide({ items }: { items: ContentItem[] }) {
+  const { large } = useRoomy();
+  return (
+    <View style={[{ gap: spacing.s }, large && { flexDirection: 'row', flexWrap: 'wrap' }]}>
+      {items.map((item, i) => (
+        <View key={`${item.contentId}-${i}`} style={large ? { width: '48%', flexGrow: 1 } : undefined}>
+          <ContentCard item={item} variant="list" />
+        </View>
       ))}
     </View>
   );
@@ -201,31 +215,31 @@ function BettingBlock({
     <View style={{ gap: spacing.s }}>
       <View style={styles.marketHeader}>
         <Text style={styles.marketMatch}>{betting.match}</Text>
-        {betting.provider && (
+        {!!betting.provider && (
           <Text style={styles.marketProvider}>via {betting.provider}</Text>
         )}
       </View>
       <View style={styles.marketGrid}>
         {markets.slice(0, 6).map((m, i) => (
-          <TouchableOpacity
+          <Pressable
             key={`${m.marketId}-${i}`}
-            style={[
+            style={({ pressed }) => [
               styles.marketChip,
               { borderColor: `${accent}55` },
+              pressed && { opacity: 0.7 },
               m.isSuspended && { opacity: 0.5 },
             ]}
             onPress={() => !m.isSuspended && onChipPress(m.marketId, m.label, m.odds, m.actionUrl)}
-            activeOpacity={0.7}
             disabled={m.isSuspended}
             accessibilityRole="button"
             accessibilityLabel={`${m.label}, odds ${m.odds}${m.isSuspended ? ', suspended' : ''}`}
           >
             <Text style={styles.marketLabel}>{m.label}</Text>
             <Text style={[styles.marketOdds, { color: accent }]}>{m.odds}</Text>
-          </TouchableOpacity>
+          </Pressable>
         ))}
       </View>
-      {betting.footer && <Text style={styles.marketFooter}>{betting.footer}</Text>}
+      {!!betting.footer && <Text style={styles.marketFooter}>{betting.footer}</Text>}
     </View>
   );
 }
@@ -235,12 +249,8 @@ function BettingBlock({
 function FantasyBlock({ module, accent: _accent }: { module: ContainerModule; accent: string }) {
   return (
     <View>
-      {module.title && <Text style={styles.subTitle}>{module.title}</Text>}
-      <View style={{ gap: spacing.s }}>
-        {(module.items ?? []).slice(0, 4).map((item, i) => (
-          <ContentCard key={`${item.contentId}-${i}`} item={item} variant="list" />
-        ))}
-      </View>
+      {!!module.title && <Text style={styles.subTitle}>{module.title}</Text>}
+      <SideBySide items={(module.items ?? []).slice(0, 4)} />
     </View>
   );
 }
@@ -248,13 +258,14 @@ function FantasyBlock({ module, accent: _accent }: { module: ContainerModule; ac
 // ── Shop ─────────────────────────────────────────────────────────────────────
 
 function ShopBlock({ module }: { module: ContainerModule }) {
+  const { large } = useRoomy();
   const items = module.items ?? [];
   return (
     <View>
-      {module.title && <Text style={styles.subTitle}>{module.title}</Text>}
+      {!!module.title && <Text style={styles.subTitle}>{module.title}</Text>}
       <View style={styles.shopGrid}>
         {items.slice(0, 8).map((item, i) => (
-          <View key={`${item.contentId}-${i}`} style={styles.shopCell}>
+          <View key={`${item.contentId}-${i}`} style={[styles.shopCell, large && { width: '31%' }]}>
             <ContentCard item={item} variant="tile" width="auto" />
           </View>
         ))}

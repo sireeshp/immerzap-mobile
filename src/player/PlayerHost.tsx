@@ -6,8 +6,9 @@
  * added these branches swap to PlayerARGiant / PlayerARTable / etc.
  */
 
+import { WIDE_COLUMN } from '@/theme/roomy';
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { resolvePlayer, availableModes, type PlayerKind } from './resolvePlayer';
@@ -58,7 +59,13 @@ export function PlayerHost({ info, uri, accent = colors.brand, onEvent, startAt,
 
   const [playing, setPlaying] = useState(false);
 
+  // The video a browser could not show in the 360° view, if it is the one on screen.
+  const [flattened, setFlattened] = useState<string>();
+
   function handle(e: ImmersiveEvent) {
+    // A browser needs the video host's permission to wrap a video round the viewer. Without it
+    // the video can still be watched flat, which is better than a page that does nothing.
+    if (e.kind === 'error' && Platform.OS === 'web' && isImmersive) return setFlattened(uri);
     if (e.kind === 'play' || e.kind === 'pause') setPlaying(e.kind === 'play');
     if (e.kind === 'progress') {
       position.current = e.current;
@@ -69,7 +76,8 @@ export function PlayerHost({ info, uri, accent = colors.brand, onEvent, startAt,
 
   const { width } = useWindowDimensions();
   const [override, setOverride] = useState<PlayerKind | undefined>();
-  const resolved = useMemo(() => resolvePlayer(info, { override }), [info, override]);
+  const flat = flattened === uri;
+  const resolved = useMemo(() => resolvePlayer(info, { override: flat ? 'flat' : override }), [info, override, flat]);
   const modes = useMemo(() => availableModes(info), [info]);
 
   const isImmersive = ['sphere360', 'sphere180', 'cubemap', 'stereo_tb', 'stereo_sbs'].includes(resolved);
@@ -80,7 +88,7 @@ export function PlayerHost({ info, uri, accent = colors.brand, onEvent, startAt,
   const tiled = useTiles(resolved === 'sphere360' && !info.stereo && /^https:/.test(uri) ? contentId : undefined);
 
   // Aspect from window. Immersive player wants a generous 16:9 box.
-  const h = Math.round(((width - 32) * 9) / 16);
+  const h = Math.round(((Math.min(width, WIDE_COLUMN) - 32) * 9) / 16);
 
   return (
     <View>
@@ -110,6 +118,8 @@ export function PlayerHost({ info, uri, accent = colors.brand, onEvent, startAt,
           </View>
         ) : null}
       </View>
+
+      {flat ? <Text style={styles.note}>The 360° view can’t be shown in this browser yet, so the video is playing flat.</Text> : null}
 
       {dubUrl && !isImmersive && !isAR ? <DubTrack url={dubUrl} time={time} playing={playing} /> : null}
 
@@ -159,6 +169,7 @@ function ARComingSoon({ mode, accent }: { mode: PlayerKind; accent: string }) {
 }
 
 const styles = StyleSheet.create({
+  note: { color: colors.textMuted, fontSize: sizes.s, paddingHorizontal: spacing.l, marginTop: spacing.s },
   caption: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
   captionText: {
     color: '#fff', backgroundColor: 'rgba(0,0,0,0.75)', fontSize: sizes.m, textAlign: 'center',

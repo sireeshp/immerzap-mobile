@@ -1,4 +1,5 @@
 /** Ways into the play and create screens, shown at the top of the matching tab. */
+import { useRoomy } from '@/theme/roomy';
 import { useQuery } from '@tanstack/react-query';
 import { StyleSheet, View } from 'react-native';
 import { useFeatures } from '@/api/client';
@@ -10,6 +11,7 @@ import { Card, go } from './ui';
 export function FeatureCards({ containerId }: { containerId: string }) {
   const features = useFeatures();
   const access = useAccess();
+  const { large, gutter } = useRoomy();
   const passes = useQuery({
     queryKey: ['passes'],
     queryFn: () => api<{ items: unknown[] }>('/passes'),
@@ -47,10 +49,22 @@ export function FeatureCards({ containerId }: { containerId: string }) {
   if (!here.length) return null;
 
   return (
-    <View style={styles.list}>
-      {here.map(c => <Card key={c.path} icon={c.icon} title={c.title} detail={c.detail} onPress={() => go(c.path)} />)}
+    <View style={[styles.list, { paddingHorizontal: gutter }, large && styles.pairs]}>
+      {here.map(c => (
+        // Two to a line on a large screen; an only card still fills it.
+        <View key={c.path} style={large ? (here.length > 1 ? styles.half : styles.whole) : undefined}>
+          <Card icon={c.icon} title={c.title} detail={c.detail} onPress={() => go(c.path)} />
+        </View>
+      ))}
+      {/* Keeps an odd last card the same width as the others. */}
+      {large && here.length > 1 && here.length % 2 ? <View style={styles.half} /> : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ list: { paddingHorizontal: spacing.l, paddingBottom: spacing.m, gap: spacing.s } });
+const styles = StyleSheet.create({
+  list: { paddingBottom: spacing.m, gap: spacing.s },
+  pairs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.l },
+  half: { flexBasis: '45%', flexGrow: 1 },
+  whole: { width: '100%' },
+});

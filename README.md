@@ -224,3 +224,35 @@ Flat and 360° videos only. Points are fractions of the video frame. A drawing s
 ## Protected video, address proof
 
 A video marked `access.protected` cannot be downloaded. Proof of address is under Account.
+
+## Website
+
+`npm run web:build` writes the site to `dist/`; `npm run web:serve` shows it locally.
+`SITE_URL` sets the address used in the sitemap and share links (default `https://app.immerzap.com`),
+and `API_URL` the catalogue it reads. Rebuild when the catalogue changes: search engines see the
+videos that existed at build time.
+
+- Wide screens get a header menu instead of the phone's tab bar, and a footer.
+- The build adds a page per video (title, description, share image, structured data), `sitemap.xml`
+  and `robots.txt`. The pages search engines should find are listed in `src/web/pages.json`.
+- On the host, serve `/x` from `x.html`, and addresses with ids (`/shop/abc`) from the matching
+  `[id].html`; `scripts/web/serve.mjs` shows the rules.
+- **Offline:** the site installs as an app (`public/manifest.webmanifest`). Its files and pictures
+  already seen are kept by `public/sw.js` (at most 150 pictures), and API answers in IndexedDB, wiped
+  at sign-out. Videos are never kept. Nothing lands in the person's files. It is off in development.
+- 360° videos need the video host to send `Access-Control-Allow-Origin` for the site's address.
+- Not on the website: offline downloads and in-app store purchases.
+
+## Screenshots and video for the stores, decks and docs
+
+```bash
+npm run shots                                   # iPhone 18 Pro Max (6.9") and iPad Pro 13"
+npm run shots -- --rebuild "iPhone 18 Pro"      # rebuild the app first, choose phones
+npm run shots -- --no-video
+```
+
+`scripts/shots/capture.sh` starts the real API on this Mac (`e2e/local_api.py`: in-memory, no keys, live demo content), builds the app for the iOS simulator, makes a fresh phone (nobody signed in, welcome not yet seen) and shows each screen listed in `scripts/shots/scenes.txt`. Add a screen there to get it in the set. It records a tour video of the screens marked `v`. Everything it starts, it stops.
+
+Output, in `store-assets/<device>/` (not committed): `screenshots/` (all), `store/` (the best ones), `video/tour.mp4` and `tour.gif`, `contact-sheet.png`.
+
+How it moves around: a development build asks a tiny local server (`scripts/shots/control.py`) which screen to show (`src/dev/ShotDriver.tsx`) and `app/shot.tsx` signs in with the demo account. Both do nothing in a release build. Needs Xcode, ffmpeg, Python 3 and the `immerzap-api` checkout with its `.venv`. Not done: Android (no emulator build set up), and screens that need a tap, such as the later welcome slides or a playing video.

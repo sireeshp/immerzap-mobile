@@ -7,6 +7,9 @@ const file = (key: string) => new File(Paths.document, `${PREFIX}${encodeURIComp
 // Bumped on every clear, so a response still in flight for the previous user is not saved.
 let generation = 0;
 
+/** Files are read as they are asked for, so there is nothing to bring in first. */
+export async function loadCache(): Promise<void> {}
+
 export function readCache<T>(key: string): T | undefined {
   try {
     const f = file(key);

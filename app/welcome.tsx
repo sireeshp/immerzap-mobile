@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { api } from '@/api/http';
 import { Body, Button, Chip, Heading, leave, Loading, Muted, Problem, Screen, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
@@ -13,6 +14,7 @@ interface Group { groupId: string; title: string; selectionType?: string; option
 export default function WelcomeScreen() {
   const { step } = useLocalSearchParams<{ step?: string }>();
   const { signedIn } = useSession();
+  const large = useWindowDimensions().width >= 600;
   const only = step === 'preferences';
   const welcome = useQuery({ queryKey: ['onboarding', 'welcome'], queryFn: () => api<{ slides: Slide[] }>('/onboarding/welcome'), enabled: !only });
   const walk = useQuery({ queryKey: ['onboarding', 'walkthrough'], queryFn: () => api<{ slides: Slide[] }>('/onboarding/walkthrough'), enabled: !only });
@@ -41,12 +43,12 @@ export default function WelcomeScreen() {
   const loading = welcome.isLoading || walk.isLoading;
 
   return (
-    <Screen title={only || choosing ? 'What do you like?' : 'Welcome'}>
+    <Screen center title={only || choosing ? 'What do you like?' : 'Welcome'}>
       {loading ? <Loading /> : null}
       <Problem error={welcome.error ?? walk.error ?? taxonomy.error ?? save.error} />
       {slide ? (
         <>
-          {slide.imageUrl ? <Image source={slide.imageUrl} style={{ height: 320 }} contentFit="contain" /> : null}
+          {slide.imageUrl ? <Image source={slide.imageUrl} style={{ height: large ? 480 : 320 }} contentFit="contain" /> : null}
           <Heading>{slide.title}</Heading>
           {slide.body ? <Body>{slide.body}</Body> : null}
           <Muted>{`${index + 1} of ${slides.length}`}</Muted>

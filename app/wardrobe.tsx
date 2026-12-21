@@ -7,7 +7,7 @@ import { api } from '@/api/http';
 import { Button, Card, Heading, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled } from '@/components/ui';
 import { openPayment } from '@/shop/api';
 
-interface Item { id: string; label: string; slot: string; rarity?: string; priceMinor: number; currency?: string }
+interface Item { id: string; label: string; slot: string; rarity?: string; priceMinor: number; currency?: string; previewUrl?: string | null }
 
 function Wardrobe() {
   const client = useQueryClient();
@@ -41,7 +41,7 @@ function Wardrobe() {
             const on = mine.data?.equipped[slot] === i.id;
             const buy = (useImrz: boolean) => act.mutate({ path: '/wardrobe/purchase', body: { itemId: i.id, useImrz, hosted: true } });
             return (
-              <Card key={i.id} title={i.label} detail={[i.rarity, on ? 'Wearing' : owned ? 'Yours' : i.priceMinor ? money(i.priceMinor, i.currency) : 'Free'].filter(Boolean).join(' · ')}>
+              <Card key={i.id} image={i.previewUrl} title={i.label} detail={[i.rarity, on ? 'Wearing' : owned ? 'Yours' : i.priceMinor ? money(i.priceMinor, i.currency) : 'Free'].filter(Boolean).join(' · ')}>
                 {on ? <Button secondary label="TAKE OFF" busy={act.isPending} onPress={() => act.mutate({ path: '/me/wardrobe/unequip', body: { slot } })} />
                   : owned ? <Button label="WEAR" busy={act.isPending} onPress={() => act.mutate({ path: '/me/wardrobe/equip', body: { itemId: i.id } })} />
                   : !i.priceMinor ? <Button label="GET" busy={act.isPending} onPress={() => buy(false)} />

@@ -1,11 +1,15 @@
 /** Shared building blocks for the account and play screens. */
+import { Image } from 'expo-image';
+import { WebFooter } from '@/web/nav';
+import { Seo } from '@/web/Seo';
+import pages from '@/web/pages.json';
 import { MaterialIcons } from '@expo/vector-icons';
-import { router, type Href } from 'expo-router';
+import { usePathname, router, type Href } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text,
-  TextInput, View, type TextInputProps,
-} from 'react-native';
+  TextInput, View, type TextInputProps, } from 'react-native';
+import { column, COLUMN, useRoomy } from '@/theme/roomy';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/http';
 import { refreshGeo, useGeoPermission } from '@/api/geo';
@@ -31,7 +35,7 @@ export function useLeaveIfDisabled(...errors: unknown[]) {
   useEffect(() => { if (off) leave(); }, [off]);
 }
 
-export function Screen({ title, children, chips, screenId, fill }: {
+export function Screen({ title, children, chips, screenId, fill, center }: {
   title: string; children: ReactNode;
   /** Play money is in use: say so. A string is the server's own wording. */
   chips?: boolean | string;
@@ -39,11 +43,20 @@ export function Screen({ title, children, chips, screenId, fill }: {
   fill?: boolean;
   /** For a screen that shows more than one server screen, such as two tabs. */
   screenId?: string;
+  /** On a tablet or other large screen, also put the body in the middle from top to bottom. */
+  center?: boolean;
 }) {
+  const path = usePathname();
   const server = useScreenText(screenId);
+  // On a large screen text and controls sit in a column instead of stretching across it.
+  const { large } = useRoomy();
+  const middle = center && large;
+  const held = large && !fill ? column(center ? 560 : COLUMN) : undefined;
   return (
     <SafeAreaView style={styles.root}>
-      <View style={styles.header}>
+      {/* Only the pages listed for search engines are offered to them. */}
+      <Seo title={pages[path as keyof typeof pages]?.[0] ?? title} description={pages[path as keyof typeof pages]?.[1]} index={path in pages} />
+      <View style={[styles.header, held]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={leave} hitSlop={12}>
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
@@ -52,9 +65,12 @@ export function Screen({ title, children, chips, screenId, fill }: {
       {chips ? <Text style={styles.chips}>{typeof chips === 'string' ? chips : CHIPS_NOTICE}</Text> : null}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {fill ? children : (
-          <LockableScroll contentStyle={styles.body}>
-            {server?.description ? <Text style={styles.muted}>{server.description}</Text> : null}
-            {children}
+          <LockableScroll contentStyle={middle ? { ...styles.body, ...styles.middle } : styles.body}>
+            <View style={[styles.stack, held]}>
+              {server?.description ? <Text style={styles.muted}>{server.description}</Text> : null}
+              {children}
+            </View>
+            <WebFooter />
           </LockableScroll>
         )}
       </KeyboardAvoidingView>
@@ -106,11 +122,15 @@ export function Chip({ label, on, onPress, disabled }: {
 
 export const Wrap = ({ children }: { children: ReactNode }) => <View style={styles.wrap}>{children}</View>;
 
-export function Card({ title, detail, onPress, children, icon }: {
+export function Card({ title, detail, onPress, children, icon, image }: {
   title: string; detail?: string | null; onPress?: () => void; children?: ReactNode; icon?: keyof typeof MaterialIcons.glyphMap;
+  /** A picture across the top, when the server has one. */
+  image?: string | null;
 }) {
   return (
-    <Pressable style={styles.card} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}>
+    <Pressable style={styles.card} onPress={onPress} disabled={!onPress} // A browser does not allow a button inside a button.
+      accessibilityRole={onPress && !(Platform.OS === 'web' && children) ? 'button' : undefined}>
+      {image ? <Image source={image} style={styles.cardImage} contentFit="cover" /> : null}
       <View style={styles.cardRow}>
         {icon ? <MaterialIcons name={icon} size={22} color={colors.brand} /> : null}
         <View style={{ flex: 1 }}>
@@ -183,7 +203,9 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, padding: spacing.l },
   title: { flex: 1, color: colors.text, fontSize: sizes.xl, ...typography.title },
   chips: { color: colors.textInverse, backgroundColor: colors.brand, textAlign: 'center', paddingVertical: 4, marginBottom: spacing.s, fontSize: sizes.xs, ...typography.eyebrow },
-  body: { paddingHorizontal: spacing.l, paddingBottom: spacing.xxxl, gap: spacing.m },
+  body: { paddingHorizontal: spacing.l, paddingBottom: spacing.xxxl },
+  stack: { gap: spacing.m },
+  middle: { flexGrow: 1, justifyContent: 'center' },
   button: { backgroundColor: colors.brand, borderRadius: radius.pill, padding: spacing.m, alignItems: 'center' },
   buttonSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   buttonText: { color: colors.textInverse, fontSize: sizes.s, ...typography.eyebrow },
@@ -194,6 +216,7 @@ const styles = StyleSheet.create({
   chipText: { color: colors.text, fontSize: sizes.s },
   card: { backgroundColor: colors.ink, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.m, gap: spacing.s },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
+  cardImage: { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md },
   cardTitle: { color: colors.text, fontSize: sizes.m, fontWeight: '700' },
   input: { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.m },
   heading: { color: colors.textDim, fontSize: sizes.xs, marginTop: spacing.m, ...typography.eyebrow },

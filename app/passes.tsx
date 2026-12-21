@@ -11,7 +11,7 @@ import { useSession } from '@/state/session';
 import { buyProduct } from '@/purchases/store';
 import { useStoreItems } from '@/purchases/useStoreItems';
 
-interface Product { productId: string; title?: string; description?: string; priceMinorUnits: number; currency: string }
+interface Product { productId: string; title?: string; description?: string; priceMinorUnits: number; currency: string; imageUrl?: string | null }
 interface Owned { entitlementId: string; productId: string; title?: string; status: string; expiresAt?: string; code?: string }
 
 export default function PassesScreen() {
@@ -78,7 +78,7 @@ export default function PassesScreen() {
         const store = inStore(p.productId);
         return (
           <Card
-            key={p.productId} title={p.title ?? 'Pass'}
+            key={p.productId} title={p.title ?? 'Pass'} image={p.imageUrl}
             detail={[p.description, p.priceMinorUnits ? money(p.priceMinorUnits, p.currency) : 'Free'].filter(Boolean).join('\n')}
           >
             {owned ? <Muted>You have this.</Muted>

@@ -1,7 +1,7 @@
 /** A screen gathered into panels (the server's `panel_*` modules): one tab each, with sub-headings. */
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { spacing } from '@/theme/tokens';
+import { View } from 'react-native';
+import { useRoomy } from '@/theme/roomy';
 import type { ContainerModule, ContentItem } from '@/types/content';
 import { ModuleRow } from './ModuleRow';
 import { Chip, Wrap } from './ui';
@@ -20,18 +20,24 @@ export function grouped(items: ContentItem[]): { title: string; items: ContentIt
 
 export function Panels({ panels }: { panels: ContainerModule[] }) {
   const [open, setOpen] = useState<string>();
+  const { large, gutter } = useRoomy();
   const current = panels.find(p => p.moduleId === open) ?? panels[0];
   if (!current) return null;
+  // On a large screen an advert alone on a line looks stranded, so it joins the tiles before it.
+  const groups = grouped(current.items ?? []).reduce<ReturnType<typeof grouped>>((all, g) => {
+    const last = all[all.length - 1];
+    if (large && !g.title && last) last.items = [...last.items, ...g.items];
+    else all.push(g);
+    return all;
+  }, []);
   return (
     <View>
-      <View style={styles.tabs}>
+      <View style={{ paddingHorizontal: gutter }}>
         <Wrap>{panels.map(p => <Chip key={p.moduleId} label={p.title ?? ''} on={p === current} onPress={() => setOpen(p.moduleId)} />)}</Wrap>
       </View>
-      {grouped(current.items ?? []).map(g => (
+      {groups.map(g => (
         <ModuleRow key={`${current.moduleId}-${g.title}`} module={{ ...current, title: g.title, items: g.items }} />
       ))}
     </View>
   );
 }
-
-const styles = StyleSheet.create({ tabs: { paddingHorizontal: spacing.l } });

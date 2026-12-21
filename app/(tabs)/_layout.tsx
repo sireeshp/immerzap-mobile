@@ -3,6 +3,7 @@ import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
 import { StyleSheet, View } from 'react-native';
 import { useLayout } from '@/api/client';
+import { isWeb } from '@/web/nav';
 import { iconFor } from '@/theme/icons';
 import { colors, spacing, typography } from '@/theme/tokens';
 
@@ -63,7 +64,8 @@ export default function TabsLayout() {
           fontSize: 10,
           marginTop: -2,
         },
-        tabBarStyle: styles.bar,
+        // The website has its menu at the top.
+        tabBarStyle: isWeb ? { display: 'none' } : styles.bar,
         tabBarBackground: () => (
           <View style={StyleSheet.absoluteFill}>
             <BlurView tint="dark" intensity={70} style={StyleSheet.absoluteFill} />

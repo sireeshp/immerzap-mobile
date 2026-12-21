@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Text } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import * as Crypto from 'expo-crypto';
 import { api } from '@/api/http';
 import { useCasinoGames } from './index';
@@ -10,12 +11,21 @@ import { colors } from '@/theme/tokens';
 
 interface Fair { serverSeedHash: string; clientSeed: string; nextNonce?: number }
 
-const Seed = ({ label, value }: { label: string; value: string | number }) => (
-  <>
-    <Heading>{label}</Heading>
-    <Text selectable style={{ color: colors.text }}>{value}</Text>
-  </>
-);
+function Seed({ label, value }: { label: string; value: string | number }) {
+  // Which value was copied, so a changed one offers itself again.
+  const [copied, setCopied] = useState<string>();
+  const text = String(value);
+  return (
+    <>
+      <Heading>{label}</Heading>
+      <Text selectable style={{ color: colors.text }}>{value}</Text>
+      <Wrap>
+        <Chip label={copied === text ? 'Copied' : `Copy ${label.toLowerCase()}`} on={copied === text}
+          onPress={() => { Clipboard.setStringAsync(text).then(() => setCopied(text)).catch(() => undefined); }} />
+      </Wrap>
+    </>
+  );
+}
 
 /** A fingerprint is the SHA-256 of its seed. */
 const matches = async (seed: string, hash: string) =>

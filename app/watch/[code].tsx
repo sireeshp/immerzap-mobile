@@ -1,5 +1,6 @@
 /** A watch party: the shared video, who is here, chat and the call. */
 
+import { column, WIDE_COLUMN } from '@/theme/roomy';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput,
@@ -163,7 +164,7 @@ export default function PartyScreen() {
 
   return (
     <SafeAreaView style={styles.root}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={[{ flex: 1 }, column(WIDE_COLUMN)]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <Text style={styles.code}>CODE {code}</Text>
@@ -200,7 +201,7 @@ export default function PartyScreen() {
           IMMERSIVE.includes(mode) ? (
             <PlayerImmersive
               info={info} uri={info.primaryUrl} mode={mode as never}
-              height={Math.round(((width - 32) * 9) / 16)} onEvent={onPlayerEvent} sync={sync}
+              height={Math.round(((Math.min(width, WIDE_COLUMN) - 32) * 9) / 16)} onEvent={onPlayerEvent} sync={sync}
               drawing={space === 'sphere' ? drawing : undefined} onStroke={space === 'sphere' ? onStroke : undefined}
             />
           ) : (

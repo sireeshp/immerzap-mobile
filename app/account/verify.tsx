@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetch as upload } from 'expo/fetch';
 import { File } from 'expo-file-system';
+import { photoBody } from '@/web/photoBody';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
@@ -77,7 +78,7 @@ function Verify() {
       const res = await upload(session.uploads[id], {
         method: 'PUT',
         headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': 'image/jpeg' },
-        body: new File(photos[id]),
+        body: await photoBody(photos[id]!),
       });
       if (!res.ok) throw new Error(`A photo could not be uploaded (${res.status}). Try again.`);
     }

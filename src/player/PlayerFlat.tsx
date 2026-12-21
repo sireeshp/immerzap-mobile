@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { colors, radius } from '@/theme/tokens';
 import type { ImmersiveEvent } from './PlayerImmersive';
@@ -52,6 +52,8 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, s
     const subs: Array<{ remove: () => void }> = [];
     // Read as the player is made: on a quality change this is where the last one was.
     let seekTo = startAtRef.current;
+    // In a browser the play() made with the player is lost, as there is no video element yet.
+    let start = Platform.OS === 'web';
 
     subs.push(
       player.addListener('statusChange', payload => {
@@ -60,6 +62,8 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, s
         if (status === 'readyToPlay') {
           if (seekTo) player.currentTime = seekTo;
           seekTo = 0;
+          if (start) player.play();
+          start = false;
           onEventRef.current?.({ kind: 'loaded' });
         }
         if (status === 'error' && error) onEventRef.current?.({ kind: 'error' });
@@ -151,7 +155,8 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, s
     <View onLayout={onLayout} style={[styles.frame, { height: h, borderColor: `${accent}66` }]}>
       <VideoView
         player={player}
-        style={StyleSheet.absoluteFill}
+        // A browser's video element keeps its own size unless told otherwise.
+        style={[StyleSheet.absoluteFill, styles.fill]}
         contentFit="contain"
         nativeControls
         allowsPictureInPicture
@@ -162,6 +167,7 @@ export function PlayerFlat({ uri, accent = colors.brand, aspectRatio, onEvent, s
 }
 
 const styles = StyleSheet.create({
+  fill: { width: '100%', height: '100%' },
   frame: {
     marginHorizontal: 16,
     backgroundColor: '#000',

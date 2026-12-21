@@ -1,3 +1,4 @@
+import { useRoomy } from '@/theme/roomy';
 import { openItem } from './openItem';
 import { useState } from 'react';
 import * as Haptics from 'expo-haptics';
@@ -29,6 +30,7 @@ interface FeaturedHeroProps {
 }
 
 export function FeaturedHero({ item, size = 'large' }: FeaturedHeroProps) {
+  const { large, gutter } = useRoomy();
   const small = size === 'small';
   const info = item.info ?? {};
   const session = useSession();
@@ -60,14 +62,14 @@ export function FeaturedHero({ item, size = 'large' }: FeaturedHeroProps) {
   const ctaIcon = locked ? 'lock' : info.canEnableAR ? 'view-in-ar' : info.is360 ? 'vrpano' : 'play-arrow';
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, { marginHorizontal: gutter }]}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${info.title ?? item.contentId ?? 'Featured content'}, ${locked ? 'locked' : 'play'}`}
       onPress={onPress}
       style={({ pressed }) => pressed && styles.pressed}
     >
-      <View style={[styles.media, { height: HERO_HEIGHT[size], borderColor: `${accent}50`, shadowColor: accent }, shadows.card]}>
+      <View style={[styles.media, { height: Math.round(HERO_HEIGHT[size] * (large ? 1.5 : 1)), borderColor: `${accent}50`, shadowColor: accent }, shadows.card]}>
         {thumbnail ? (
           <Image
             source={{ uri: thumbnail }}
@@ -92,7 +94,7 @@ export function FeaturedHero({ item, size = 'large' }: FeaturedHeroProps) {
 
         {/* Top badges */}
         <View style={styles.topRow}>
-          {info.badgeLabel && (
+          {!!info.badgeLabel && (
             <Badge
               label={info.isLive ? 'LIVE' : info.badgeLabel}
               color={accent}
@@ -102,7 +104,7 @@ export function FeaturedHero({ item, size = 'large' }: FeaturedHeroProps) {
           {info.canEnableAR && (
             <Badge label="AR" color={colors.ar} size="md" />
           )}
-          {duration && !info.isLive && (
+          {!!duration && !info.isLive && (
             <Badge label={duration} color={colors.glassMed} variant="soft" size="md" />
           )}
         </View>

@@ -50,6 +50,7 @@ const call = <T>(path: string, body?: object) => api<T>(`/watch${path}`, { body 
 
 // Membership for this run of the app, so moving between screens does not rejoin.
 const memberships = new Map<string, Membership>();
+const joining = new Map<string, Promise<Membership>>();
 onSignOut(() => memberships.clear());
 
 function remember(joined: Joined): Membership {
@@ -66,7 +67,15 @@ export const watch = {
     return joined.code;
   },
   async join(code: string, name = 'Guest') {
-    return memberships.get(code) ?? remember(await call<Joined>(`/${code}/join`, { name }));
+    const known = memberships.get(code);
+    if (known) return known;
+    // Asked again before the first answer: share it, or the party gains a second copy of this person.
+    let asked = joining.get(code);
+    if (!asked) {
+      asked = call<Joined>(`/${code}/join`, { name }).then(remember).finally(() => joining.delete(code));
+      joining.set(code, asked);
+    }
+    return asked;
   },
   state: (code: string, me: Membership) =>
     call<PartyState>(`/${code}?memberId=${encodeURIComponent(me.memberId)}&key=${encodeURIComponent(me.key)}`),

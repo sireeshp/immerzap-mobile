@@ -1,3 +1,4 @@
+import { column, useRoomy, WIDE_COLUMN } from '@/theme/roomy';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import {
   Alert,
@@ -28,6 +29,7 @@ import { PlayDrawer } from '@/play/PlayDrawer';
 import { useLocalUri } from '@/downloads/offline';
 import { Badge } from '@/components/Badge';
 import { ContextPanelView } from '@/components/ContextPanelView';
+import { MatchStrip, PanelTabs, type Tab } from '@/components/PanelTabs';
 import { ContainerSkeleton, ErrorState } from '@/components/States';
 import { PlayerHost } from '@/player/PlayerHost';
 import { CaptionPicker, type Caption } from '@/player/CaptionPicker';
@@ -35,6 +37,7 @@ import { useCues } from '@/player/captions';
 import { DubPicker, type Dub } from '@/player/Dubbing';
 import { LiveCaptions } from '@/player/LiveCaptions';
 import { useProgressSaver } from '@/watch/progress';
+import { useNextVideo } from '@/watch/upNext';
 import { useAudience } from '@/watch/audience';
 import { lockFor } from '@/components/access';
 import { AdCard, EndPanel, SponsorLine } from '@/components/Placements';
@@ -95,14 +98,14 @@ export default function DetailScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <TopBar item={data?.item} />
+      <View style={column(WIDE_COLUMN)}><TopBar item={data?.item} /></View>
       {isLoading ? (
         <ContainerSkeleton />
       ) : isError && !data ? (
         <ErrorState error={error} onRetry={refetch} />
       ) : data?.item ? (
         <>
-          <View style={{ flex: 1 }}><DetailBody data={data} refresh={() => refetch()} /></View>
+          <View style={{ flex: 1 }}><DetailBody key={data.item.contentId} data={data} refresh={() => refetch()} /></View>
           {data.item.contentId ? <PlayDrawer key={data.item.contentId} contentId={data.item.contentId} startOpen={play === '1'} /> : null}
         </>
       ) : (
@@ -255,6 +258,8 @@ function DetailBody({
   refused.current = !!refusal;
   useFocusEffect(useCallback(() => { if (refused.current) refresh(); }, []));
 
+  const next = useNextVideo(item.moduleId, item.contentId, finished);
+
   // Opened from "continue watching": play straight away.
   useEffect(() => {
     if (resume && !locked) startPlayback();
@@ -405,78 +410,18 @@ function DetailBody({
       ? { ...info, projection: 'flat', is360: false, is180: false, canEnableAR: false }
       : info;
 
-  return (
-    <ScrollView
-      ref={scrollRef}
-      style={{ flex: 1 }}
-      scrollEnabled={!dragging}
-      contentContainerStyle={styles.scroll}
-      showsVerticalScrollIndicator={false}
-    >
-      {timeUp ? (
-        <Text style={styles.description}>Today’s watch time is used up. It resets tomorrow, or a parent can change it under Safer play.</Text>
-      ) : isPlaying && activeVideoUri ? (
-        <View>
-          {(adState.kind === 'preroll' || adState.kind === 'postroll') && (
-            <AdBanner slot={data.adSchedule?.[adState.kind]} at={adAt} onSkip={skipAd} />
-          )}
-          <Watched surface="content" id={adState.kind === 'content' ? item.contentId : undefined} contentId={item.contentId} title={info.title}>
-          <PlayerHost
-            key={adState.kind}
-            info={playerInfo}
-            uri={activeVideoUri}
-            accent={accent}
-            onEvent={onPlayerEvent}
-            onTouching={setDragging}
-            startAt={adState.kind === 'content' ? startAt.current : 0}
-            captionUrl={adState.kind === 'content' ? caption?.url : undefined}
-            dubUrl={adState.kind === 'content' && canDub ? dub?.url : undefined}
-            muted={adState.kind === 'content' && liveDub}
-          />
-          </Watched>
-          {adState.kind === 'content' && paused && data.pauseAd
-            ? <AdCard ad={data.pauseAd} spot="pause" contentId={item.contentId} onClose={() => setPaused(false)} />
-            : adState.kind === 'content' && data.bannerAd ? <AdCard ad={data.bannerAd} spot="companion" contentId={item.contentId} /> : null}
-          {adState.kind === 'content' && data.sponsor ? <SponsorLine sponsor={data.sponsor} contentId={item.contentId} /> : null}
-          {!!item.contentId && info.isLive && adState.kind === 'content' && (
-            <LiveCaptions streamId={item.contentId} onDubbing={setLiveDub} />
-          )}
-          {!!item.contentId && canDub && adState.kind === 'content' && (
-            <DubPicker contentId={item.contentId} active={dub} onChange={setDub} />
-          )}
-          {!!item.contentId && !info.isLive && adState.kind === 'content' && (
-            <CaptionPicker
-              contentId={item.contentId}
-              listed={info.captionTracks}
-              active={caption}
-              onChange={setCaption}
-              error={cues.error}
-            />
-          )}
-          {sortedQualities.length > 1 && adState.kind === 'content' && (
-            <QualityPicker
-              tracks={sortedQualities}
-              activeIdx={qualityIdx}
-              onChange={setQualityIdx}
-            />
-          )}
-        </View>
-      ) : finished && data.endCard ? (
-        <EndPanel card={data.endCard} contentId={item.contentId} onReplay={startPlayback} />
-      ) : (
-        <PosterHero
-          posterUrl={info.posterUrl || info.thumbnailUrl}
-          accent={accent}
-          onPlay={startPlayback}
-          is360={info.is360}
-          canEnableAR={info.canEnableAR}
-          locked={locked}
-        />
-      )}
+  const playing = !timeUp && isPlaying && !!activeVideoUri;
+  const panels = (data.contextPanels ?? [])
+    // TOGETHER above starts a real party, so there is no tab for it.
+    .filter(p => (p.panelType ?? '').toLowerCase() !== 'watch_together')
+    .filter(p => features[PANEL_FEATURE[(p.panelType ?? '').toLowerCase()]] !== false)
+    .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99));
 
+  const about = (
+    <>
       <View style={styles.metaBlock}>
         <View style={styles.metaRow}>
-          {info.badgeLabel && (
+          {!!info.badgeLabel && (
             <Badge
               label={info.isLive ? 'LIVE' : info.badgeLabel}
               color={accent}
@@ -485,9 +430,9 @@ function DetailBody({
           )}
           {info.canEnableAR && <Badge label="AR" color={colors.ar} size="md" />}
           {info.is360 && <Badge label="360°" color={colors.immersive} variant="soft" size="md" />}
-          {duration && !info.isLive && <Text style={styles.metaPill}>{duration}</Text>}
-          {info.contentRating && <Text style={styles.metaPill}>{info.contentRating}</Text>}
-          {info.language && (
+          {!!duration && !info.isLive && <Text style={styles.metaPill}>{duration}</Text>}
+          {!!info.contentRating && <Text style={styles.metaPill}>{info.contentRating}</Text>}
+          {!!info.language && (
             <Text style={styles.metaPill}>{info.language.toUpperCase()}</Text>
           )}
           {info.viewCount != null && (
@@ -523,7 +468,6 @@ function DetailBody({
           />
         )}
       </View>
-
       {/* Brand experiences */}
       {(data.brandExperiences ?? []).length > 0 && (
         <BrandExperiencesStrip
@@ -542,21 +486,107 @@ function DetailBody({
       {/* Live chat / room CTA */}
       {data.liveChat?.enabled && <LiveChatCta chat={data.liveChat} contentId={item.contentId} />}
       {info.room && <RoomCta room={info.room} contentId={item.contentId} />}
+    </>
+  );
 
-      {/* Context panels */}
-      {(data.contextPanels ?? []).length > 0 && (
-        <View style={styles.panelsBlock}>
-          <Text style={styles.sectionEyebrow}>CONTEXT</Text>
-          {(data.contextPanels ?? [])
-            .filter(p => features[PANEL_FEATURE[(p.panelType ?? '').toLowerCase()]] !== false)
-            .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))
-            .map((panel, i) => (
-              <Watched key={`${panel.panelId}-${i}`} surface="panel" id={panel.panelId} contentId={item.contentId} title={panel.title}>
-                <ContextPanelView panel={panel} />
-              </Watched>
-            ))}
+  const tabs: Tab[] = panels.map((panel, i) => ({
+    id: `${panel.panelId}-${i}`,
+    // The stats panel is named after the match, which is already above.
+    label: (panel.panelType ?? '').toLowerCase() === 'stats' ? 'Stats' : panel.title || panel.panelType || 'More',
+    content: () => (
+      <Watched surface="panel" id={panel.panelId} contentId={item.contentId} title={panel.title}>
+        <ContextPanelView panel={panel} bare />
+      </Watched>
+    ),
+  }));
+  // While the video plays, its description moves to a tab of its own.
+  if (playing) tabs.push({ id: 'about', label: 'About', content: () => about });
+
+  return (
+    <View style={{ flex: 1 }}>
+      {/* The score and the video stay put while the rest scrolls under them. */}
+      {playing ? (
+        <View style={column(WIDE_COLUMN)}>
+          <MatchStrip title={info.title ?? ''} stats={panels.find(p => (p.panelType ?? '').toLowerCase() === 'stats')} />
+          {(adState.kind === 'preroll' || adState.kind === 'postroll') && (
+            <AdBanner slot={data.adSchedule?.[adState.kind]} at={adAt} onSkip={skipAd} />
+          )}
+          <Watched surface="content" id={adState.kind === 'content' ? item.contentId : undefined} contentId={item.contentId} title={info.title}>
+          <PlayerHost
+            key={adState.kind}
+            info={playerInfo}
+            uri={activeVideoUri}
+            accent={accent}
+            onEvent={onPlayerEvent}
+            onTouching={setDragging}
+            startAt={adState.kind === 'content' ? startAt.current : 0}
+            captionUrl={adState.kind === 'content' ? caption?.url : undefined}
+            dubUrl={adState.kind === 'content' && canDub ? dub?.url : undefined}
+            muted={adState.kind === 'content' && liveDub}
+          />
+          </Watched>
         </View>
-      )}
+      ) : null}
+      <ScrollView
+        ref={scrollRef}
+        style={{ flex: 1 }}
+        scrollEnabled={!dragging}
+        contentContainerStyle={[styles.scroll, column(WIDE_COLUMN)]}
+        showsVerticalScrollIndicator={false}
+      >
+        {timeUp ? (
+          <Text style={styles.description}>Today’s watch time is used up. It resets tomorrow, or a parent can change it under Safer play.</Text>
+        ) : playing ? (
+          <View>
+          {adState.kind === 'content' && paused && data.pauseAd
+            ? <AdCard ad={data.pauseAd} spot="pause" contentId={item.contentId} onClose={() => setPaused(false)} />
+            : adState.kind === 'content' && data.bannerAd ? <AdCard ad={data.bannerAd} spot="companion" contentId={item.contentId} /> : null}
+          {adState.kind === 'content' && data.sponsor ? <SponsorLine sponsor={data.sponsor} contentId={item.contentId} /> : null}
+          </View>
+        ) : finished && (data.endCard || next) ? (
+          <EndPanel card={data.endCard} next={next} contentId={item.contentId} onReplay={startPlayback} />
+        ) : (
+          <PosterHero
+            posterUrl={info.posterUrl || info.thumbnailUrl}
+            accent={accent}
+            onPlay={startPlayback}
+            is360={info.is360}
+            canEnableAR={info.canEnableAR}
+            locked={locked}
+          />
+        )}
+
+        {playing ? null : about}
+
+        <PanelTabs tabs={tabs} accent={accent} />
+
+        {/* Sound, captions and quality: below the tabs, so these stay in reach of the video. */}
+        {playing ? (
+          <View>
+          {!!item.contentId && info.isLive && adState.kind === 'content' && (
+            <LiveCaptions streamId={item.contentId} onDubbing={setLiveDub} />
+          )}
+          {!!item.contentId && canDub && adState.kind === 'content' && (
+            <DubPicker contentId={item.contentId} active={dub} onChange={setDub} />
+          )}
+          {!!item.contentId && !info.isLive && adState.kind === 'content' && (
+            <CaptionPicker
+              contentId={item.contentId}
+              listed={info.captionTracks}
+              active={caption}
+              onChange={setCaption}
+              error={cues.error}
+            />
+          )}
+          {sortedQualities.length > 1 && adState.kind === 'content' && (
+            <QualityPicker
+              tracks={sortedQualities}
+              activeIdx={qualityIdx}
+              onChange={setQualityIdx}
+            />
+          )}
+          </View>
+        ) : null}
 
       {/* Premium upsell */}
       {hasUpsell && features.subscriptions !== false && (
@@ -574,8 +604,9 @@ function DetailBody({
         </View>
       )}
 
-      <View style={{ height: 120 }} />
-    </ScrollView>
+        <View style={{ height: 120 }} />
+      </ScrollView>
+    </View>
   );
 }
 
@@ -598,11 +629,12 @@ function PosterHero({
   canEnableAR?: boolean;
   locked?: boolean;
 }) {
+  const { large } = useRoomy();
   const icon = locked ? 'lock' : canEnableAR ? 'view-in-ar' : is360 ? 'vrpano' : 'play-arrow';
   return (
     <Pressable
       onPress={onPlay}
-      style={styles.poster}
+      style={[styles.poster, large && { height: 460 }]}
       accessibilityRole="button"
       accessibilityLabel={locked ? 'Locked - unlock to watch' : 'Play'}
     >
@@ -714,7 +746,7 @@ function ActionRow({
         {(info.is360 || info.is180) && !info.canEnableAR && (
           <ActionChip icon="vrpano" label="VR" onPress={onPlay} sublabel="cardboard" />
         )}
-        {commerce?.purchaseUrl && features.shop !== false && (
+        {!!commerce?.purchaseUrl && features.shop !== false && (
           <ActionChip
             icon="shopping-cart"
             label="BUY"
@@ -763,7 +795,7 @@ function ActionChip({
       <MaterialIcons name={icon} size={18} color={colors.text} />
       <View>
         <Text style={styles.chipLabel}>{label}</Text>
-        {sublabel && <Text style={styles.chipTooltip}>{sublabel}</Text>}
+        {!!sublabel && <Text style={styles.chipTooltip}>{sublabel}</Text>}
       </View>
     </Pressable>
   );
@@ -858,7 +890,7 @@ function BrandExperiencesStrip({
               <View style={[styles.brandImg, { backgroundColor: ex.accentColorHex ?? colors.surface }]} />
             )}
             <Text style={styles.brandName}>{ex.brandName}</Text>
-            {ex.ctaLabel && (
+            {!!ex.ctaLabel && (
               <Text style={[styles.brandCta, { color: ex.accentColorHex ?? colors.brand }]}>
                 {ex.ctaLabel}
               </Text>
@@ -943,7 +975,7 @@ function UpsellCard({
     >
       <Text style={styles.upsellEyebrow}>PREMIUM</Text>
       <Text style={styles.upsellTitle}>{upsell.title}</Text>
-      {priceLabel && (
+      {!!priceLabel && (
         <Text style={[styles.upsellTitle, { color: colors.brand, fontSize: sizes.l }]}>
           {priceLabel} / month
         </Text>
@@ -965,7 +997,7 @@ function UpsellCard({
       >
         <Text style={styles.upsellCtaText}>{upsell.ctaLabel ?? 'START FREE TRIAL'}</Text>
       </Pressable>
-      {upsell.dismissLabel && (
+      {!!upsell.dismissLabel && (
         <Pressable
           onPress={() =>
             track({ type: 'upsell_dismiss', contentId })
@@ -1207,7 +1239,6 @@ const styles = StyleSheet.create({
   liveCtaTitle: { color: colors.text, fontSize: sizes.s, ...typography.eyebrow },
   liveCtaSub: { color: colors.textMuted, fontSize: sizes.s },
 
-  panelsBlock: { marginTop: spacing.xl },
   sectionEyebrow: {
     color: colors.textDim,
     fontSize: sizes.xs,

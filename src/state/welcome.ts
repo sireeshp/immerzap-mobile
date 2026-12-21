@@ -11,6 +11,9 @@ export async function firstLaunch(): Promise<boolean> {
   return true;
 }
 
+/** TESTING ONLY: forget that the welcome screens were shown, so the next launch shows them again. Remove with the test button. */
+export const resetWelcome = () => SecureStore.deleteItemAsync(KEY);
+
 const ASKED = 'immerzap_interests_asked';
 
 /** True once for each account on this phone: time to ask what they like. */

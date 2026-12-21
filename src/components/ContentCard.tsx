@@ -151,7 +151,7 @@ export function ContentCard({
           />
         </View>
         <View style={styles.listText}>
-          {info.badgeLabel && (
+          {!!info.badgeLabel && (
             <Badge label={info.badgeLabel} color={accent} variant="soft" />
           )}
           <Text numberOfLines={1} style={styles.listTitle}>
@@ -216,7 +216,7 @@ export function ContentCard({
 
         {/* Top-row chips */}
         <View style={styles.mediaTopRow}>
-          {info.badgeLabel && (
+          {!!info.badgeLabel && (
             <Badge
               label={info.isLive ? 'LIVE' : info.badgeLabel}
               color={accent}
@@ -232,7 +232,7 @@ export function ContentCard({
         </View>
 
         {/* Bottom-right meta (duration or viewers) */}
-        {(duration || info.isLive) && (
+        {(!!(duration || info.isLive)) && (
           <View style={styles.mediaBottomRight}>
             {info.isLive ? (
               <View style={styles.liveBadge}>
