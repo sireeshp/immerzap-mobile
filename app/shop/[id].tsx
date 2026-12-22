@@ -63,6 +63,7 @@ export default function ProductScreen() {
             <Body>{qty}</Body>
             <Chip label="+" onPress={() => setQty(qty + 1)} />
           </Wrap>
+          {variants.length > 1 && !variant ? <Muted>Choose an option above to add this to your cart.</Muted> : null}
           <Button label="ADD TO CART" disabled={!price} busy={add.isPending} onPress={() => requireSignIn(signedIn) && add.mutate()} />
           {add.isSuccess ? <Button secondary label="ADDED · VIEW CART" onPress={() => go('/shop/cart')} /> : null}
           <Button secondary label={wished ? 'REMOVE FROM WISHLIST' : 'SAVE TO WISHLIST'} busy={wish.isPending} onPress={() => requireSignIn(signedIn) && wish.mutate()} />

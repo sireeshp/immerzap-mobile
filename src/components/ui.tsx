@@ -5,7 +5,7 @@ import { Seo } from '@/web/Seo';
 import pages from '@/web/pages.json';
 import { MaterialIcons } from '@expo/vector-icons';
 import { usePathname, router, type Href } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text,
   TextInput, View, type TextInputProps, } from 'react-native';
@@ -19,6 +19,14 @@ import { useSession } from '@/state/session';
 import { CHIPS_NOTICE } from '@/play/chips';
 import { LockableScroll } from './layout';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+
+/** A screen can float something over its corner, such as a help button, from deep inside its own content. */
+const FloatingContext = createContext<(node: ReactNode) => void>(() => undefined);
+export function useFloating(node: ReactNode) {
+  const set = useContext(FloatingContext);
+  useEffect(() => { set(node); });
+  useEffect(() => () => set(null), [set]);
+}
 
 export const go = (path: string) => router.push(path as Href);
 export const leave = () => (router.canGoBack() ? router.back() : router.replace('/' as Href));
@@ -50,9 +58,12 @@ export function Screen({ title, children, chips, screenId, fill, center }: {
   const server = useScreenText(screenId);
   // On a large screen text and controls sit in a column instead of stretching across it.
   const { large } = useRoomy();
-  const middle = center && large;
+  // A website keeps its content under the top bar; only tablets and phones centre it from top to bottom.
+  const [floating, setFloating] = useState<ReactNode>(null);
+  const middle = center && large && Platform.OS !== 'web';
   const held = large && !fill ? column(center ? 560 : COLUMN) : undefined;
   return (
+    <FloatingContext.Provider value={setFloating}>
     <SafeAreaView style={styles.root}>
       {/* Only the pages listed for search engines are offered to them. */}
       <Seo title={pages[path as keyof typeof pages]?.[0] ?? title} description={pages[path as keyof typeof pages]?.[1]} index={path in pages} />
@@ -74,19 +85,22 @@ export function Screen({ title, children, chips, screenId, fill, center }: {
           </LockableScroll>
         )}
       </KeyboardAvoidingView>
+      {floating ? <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{floating}</View> : null}
     </SafeAreaView>
+    </FloatingContext.Provider>
   );
 }
 
 /** A screen that needs an account: guests get a sign-in button instead. */
 export function SignedIn({ children, why }: { children: ReactNode; why: string }) {
   const { signedIn, ready } = useSession();
+  const path = usePathname();
   if (!ready) return <Loading />;
   if (signedIn) return <>{children}</>;
   return (
     <>
       <Muted>{why}</Muted>
-      <Button label="SIGN IN" onPress={() => go('/sign-in')} />
+      <Button label="SIGN IN" onPress={() => go(`/sign-in?next=${encodeURIComponent(path)}`)} />
     </>
   );
 }

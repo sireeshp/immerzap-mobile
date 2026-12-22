@@ -17,6 +17,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { ContentCard } from './ContentCard';
+import { BetSlip } from '@/play/BetSlip';
+import { toggleLeg, useSlip } from '@/play/betting';
 import { FLAT_PANELS, FlatPanel } from './LivePanels';
 import { Badge } from './Badge';
 import { useRoomy } from '@/theme/roomy';
@@ -192,6 +194,8 @@ function BettingBlock({
   if (!betting) return null;
   const markets = betting.markets ?? [];
 
+  const slip = useSlip();
+  const playable = markets.some(m => m.selectionId);
   function onChipPress(marketId: string | undefined, label: string | undefined, odds: string | undefined, actionUrl: string | undefined) {
     if (!actionUrl) return;
     const url = appendAffiliate(actionUrl, betting);
@@ -228,8 +232,14 @@ function BettingBlock({
               { borderColor: `${accent}55` },
               pressed && { opacity: 0.7 },
               m.isSuspended && { opacity: 0.5 },
+              !!m.selectionId && slip.some(l => l.selectionId === m.selectionId) && { backgroundColor: `${accent}33` },
             ]}
-            onPress={() => !m.isSuspended && onChipPress(m.marketId, m.label, m.odds, m.actionUrl)}
+            onPress={() => {
+              if (m.isSuspended) return;
+              // Play chips: the server takes the bet, so it goes on the slip below.
+              if (m.selectionId && m.decimalOdds) toggleLeg({ selectionId: m.selectionId, label: m.label ?? '', odds: m.decimalOdds, matchId: item.contentId ?? "", match: betting.match ?? '', market: m.marketType ?? '' });
+              else onChipPress(m.marketId, m.label, m.odds, m.actionUrl);
+            }}
             disabled={m.isSuspended}
             accessibilityRole="button"
             accessibilityLabel={`${m.label}, odds ${m.odds}${m.isSuspended ? ', suspended' : ''}`}
@@ -240,6 +250,7 @@ function BettingBlock({
         ))}
       </View>
       {!!betting.footer && <Text style={styles.marketFooter}>{betting.footer}</Text>}
+      {playable ? <BetSlip simulated /> : null}
     </View>
   );
 }

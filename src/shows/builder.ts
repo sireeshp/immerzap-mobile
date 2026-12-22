@@ -12,9 +12,12 @@ export interface Field {
 export interface Template {
   templateId: string; title: string; description: string; imageUrl?: string; minPlayers: number; maxPlayers: number;
   items: { label: string; min: number; max: number; fields: Field[] };
+  /** The game's guide (goal, steps, scoring, tips). */
+  howItPlays?: import('./api').Guide | string; example?: Values; tips?: string[];
 }
 export interface Builder {
   templates: Template[]; fields: Field[];
+  creatorGuide?: { steps?: string[]; earnings?: string };
   ai: {
     available: boolean; draftsLeftToday: number; instructionLabel: string; maxLength: number;
     /** Spoken help. Absent on a server without it. */

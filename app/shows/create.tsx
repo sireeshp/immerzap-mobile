@@ -5,11 +5,13 @@ import { useEffect, useState } from 'react';
 import { Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/api/http';
-import { Button, Card, Field, Heading, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
+import { Button, Card, Field, Heading, Loading, Muted, Problem, Screen, SignedIn, useFloating } from '@/components/ui';
 import { confirm } from '@/shop/api';
 import { enc } from '@/social/api';
 import type { Room } from '@/shows/api';
 import { blank, fromModel, tidy, untouched, useBuilder, type Builder, type Template, type UserGame, type Values } from '@/shows/builder';
+import { BuilderChat, HelperButton } from '@/shows/BuilderChat';
+import { GuideCard } from '@/shows/Guide';
 import { FieldInput } from '@/shows/Fields';
 import { colors, spacing } from '@/theme/tokens';
 import { VoiceChat, type ToolAnswer } from '@/voice/VoiceChat';
@@ -29,6 +31,17 @@ function Editor({ form, saved }: { form: Builder; saved?: UserGame }) {
   const [left, setLeft] = useState(form.ai.draftsLeftToday);
   const [note, setNote] = useState('');
   const [talking, setTalking] = useState(false);
+  const [helping, setHelping] = useState(false);
+  const [idea, setIdea] = useState('');
+  const points = useQuery({ queryKey: ['points'], queryFn: () => api<{ createGamePoints?: number; points: number }>('/points'), retry: false });
+  const plan = useQuery({ queryKey: ['plan'], queryFn: () => api<{ planId: string; status: string }>('/me/subscription'), retry: false });
+  // Members make games free.
+  const member = !!plan.data && plan.data.planId !== 'free' && plan.data.status === 'active';
+  const fee = member ? undefined : points.data?.createGamePoints;
+  const instant = useMutation({
+    mutationFn: () => api<UserGame & { note?: string }>('/game-shows/builder/instant', { body: { prompt: idea.trim(), templateId: 'auto', count: 10, language: about.language ?? 'en', visibility: 'private' } }),
+    onSuccess: g => { refresh(); client.invalidateQueries({ queryKey: ['points'] }); router.replace(`/shows/create?gameId=${enc(g.gameId)}` as Href); },
+  });
   const [game, setGame] = useState(saved);
   // Changed since it was saved: hosting would play the old one.
   const [dirty, setDirty] = useState(!saved);
@@ -36,11 +49,12 @@ function Editor({ form, saved }: { form: Builder; saved?: UserGame }) {
 
   const choose = (t: Template) => {
     setTemplate(t);
-    setItems(Array.from({ length: t.items.min }, () => blank(t.items.fields)));
+    // The server's example fills the first one, so the shape is clear.
+    setItems(Array.from({ length: t.items.min }, (_, i) => (i === 0 && t.example ? { ...blank(t.items.fields), ...t.example } : blank(t.items.fields))));
     setDirty(true);
   };
   const draft = useMutation({
-    mutationFn: () => api<Draft>('/game-shows/builder/draft', { body: { templateId: template!.templateId, instruction: asked.trim(), count: 10, language: about.language ?? 'en' } }),
+    mutationFn: (v: { templateId: string; instruction: string; count: number }) => api<Draft>('/game-shows/builder/draft', { body: { ...v, language: about.language ?? 'en' } }),
     onSuccess: d => {
       setItems(d.items);
       setAbout(now => ({ ...now, title: d.title, description: d.description }));
@@ -59,7 +73,7 @@ function Editor({ form, saved }: { form: Builder; saved?: UserGame }) {
         ? api<UserGame>(`/game-shows/my-games/${enc(game.gameId)}`, { method: 'PUT', body })
         : api<UserGame>('/game-shows/my-games', { body });
     },
-    onSuccess: g => { setGame(g); setDirty(false); return refresh(); },
+    onSuccess: g => { setGame(g); setDirty(false); client.invalidateQueries({ queryKey: ['points'] }); return refresh(); },
   });
   const host = useMutation({
     mutationFn: () => api<Room>('/game-shows/rooms', { body: { gameId: game!.gameId, public: !!room.public, bots: Number(room.bots ?? 0) } }),
@@ -87,10 +101,40 @@ function Editor({ form, saved }: { form: Builder; saved?: UserGame }) {
     return { ok: true, message: `On screen: ${filled.length} ${template.items.label}s. The person checks them and taps Save.` };
   };
 
+  const canSave = !!template && !!String(about.title ?? '').trim() && items.some(i => !untouched(i));
+  // The helper floats over the corner of the screen, whatever the form below is showing.
+  useFloating(
+    <>
+      <HelperButton onPress={() => setHelping(true)} />
+      <BuilderChat
+        open={helping} templates={form.templates} template={template} available={form.ai.available} left={left}
+        maxLength={form.ai.maxLength} saved={!!game && !dirty} canSave={canSave}
+        onPick={choose} onDraft={v => draft.mutateAsync(v)} onSave={() => save.mutateAsync()}
+        onHost={() => host.mutateAsync()} onClose={() => setHelping(false)}
+      />
+    </>,
+  );
+
   if (!template) {
     return (
       <>
-        <Heading>What kind of game?</Heading>
+        {form.ai.available ? (
+          <>
+            <Heading>Describe your game</Heading>
+            <Field label="One sentence is enough. For example: a cricket quiz for six friends" value={idea} onChangeText={setIdea} maxLength={500} multiline />
+            <Button label="MAKE IT FOR ME" busy={instant.isPending} disabled={idea.trim().length < 5} onPress={() => instant.mutate()} />
+            <Problem error={instant.error} />
+            <Muted>The AI picks the format and writes it. You can change anything, then open a room.</Muted>
+          </>
+        ) : null}
+        {fee ? <Muted>{`Saving a new game costs ${fee} play points. It is free with a membership.`}</Muted> : null}
+        <Heading>{form.ai.available ? 'Or choose the kind of game' : 'What kind of game?'}</Heading>
+        {form.creatorGuide ? (
+          <Card title="How making a game works">
+            {form.creatorGuide.steps?.map((x, i) => <Muted key={i}>{`${i + 1}. ${x}`}</Muted>)}
+            {form.creatorGuide.earnings ? <Muted>{form.creatorGuide.earnings}</Muted> : null}
+          </Card>
+        ) : null}
         {form.templates.map(t => (
           <Card key={t.templateId} title={t.title} detail={`${t.description} ${t.minPlayers}-${t.maxPlayers} players.`} onPress={() => choose(t)} />
         ))}
@@ -99,14 +143,17 @@ function Editor({ form, saved }: { form: Builder; saved?: UserGame }) {
   }
   return (
     <>
-      <Card title={template.title} detail={template.description} />
+      <Card title={template.title} detail={[template.description, typeof template.howItPlays === 'string' ? template.howItPlays : ''].filter(Boolean).join('\n')}>
+        {typeof template.howItPlays === 'object' ? <GuideCard guide={template.howItPlays} title="How it plays" /> : null}
+        {template.tips?.map((t, i) => <Muted key={i}>{`• ${t}`}</Muted>)}
+      </Card>
       {!game ? <Button secondary label="CHANGE FORMAT" onPress={() => setTemplate(undefined)} /> : null}
 
       {form.ai.available && left > 0 ? (
         <>
           <Heading>Let the AI write it</Heading>
           <Field label={form.ai.instructionLabel} value={asked} onChangeText={setAsked} maxLength={form.ai.maxLength} multiline />
-          <Button label="WRITE IT FOR ME" busy={draft.isPending} disabled={asked.trim().length < 3} onPress={() => draft.mutate()} />
+          <Button label="WRITE IT FOR ME" busy={draft.isPending} disabled={asked.trim().length < 3} onPress={() => draft.mutate({ templateId: template.templateId, instruction: asked.trim(), count: 10 })} />
           <Muted>{`${left} AI drafts left today. You can change anything it writes.`}</Muted>
           <Problem error={draft.error} />
         </>
@@ -146,6 +193,7 @@ function Editor({ form, saved }: { form: Builder; saved?: UserGame }) {
       {form.fields.map(f => (
         <FieldInput key={f.key} field={f} fields={form.fields} values={about} onChange={v => { setAbout(now => ({ ...now, [f.key]: v })); setDirty(true); }} />
       ))}
+      {!game && fee ? <Muted>{`Saving costs ${fee} play points. Free with a membership.`}</Muted> : null}
       <Problem error={save.error} />
       <Button label={game ? 'SAVE CHANGES' : 'SAVE'} busy={save.isPending} disabled={!String(about.title ?? '').trim() || !dirty} onPress={() => save.mutate()} />
       {game?.listed === false ? <Muted>It waits for a check before others can find it. You can host it privately now.</Muted> : null}

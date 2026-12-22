@@ -1,6 +1,6 @@
 // Serves the built website as a static host would: node scripts/web/serve.mjs [folder] [port]
 import { createServer } from 'node:http';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 
 const root = resolve(process.argv[2] ?? 'dist');
@@ -11,10 +11,9 @@ const file = p => existsSync(p) && statSync(p).isFile();
 /** An address with an id, such as /shop/abc, is served by the page built as /shop/[id]. */
 function dynamic(parts) {
   const last = parts.length - 1;
-  for (const name of ['[id]', '[code]', '[contentId]', '[moduleId]', '[featureId]', '[gameId]']) {
-    const p = join(root, ...parts.slice(0, last), `${name}.html`);
-    if (file(p)) return p;
-  }
+  const folder = join(root, ...parts.slice(0, last));
+  const page = existsSync(folder) ? readdirSync(folder).find(n => /^\[[^\]]+\]\.html$/.test(n)) : undefined;
+  if (page) return join(folder, page);
   return join(root, '+not-found.html');
 }
 

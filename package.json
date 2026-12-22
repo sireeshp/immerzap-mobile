@@ -13,6 +13,7 @@
     "test:e2e": "jest --selectProjects e2e --runInBand --forceExit",
     "test:smoke": "jest --selectProjects smoke --runInBand --forceExit",
     "shots": "scripts/shots/capture.sh",
+    "uat": "node scripts/uat/run.mjs",
     "test:all": "npm run typecheck && npm run -s check:jsx && jest --runInBand --forceExit && npm run -s test:web",
     "web:build": "expo export --platform web --output-dir dist && node scripts/web/seo.mjs dist",
     "web:serve": "node scripts/web/serve.mjs dist",
@@ -20,6 +21,7 @@
     "check:jsx": "node scripts/check-jsx-text.js"
   },
   "dependencies": {
+    "@bacons/apple-targets": "^5.0.0",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-google-signin/google-signin": "^17.0.0",

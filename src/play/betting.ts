@@ -6,7 +6,9 @@ export interface Market { marketKey: string; name: string; suspended: boolean; s
 export interface Match {
   matchId: string; sport: string; league: string; home: string; away: string;
   status: 'pre' | 'live' | 'finished'; startsInSeconds?: number; simulated?: boolean; score?: { home: number; away: number };
-  clock?: string | null; lastEvent?: string | null; suspended?: boolean; refreshSec?: number; markets?: Market[];
+  clock?: string | null; lastEvent?: string | null; suspended?: boolean;
+  /** Whether this person follows the match for alerts. Only sent to signed-in requests. */
+  following?: boolean; refreshSec?: number; markets?: Market[];
 }
 export interface Limits { minStake?: number; maxStake?: number; maxSelections?: number }
 export interface Account extends Limits { balanceMinorUnits: number; currency: string; simulated?: boolean }

@@ -6,12 +6,13 @@ import { useNeedsCheck } from '@/api/access';
 import { api, ApiError } from '@/api/http';
 import { Body, Button, Card, Field, Heading, money, Muted, Problem, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
 import { useSession } from '@/state/session';
+import { rememberFollowing } from './follow';
 import { clearSlip, removeLeg, reprice, useSlip, type Account, type Bet } from './betting';
 
 export function BetSlip({ simulated }: { simulated?: boolean }) {
   const legs = useSlip();
   const client = useQueryClient();
-  const { signedIn } = useSession();
+  const { signedIn, user } = useSession();
   const [stake, setStake] = useState('');
   const unchecked = useNeedsCheck('betting');
   // A retry of the same bet reuses its key, so it cannot be placed twice.
@@ -31,6 +32,7 @@ export function BetSlip({ simulated }: { simulated?: boolean }) {
       });
     },
     onSuccess: () => {
+      rememberFollowing(user?.userId, [...new Set(legs.map(l => l.matchId))]);
       key.current = { of: '', id: '' };
       clearSlip();
       setStake('');

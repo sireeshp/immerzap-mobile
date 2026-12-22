@@ -48,8 +48,11 @@ export default function AccountScreen() {
           {voice ? <Card icon="mic" title={voice.title || 'Talk to Immerzap'} detail={voice.description} onPress={() => go('/voice')} /> : null}
           <Card icon="person-outline" title="My profile" onPress={() => go('/people/me')} />
           <Card icon="face" title="Profile picture" onPress={() => go('/account/avatar')} />
+          <Card icon="lock" title="Sign-in security" detail="Second step and recovery codes" onPress={() => go('/account/security')} />
           <Card icon="alternate-email" title="Email and phone" onPress={() => go('/account/details')} />
           <Card icon="tune" title="My interests" onPress={() => go('/welcome?step=preferences')} />
+          <Card icon="stars" title="Play points" onPress={() => go('/points')} />
+          <Card icon="military-tech" title="Badges" detail="Earned by playing" onPress={() => go('/badges')} />
           <Card icon="checkroom" title="Wardrobe" onPress={() => go('/wardrobe')} />
           <Card icon="stadium" title="My stadium" onPress={() => go('/stadium')} />
           <Card icon="payments" title="Earnings" onPress={() => go('/account/earnings')} />

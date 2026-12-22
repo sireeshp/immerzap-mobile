@@ -218,6 +218,9 @@ export interface BettingMarket {
   oddsFormat?: string;
   actionUrl?: string;
   isSuspended?: boolean;
+  /** Present when the server takes the bet itself (play chips). */
+  selectionId?: string;
+  decimalOdds?: number;
 }
 
 export interface BettingPayload {

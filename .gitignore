@@ -24,3 +24,5 @@ expo-env.d.ts
 # @end expo-cli
 # made by scripts/shots/capture.sh
 store-assets/
+dist-uat/
+dist-uat-qa/

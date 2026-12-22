@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { nameOf, switchesOf } from '@/alerts/switches';
 import { followNotice, openGameRoom, type NoticeAction, openApproval, registerForAlerts } from '@/alerts/push';
 import { apiBase } from '@/api/config';
 import { api } from '@/api/http';
@@ -14,11 +15,6 @@ interface Notice {
 }
 interface Approval { approvalId: string; name: string; amount_minor_units: number; currency: string; requestedBy?: string }
 
-const SWITCHES = [
-  ['social', 'Follows, comments and invites'], ['wallet', 'Wallet'], ['ai_jobs', 'AI Studio'],
-  ['subscriptions', 'Subscriptions'], ['marketing', 'Offers and news'],
-] as const;
-
 function Preferences() {
   const client = useQueryClient();
   const prefs = useQuery({ queryKey: ['notification-preferences'], queryFn: () => api<Record<string, boolean>>('/me/notification-preferences') });
@@ -30,11 +26,11 @@ function Preferences() {
     <>
       <Heading>Send me alerts about</Heading>
       <Wrap>
-        {SWITCHES.map(([id, label]) => (
-          <Chip key={id} label={label} on={!!prefs.data?.[id]} disabled={!prefs.data || save.isPending} onPress={() => save.mutate({ [id]: !prefs.data![id] })} />
+        {switchesOf(prefs.data).map(id => (
+          <Chip key={id} label={nameOf(id)} on={!!prefs.data?.[id]} disabled={!prefs.data || save.isPending} onPress={() => save.mutate({ [id]: !prefs.data![id] })} />
         ))}
       </Wrap>
-      <Muted>Security alerts and purchase requests are always sent.</Muted>
+      <Muted>Security alerts, purchase requests and the result of your bets are always sent.</Muted>
       <Problem error={prefs.error ?? save.error} />
     </>
   );

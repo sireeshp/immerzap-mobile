@@ -13,6 +13,8 @@
       "bundleIdentifier": "com.immerzap.mobile",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "NSSupportsLiveActivities": true,
+        "NSSupportsLiveActivitiesFrequentUpdates": true,
         "NSMotionUsageDescription": "Immerzap uses motion data so you can look around 360 videos by moving your phone.",
         "NSCameraUsageDescription": "Immerzap uses the camera to scan headset sign-in codes and, if you choose to verify your identity, to photograph your ID.",
         "NSMicrophoneUsageDescription": "Immerzap uses the microphone for live chat, watch-together rooms and talking with the AI assistant.",
@@ -92,7 +94,8 @@
           "cameraPermission": "Immerzap uses the camera to scan headset sign-in codes and, if you choose to verify your identity, to photograph your ID.",
           "photosPermission": false
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true

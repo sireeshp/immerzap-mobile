@@ -14,7 +14,10 @@ import { enc, useAct } from '@/social/api';
 import { spacing } from '@/theme/tokens';
 import { flatCatalog, label, namer, type Catalog, type Night, type Room } from './api';
 import { POSITIONS } from './Board';
+import { Image } from 'expo-image';
+import { Text } from 'react-native';
 import { Moves, Table } from './Moves';
+import { GuideCard, HowToPlay } from './Guide';
 import { Handoff } from '@/components/Handoff';
 import { PeoplePicker } from '@/social/PeoplePicker';
 import { LiveCall, type Call } from '@/social/LiveCall';
@@ -44,7 +47,37 @@ function Reveal({ room, options }: { room: Room; options?: string[] }) {
   );
 }
 
-function Results({ room }: { room: Room }) {
+interface Badge { collectableId?: string; id?: string; title?: string; name?: string; owned?: boolean }
+const idOf = (b: Badge) => b.collectableId ?? b.id ?? b.title ?? '';
+
+/** Badges won in this match: what is owned now that was not when the room opened. */
+function Earned({ before }: { before: Set<string> | undefined }) {
+  const now = useQuery({ queryKey: ['badges'], queryFn: () => api<{ items: Badge[] }>('/me/collectables'), staleTime: 0 });
+  if (!before) return null;
+  const won = (now.data?.items ?? []).filter(b => b.owned && !before.has(idOf(b)));
+  if (!won.length) return null;
+  return <Card title={`You earned: ${won.map(b => b.title ?? b.name).join(', ')}`} onPress={() => go('/badges')} />;
+}
+
+const STYLE: Record<string, string> = {
+  classic: 'Classic', emoji_decode: 'Emoji decode', real_or_fake: 'Real or fake', higher_or_lower: 'Higher or lower',
+  odd_one_out: 'Odd one out', whos_that: 'Who’s that?',
+};
+
+/** What kind of question this round is: a label, the art and big emoji when there are any. */
+function QuestionStyle({ room }: { room: Room }) {
+  const p = room.public;
+  if (!p?.style || p.style === 'classic') return p?.emoji ? <Text style={{ fontSize: 56, textAlign: 'center' }}>{p.emoji}</Text> : null;
+  return (
+    <>
+      <Wrap><Chip label={STYLE[p.style] ?? label(String(p.style))} on onPress={() => undefined} /></Wrap>
+      {p.imageUrl ? <Image source={p.imageUrl} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 12 }} contentFit="cover" /> : null}
+      {p.emoji ? <Text style={{ fontSize: 56, textAlign: 'center' }}>{p.emoji}</Text> : null}
+    </>
+  );
+}
+
+function Results({ room, before }: { room: Room; before?: Set<string> }) {
   const results = useQuery({
     queryKey: ['show-results', room.roundId],
     queryFn: () => api<{ standings: { rank: number; userId: string; name: string; score: number; input?: string }[]; seed: string; roomScore: number }>(`/game-shows/${enc(room.gameId)}/results/${enc(room.roundId!)}`),
@@ -53,6 +86,8 @@ function Results({ room }: { room: Room }) {
   return (
     <>
       <Heading>Results</Heading>
+      <Earned before={before} />
+      {room.prizesPaid && Object.keys(room.prizesPaid).length ? <Card title="Prizes" detail={Object.entries(room.prizesPaid).filter(([, v]) => v > 0).map(([id, v]) => `${namer(room.players)(id)}: ${v} points`).join('\n')} /> : null}
       <Problem error={results.error} />
       {results.data?.roomScore ? <Body>Room score: {results.data.roomScore}</Body> : null}
       {results.data?.standings.map(s => <Card key={s.userId} title={`${s.rank}. ${s.name}`} detail={`${s.score} points${s.input === 'touch' ? ' · on a phone' : s.input === 'vr' ? ' · in a headset' : ''}`} />)}
@@ -153,10 +188,13 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
   if (room && asked.current.step !== step) asked.current = { step, before: asked.current.now };
   if (room?.public?.options) asked.current.now = room.public.options;
 
+  // Badges owned when the room opened, to tell which ones this match won.
+  const [badgesBefore, setBadgesBefore] = useState<Set<string>>();
+  const owned = useQuery({ queryKey: ['badges-start', code], queryFn: () => api<{ items: Badge[] }>('/me/collectables'), enabled: !!me, staleTime: Infinity, retry: false });
+  useEffect(() => { if (owned.data && !badgesBefore) setBadgesBefore(new Set(owned.data.items.filter(b => b.owned).map(idOf))); }, [owned.data]);
   const act = useAct();
   const [say, setSay] = useState('');
   const [held, setHeld] = useState(false);
-  const [call, setCall] = useState('');
   const [watching, setWatching] = useState(false);
   const voiceOn = useFeatures().watch_rooms !== false;
   const catalog = useQuery({ queryKey: ['show-catalog'], queryFn: () => api<Catalog>('/game-shows/catalog'), select: flatCatalog });
@@ -172,7 +210,10 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
   const name = namer(room.players);
   const bingo = room.gameId.endsWith('_bingo');
   const predicting = room.phase === 'predict';
-  const callable: string[] = predicting ? room.public?.options ?? [] : bingo ? (room.you?.private.card ?? []).filter((c: string) => !room.public?.called.includes(c)) : [];
+  // A server that sends host controls sends them to the host only; an older one is judged by who opened the room.
+  const hostControls = room.hostControls ?? (host && !('guide' in room) ? { canEndPhase: true, canCall: true } : undefined);
+  const callable: string[] = room.hostControls?.callOptions?.length ? room.hostControls.callOptions
+    : predicting ? room.public?.options ?? [] : bingo ? (room.you?.private.card ?? []).filter((c: string) => !room.public?.called.includes(c)) : [];
 
   const game = catalog.data?.items.find(g => g.gameId === room.gameId);
   const chat = (text: string, sent?: () => void) => act.mutate(async () => {
@@ -191,18 +232,22 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
       {room.gameId === 'private_texas_holdem' ? <Muted>{CHIPS_NOTICE}</Muted> : null}
       <CreditsFor target={room.gameId} />
       <Problem error={act.error ?? state.error} />
+      {room.entryPoints ? <Muted>{`Paid table: ${room.entryPoints} points to sit.${room.prizes?.length ? ` Prizes: ${room.prizes.map(p => `${p.rank}. ${p.points}`).join(', ')} points.` : ''} Play points have no cash value.`}</Muted> : null}
+      {room.aiHost ? <Card title={`${room.aiHost.name}${room.aiHost.title ? ` · ${room.aiHost.title}` : ''}`} detail={room.aiHost.line} /> : null}
       {room.status === 'lobby' ? <Body>Share the code {room.code} to invite people.</Body> : null}
+      {room.status === 'lobby' ? <GuideCard guide={room.guide ?? game?.guide} /> : room.status === 'playing' ? <HowToPlay guide={room.guide ?? game?.guide} gameId={room.gameId} first /> : null}
       {room.status === 'playing' ? (
         <>
           <Heading>{label(room.phase ?? '')} · round {room.round} of {room.rounds} · {left}s</Heading>
           <Reveal room={room} options={asked.current.before} />
+          <QuestionStyle room={room} />
           <Table room={room} />
         </>
       ) : null}
       {room.status === 'finished' ? (
         <>
           <Reveal room={room} options={asked.current.before ?? asked.current.now} />
-          <Results room={room} />
+          <Results room={room} before={badgesBefore} />
           {!nightId && !embedded ? <Button secondary label="PLAY AGAIN" onPress={() => router.replace((room.customGameId ? '/shows/community' : `/shows/${enc(room.gameId)}`) as never)} /> : null}
         </>
       ) : null}
@@ -217,6 +262,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
       ) : null}
       {room.status === 'playing' ? (
         <>
+          {room.you?.help ? <Card title={room.you.help} /> : null}
           {!room.you ? <Muted>You are watching this one.</Muted>
             : room.you.moved ? <Muted>Move sent. Waiting for the others.</Muted>
               : !room.you.yourTurn || (room.alive && !room.alive.includes(me)) ? (
@@ -230,22 +276,14 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
           {room.gameId === 'invisible_hand' && room.you ? (
             <Muted>Your goods: {Object.entries(room.you.private.hand ?? {}).map(([g, n]) => `${n} ${g}`).join(', ')} · favourite: {room.you.private.favourite} · prices: {Object.entries(room.public?.prices ?? {}).map(([g, v]) => `${g} ${v}`).join(', ')}</Muted>
           ) : null}
-          {host ? (
+          {hostControls ? (
             <>
               <Heading>Host</Heading>
-              {callable.length ? (
-                <>
-                  <Muted>Tap what really happened.</Muted>
-                  <Wrap>{callable.map(v => <Chip key={v} label={label(v)} disabled={act.isPending} onPress={() => post({ type: 'call', data: { value: v } })} />)}</Wrap>
-                </>
+              {hostControls.callHelp ? <Muted>{hostControls.callHelp}</Muted> : null}
+              {hostControls.canCall && callable.length ? (
+                <Wrap>{callable.map(v => <Chip key={v} label={label(v)} disabled={act.isPending} onPress={() => post({ type: 'call', data: { value: v } })} />)}</Wrap>
               ) : null}
-              {bingo ? (
-                <>
-                  <Field label="Call another phrase (exact words)" value={call} onChangeText={setCall} />
-                  <Button secondary label="CALL IT" disabled={!call.trim() || act.isPending} onPress={() => { post({ type: 'call', data: { value: call.trim() } }); setCall(''); }} />
-                </>
-              ) : null}
-              <Button secondary label="END THIS PHASE NOW" disabled={act.isPending} onPress={() => post({ type: 'advance' })} />
+              {hostControls.canEndPhase !== false ? <Button secondary label="END THIS PHASE NOW" disabled={act.isPending} onPress={() => post({ type: 'advance' })} /> : null}
             </>
           ) : null}
         </>
@@ -269,7 +307,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
       {
         id: 'people', title: 'People', content: (
           <>
-            {room.players.map(p => <Muted key={p.userId}>{p.name}{p.userId === me ? ' (you)' : ''}{p.bot ? ' · computer' : ''}{room.teams?.[p.userId] ? ` · team ${room.teams[p.userId]}` : ''}</Muted>)}
+            {room.players.map(p => <Muted key={p.userId}>{p.name}{p.userId === me ? ' (you)' : ''}{p.ai || p.bot ? ' · AI' : ''}{room.teams?.[p.userId] ? ` · team ${room.teams[p.userId]}` : ''}</Muted>)}
             {inRoom && room.status !== 'finished' ? <Invite roomId={room.roomId} /> : null}
             {inRoom && room.status !== 'finished' ? <Handoff what={() => ({ roomId: room.roomId })} note="You keep your seat and score, and this phone stays your private screen." /> : null}
             {inRoom && room.status !== 'finished' ? (

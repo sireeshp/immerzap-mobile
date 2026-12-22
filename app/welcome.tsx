@@ -1,18 +1,20 @@
 /** First-launch screens, then (for someone signed in) what they like. `?step=preferences` opens the choices alone. */
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { api } from '@/api/http';
-import { Body, Button, Chip, Heading, leave, Loading, Muted, Problem, Screen, Wrap } from '@/components/ui';
+import { Body, Button, Chip, Heading, leave as back, Loading, Muted, Problem, Screen, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
 
 interface Slide { slideId: string; title: string; body?: string; imageUrl?: string | null }
 interface Group { groupId: string; title: string; selectionType?: string; options: { value: string; label: string }[] }
 
 export default function WelcomeScreen() {
-  const { step } = useLocalSearchParams<{ step?: string }>();
+  const { step, next } = useLocalSearchParams<{ step?: string; next?: string }>();
+  // Someone sent here from a page that needed an account goes on to that page afterwards.
+  const leave = () => (next && next.startsWith('/') && !next.startsWith('//') ? router.replace(next as Href) : back());
   const { signedIn } = useSession();
   const large = useWindowDimensions().width >= 600;
   const only = step === 'preferences';

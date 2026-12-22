@@ -1,7 +1,13 @@
 /** Game shows: what the server sends for the catalogue, a room and Game Night. */
 import type { Field } from '@/shows/builder';
 
+export interface Tier { points: number; name: string; blurb?: string; canAfford?: boolean; adultsOnly?: boolean; locked?: boolean; lockedReason?: string }
+export interface Guide { goal: string; steps?: string[]; scoring?: string; tips?: string[] }
+
 export interface ShowGame {
+  guide?: Guide;
+  /** Where to start a game with AI players straight away. */
+  playNow?: string;
   gameId: string; family: string; title: string; minimumAge: number; touchEdition?: boolean; crossPlay?: 'full' | 'ranked_by_input' | 'headset_to_play'; controls?: { touch: string; vr: string }; minPlayers: number; maxPlayers: number;
   durationMinutes: number; imageUrl?: string; howToPlay: string; playAt: string; available: boolean; aiPlayerSupport: boolean;
 }
@@ -10,9 +16,12 @@ export interface Catalog {
   items: ShowGame[]; regions: Record<string, string>; languages: Record<string, string>;
   /** What a host chooses when opening a room. */
   roomFields?: Field[];
+  /** Table prices in play points. */
+  entryTiers?: Tier[];
+  createGamePoints?: number;
 }
 
-export interface Player { userId: string; name: string; score: number; bot: boolean }
+export interface Player { userId: string; name: string; score: number; bot: boolean; ai?: boolean }
 
 export interface Room {
   roomId: string; code: string; gameId: string; status: 'lobby' | 'playing' | 'finished'; hostId: string;
@@ -22,7 +31,19 @@ export interface Room {
   roundId?: string; round?: number; rounds?: number; phase?: string; secondsLeft?: number;
   public?: Record<string, any>; actors?: string[] | null; alive?: string[] | null; seedHash?: string;
   teams?: Record<string, string> | null;
-  you?: { score: number; private: Record<string, any>; moved: boolean; yourTurn: boolean };
+  entryPoints?: number;
+  prizes?: { rank: number; points: number }[];
+  prizesPaid?: Record<string, number>;
+  guide?: Guide;
+  /** The AI presenter of a game started with Play now. */
+  aiHost?: { name: string; title?: string; line?: string };
+  you?: {
+    score: number; private: Record<string, any>; moved: boolean; yourTurn: boolean;
+    /** What to do right now, in one sentence. */
+    help?: string; exampleMove?: unknown; isHost?: boolean;
+  };
+  /** Only the host gets this. */
+  hostControls?: { canEndPhase?: boolean; canCall?: boolean; callOptions?: string[]; callHelp?: string };
 }
 
 export interface Night {

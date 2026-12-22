@@ -1,23 +1,28 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { router, type Href } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ApiError } from '@/api/http';
 import {
   googleAvailable, resetPassword, sendMagicLink, signInWithApple, signInWithCode, signInWithGoogle, signInWithLink,
-  signInWithPassword, signUp, startCode, startRecovery,
+  signInWithPassword, signUp, startCode, startRecovery, secondSteps, sendSecondCode, type SecondStep,
 } from '@/auth/signIn';
 import { AuthBox, Divider, Option, Pair, Primary, TextLink } from '@/components/auth';
-import { Field, leave, Muted, Problem, Screen } from '@/components/ui';
+import { Chip, Field, leave, Muted, Problem, Screen, Wrap } from '@/components/ui';
 import { getSession, useSession } from '@/state/session';
 import { interestsDue } from '@/state/welcome';
 import { radius } from '@/theme/tokens';
 
 export default function SignInScreen() {
   const { signedIn } = useSession();
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  // A link from an email opens a page that needs an account: after signing in, go on to that page.
+  const back = () => (next && next.startsWith('/') && !next.startsWith('//') ? router.replace(next as Href) : leave());
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [needsCode, setNeedsCode] = useState(false);
+  const [steps, setSteps] = useState<SecondStep[]>([]);
+  const [method, setMethod] = useState<SecondStep['type']>('totp');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const [apple, setApple] = useState(false);
@@ -29,6 +34,7 @@ export default function SignInScreen() {
   const [dob, setDob] = useState('');
   const [link, setLink] = useState('');
   const [note, setNote] = useState('');
+  const STEP: Record<string, string> = { totp: 'Authenticator', sms: 'Text message', email: 'Email', recovery: 'Recovery code' };
   const switchTo = (to: typeof mode) => { setMode(to); setError(undefined); setNote(''); setPassword(''); setChallenge(''); setSent(false); setCode(''); setLink(''); };
 
   useEffect(() => { AppleAuthentication.isAvailableAsync().then(setApple).catch(() => undefined); }, []);
@@ -36,9 +42,17 @@ export default function SignInScreen() {
   useEffect(() => {
     if (!signedIn) return;
     interestsDue(getSession().user!.userId)
-      .then(due => (due ? router.replace('/welcome?step=preferences' as Href) : leave()))
-      .catch(leave);
+      .then(due => (due ? router.replace(`/welcome?step=preferences${next ? `&next=${encodeURIComponent(next)}` : ''}` as Href) : back()))
+      .catch(back);
   }, [signedIn]);
+
+  // Text and email codes are only sent when asked for.
+  async function sendCode(via: 'sms' | 'email') {
+    try {
+      const sent = await sendSecondCode(email, password, via);
+      setNote(sent.sentTo ? `We sent a code to ${sent.sentTo}.` : 'We sent you a code.');
+    } catch (e) { setError(e); }
+  }
 
   async function run(sign: () => Promise<unknown>) {
     setBusy(true);
@@ -48,6 +62,16 @@ export default function SignInScreen() {
     } catch (e) {
       if (e instanceof ApiError && e.detail === 'two_factor_required') {
         setNeedsCode(true);
+        if (mode === 'in') {
+          secondSteps(email, password).then(r => {
+            const usable = r.methods.filter(m => m.type !== 'passkey');
+            setSteps(r.methods);
+            if (usable.length && !usable.some(m => m.type === 'totp')) {
+              setMethod(usable[0]!.type);
+              if (usable[0]!.type === 'sms' || usable[0]!.type === 'email') sendCode(usable[0]!.type as 'sms' | 'email');
+            }
+          }).catch(() => undefined);
+        }
         // The server changes the password before it asks for the code.
         if (mode === 'reset') { switchTo('in'); setNote('Password changed. Sign in with it and your authenticator code.'); }
       }
@@ -166,13 +190,24 @@ export default function SignInScreen() {
           onSubmitEditing={() => { if (email && password && !busy && !needsCode) run(() => signInWithPassword(email, password)); }} />
         <TextLink end label="Forgot password?" onPress={() => switchTo('forgot')} />
         {needsCode ? (
-          <Field label="6-digit code from your authenticator" value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" autoFocus />
+          <>
+            {steps.length > 1 ? (
+              <Wrap>{steps.filter(m => m.type !== 'passkey').map(m => (
+                <Chip key={m.type} on={method === m.type} label={STEP[m.type] ?? m.type}
+                  onPress={() => { setMethod(m.type); setCode(''); setError(undefined); setNote(''); if (m.type === 'sms' || m.type === 'email') sendCode(m.type); }} />
+              ))}</Wrap>
+            ) : null}
+            {note ? <Muted>{note}</Muted> : null}
+            <Field label={method === 'recovery' ? 'Recovery code (like ab12-cd34)' : method === 'totp' ? '6-digit code from your authenticator' : '6-digit code'}
+              value={code} onChangeText={t => setCode(method === 'recovery' ? t.trim().toLowerCase().slice(0, 12) : t.replace(/\D/g, '').slice(0, 6))}
+              keyboardType={method === 'recovery' ? 'default' : 'number-pad'} autoCapitalize="none" textContentType="oneTimeCode" autoFocus />
+          </>
         ) : null}
         <Problem error={error} />
         <Primary
           label="Sign in" busy={busy}
-          disabled={!email || !password || (needsCode && code.length !== 6)}
-          onPress={() => run(() => signInWithPassword(email, password, needsCode ? code : undefined))}
+          disabled={!email || !password || (needsCode && (method === 'recovery' ? code.length < 8 : code.length !== 6))}
+          onPress={() => run(() => signInWithPassword(email, password, needsCode ? code : undefined, needsCode ? method : undefined))}
         />
         <Divider label="or" />
         {apple ? (

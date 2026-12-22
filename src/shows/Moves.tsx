@@ -359,12 +359,13 @@ export function Moves({ room, me, send, busy }: Props) {
       return (
         <>
           <View style={styles.map}>
-            {(mine.card ?? []).map((call: string) => (
-              <View key={call} style={[styles.square, p.called?.includes(call) && styles.tileOn]}><Muted>{call}</Muted></View>
+            {(mine.card ?? []).map((call: string, i: number) => (
+              <View key={call} style={[styles.square, (mine.marked ? mine.marked.includes(i) : p.called?.includes(call)) && styles.tileOn]}><Muted>{call}</Muted></View>
             ))}
           </View>
+          {typeof mine.squaresToLine === 'number' ? <Muted>{mine.canClaim ? 'You have a line!' : `${mine.squaresToLine} to go for a line`}</Muted> : null}
           {p.called?.length ? <Muted>Latest: {p.called[p.called.length - 1]}</Muted> : null}
-          <Button label="BINGO!" busy={busy} onPress={() => send({ claim: 'bingo' })} />
+          <Button label="BINGO!" busy={busy} disabled={mine.canClaim === false} onPress={() => send({ claim: 'bingo' })} />
         </>
       );
     case 'gaze_predict':

@@ -56,7 +56,7 @@ export function TopNav() {
       <View style={styles.inner}>
         <Link href="/" accessibilityLabel="Immerzap home" style={styles.brand}>
           <Image source={require('../../assets/favicon.png')} style={styles.logo} />
-          <Text style={styles.name}> IMMERZAP</Text>
+          <Text style={styles.name}>IMMERZAP</Text>
         </Link>
         {wide ? <View style={styles.links} role="navigation">{links}</View> : <View style={{ flex: 1 }} />}
         <Link href="/search" accessibilityLabel="Search" style={styles.icon}>
@@ -94,14 +94,14 @@ export function WebFooter() {
 const styles = StyleSheet.create({
   bar: { backgroundColor: colors.ink, borderBottomWidth: 1, borderBottomColor: colors.border, zIndex: 10 },
   inner: { flexDirection: 'row', alignItems: 'center', gap: spacing.l, paddingHorizontal: spacing.l, height: 64, width: '100%', maxWidth: 1400, alignSelf: 'center' },
-  brand: { flexDirection: 'row', alignItems: 'center' },
+  brand: { display: 'flex', flexDirection: 'row', alignItems: 'center', gap: spacing.s },
   logo: { width: 28, height: 28 },
-  name: { color: colors.text, fontSize: sizes.m, ...typography.display },
+  name: { color: colors.text, fontSize: sizes.m, lineHeight: 28, ...typography.display },
   links: { flex: 1, flexDirection: 'row', gap: spacing.s, marginLeft: spacing.l },
   link: { color: colors.textMuted, fontSize: sizes.s, fontWeight: '600', paddingVertical: spacing.s, paddingHorizontal: spacing.m, borderRadius: radius.md },
   linkOn: { color: colors.text, backgroundColor: colors.surface },
-  icon: { padding: spacing.xs },
-  sign: { color: colors.text, fontSize: sizes.s, fontWeight: '700', borderWidth: 1, borderColor: colors.brand, borderRadius: radius.md, paddingVertical: spacing.s, paddingHorizontal: spacing.l },
+  icon: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 40, height: 40 },
+  sign: { display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 20, color: colors.text, fontSize: sizes.s, fontWeight: '700', borderWidth: 1, borderColor: colors.brand, borderRadius: radius.md, paddingVertical: spacing.s, paddingHorizontal: spacing.l },
   drop: { padding: spacing.m, gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border },
   footer: { marginTop: spacing.xxl, borderTopWidth: 1, borderTopColor: colors.border, padding: spacing.l, gap: spacing.m, alignItems: 'center' },
   footerLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.l, justifyContent: 'center' },

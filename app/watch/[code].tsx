@@ -22,6 +22,7 @@ import { watch, type Membership, type PartyState } from '@/watch/watchApi';
 import { useAudience } from '@/watch/audience';
 import { lockFor } from '@/components/access';
 import { CallSheet } from '@/watch/CallSheet';
+import { InvitePeople } from '@/watch/InvitePeople';
 import { BoardEditor, SHARE_KINDS, SharedScreen, type Line, type Marker } from '@/watch/SharedScreen';
 import { VideoDrawing } from '@/watch/VideoDrawing';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
@@ -48,6 +49,7 @@ export default function PartyScreen() {
   const [text, setText] = useState('');
   const [callUrl, setCallUrl] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [inviting, setInviting] = useState(false);
   // Lines being drawn on the video, until they are shared.
   const [strokes, setStrokes] = useState<Line[]>();
   const timeUp = useTimeUp();
@@ -174,8 +176,13 @@ export default function PartyScreen() {
             ) : null}
           </View>
           <Pressable style={styles.chip} onPress={() => Share.share({ message: `Watch with me on Immerzap. Code: ${code}` })}>
-            <Text style={styles.chipText}>INVITE</Text>
+            <Text style={styles.chipText}>SHARE</Text>
           </Pressable>
+          {signedIn ? (
+            <Pressable style={styles.chip} onPress={() => setInviting(true)}>
+              <Text style={styles.chipText}>INVITE</Text>
+            </Pressable>
+          ) : null}
           {hostOn ? (
             <Pressable style={styles.chip} onPress={() => go(`/host?watchCode=${encodeURIComponent(code)}`)}>
               <Text style={styles.chipText}>HOST</Text>
@@ -389,6 +396,7 @@ export default function PartyScreen() {
         </View>
       </KeyboardAvoidingView>
       <CallSheet url={callUrl} onClose={() => setCallUrl(null)} />
+      {inviting && me ? <InvitePeople code={code} me={me} onClose={() => setInviting(false)} /> : null}
     </SafeAreaView>
   );
 }

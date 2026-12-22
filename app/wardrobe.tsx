@@ -29,11 +29,18 @@ function Wardrobe() {
   }, []);
   useLeaveIfDisabled(catalogue.error, mine.error);
   const items = catalogue.data?.items ?? [];
+  const wearing = items.filter(i => mine.data?.equipped[i.slot] === i.id);
 
   return (
     <>
       {catalogue.isLoading || mine.isLoading ? <Loading /> : null}
       <Problem error={catalogue.error ?? mine.error ?? act.error} />
+      {mine.data ? (
+        <>
+          <Heading>Wearing now</Heading>
+          <Muted>{wearing.length ? `${wearing.map(i => i.label).join(', ')}. This is saved to your account for your avatar.` : 'Nothing yet. Choose WEAR on an item below.'}</Muted>
+        </>
+      ) : null}
       {[...new Set(items.map(i => i.slot))].map(slot => (
         <SlotGroup key={slot} slot={slot}>
           {items.filter(i => i.slot === slot).map(i => {

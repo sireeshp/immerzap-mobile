@@ -14,8 +14,16 @@ export const googleAvailable =
 
 const finish = async (path: string, body: object) => startSession(await api<AuthResponse>(path, { body }));
 
-export const signInWithPassword = (email: string, password: string, code?: string) =>
-  finish('/auth/signin', { email: email.trim(), password, ...(code ? { code } : {}) });
+export const signInWithPassword = (email: string, password: string, code?: string, method?: string) =>
+  finish('/auth/signin', { email: email.trim(), password, ...(code ? { code } : {}), ...(code && method ? { method } : {}) });
+
+export interface SecondStep { type: 'totp' | 'sms' | 'email' | 'passkey' | 'recovery'; hint?: string }
+/** The ways this account can pass its second step, after the password was right. */
+export const secondSteps = (email: string, password: string) =>
+  api<{ required?: boolean; methods: SecondStep[] }>('/auth/2fa/methods', { body: { email: email.trim(), password } });
+/** Sends a code by text or email. The answer says where, with part hidden. */
+export const sendSecondCode = (email: string, password: string, method: 'sms' | 'email') =>
+  api<{ sentTo?: string }>('/auth/2fa/send', { body: { email: email.trim(), password, method } });
 
 export const signUp = (displayName: string, email: string, password: string, dob: string) =>
   finish('/auth/signup', { displayName: displayName.trim(), email: email.trim(), password, dob });

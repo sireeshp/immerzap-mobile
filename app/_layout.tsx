@@ -1,5 +1,6 @@
 import { router, Stack, type Href } from 'expo-router';
 import { isWeb, TopNav } from '@/web/nav';
+import '@/web/alert';
 import { loadCache } from '@/api/diskCache';
 import { startOffline } from '@/web/offline';
 import { ShotDriver } from '@/dev/ShotDriver';

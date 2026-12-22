@@ -12,8 +12,10 @@ import { threadWith } from '@/social/dm';
 
 export interface Profile {
   userId: string; handle?: string | null; displayName?: string; bio?: string | null; avatarUrl?: string | null;
-  links?: (string | { url?: string })[]; stats: { followers: number; following: number };
+  links?: (string | { url?: string })[]; stats?: { followers: number; following: number };
   isSelf: boolean; isFollowing: boolean; isBlocked: boolean;
+  /** Set when the person keeps their profile private (or to followers): only name, handle and picture come back. */
+  restricted?: boolean;
 }
 
 export default function ProfileScreen() {
@@ -41,13 +43,14 @@ export default function ProfileScreen() {
         <>
           {p.avatarUrl ? <Image source={p.avatarUrl} style={{ width: 96, height: 96, borderRadius: 48 }} /> : null}
           {p.handle ? <Muted>@{p.handle}</Muted> : null}
+          {p.restricted ? <Muted>This profile is private.</Muted> : null}
           {p.bio ? <Body>{p.bio}</Body> : null}
           {p.links?.map(l => (typeof l === 'string' ? l : l.url)).filter((u): u is string => !!u?.startsWith('https://'))
             .map(url => <Card key={url} icon="link" title={url} onPress={() => Linking.openURL(url)} />)}
-          <Wrap>
+          {p.restricted || !p.stats ? null : <Wrap>
             <Chip label={`${p.stats.followers} followers`} onPress={() => go(`/people/list?userId=${enc(id)}&kind=followers`)} />
             <Chip label={`${p.stats.following} following`} onPress={() => go(`/people/list?userId=${enc(id)}&kind=following`)} />
-          </Wrap>
+          </Wrap>}
           {p.isSelf ? (
             <Button label="EDIT PROFILE" onPress={() => go('/people/me')} />
           ) : p.isBlocked ? (

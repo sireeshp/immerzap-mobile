@@ -5,6 +5,9 @@ import { api } from '@/api/http';
 import { Body, Chip, Heading, Loading, Muted, Problem, Screen, useLeaveIfDisabled, Wrap } from '@/components/ui';
 import { scoreLine, toggleLeg, useSlip, type Match } from '@/play/betting';
 import { BetSlip } from '@/play/BetSlip';
+import { useFollow } from '@/play/follow';
+import { useLiveScore } from '@/play/liveScore';
+import { useSession } from '@/state/session';
 import { PlaySafe } from '@/play/PlaySafe';
 
 export default function MatchScreen() {
@@ -17,6 +20,9 @@ export default function MatchScreen() {
   });
   useLeaveIfDisabled(match.error);
   const m = match.data;
+  const { signedIn } = useSession();
+  const live = useLiveScore(m);
+  const follow = useFollow(m?.matchId, m?.following);
 
   return (
     <Screen title={m ? `${m.home} v ${m.away}` : 'Match'} chips={m?.simulated}>
@@ -25,6 +31,12 @@ export default function MatchScreen() {
       {m ? (
         <>
           <Body>{scoreLine(m)}</Body>
+          {signedIn && m.status !== 'finished' ? (
+            <Chip label={follow.on ? '🔔 Alerts on for this match' : '🔕 Get alerts for this match'} on={follow.on} disabled={follow.toggle.isPending} onPress={() => follow.toggle.mutate()} />
+          ) : null}
+          <Problem error={follow.toggle.error} />
+          {live.available && m.status !== 'finished' ? <Chip label={live.on ? 'Lock-screen score on' : 'Show score on lock screen'} on={live.on} onPress={() => { live.toggle(); }} /> : null}
+          {live.error ? <Muted>{live.error}</Muted> : null}
           <Muted>{m.league}{m.lastEvent ? ` · ${m.lastEvent}` : ''}{m.suspended ? ' · Markets paused' : ''}</Muted>
           {m.markets?.map(market => (
             <Wrap key={market.marketKey}>

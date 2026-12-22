@@ -22,7 +22,7 @@ function Members() {
     <>
       {family.isLoading ? <Loading /> : null}
       <Problem error={family.error ?? act.error} />
-      {family.data ? <Muted>{`${members.length} of ${family.data.maxMembers} places used. No email is sent yet, so tell them yourself.`}</Muted> : null}
+      {family.data ? <Muted>{`${members.length} of ${family.data.maxMembers} places used. We email each invitation.`}</Muted> : null}
       {members.map(m => (
         <Card key={m.email} title={m.email} detail={m.status}>
           <Wrap>
