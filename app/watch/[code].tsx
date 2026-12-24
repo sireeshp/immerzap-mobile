@@ -15,7 +15,7 @@ import { PlayerFlat } from '@/player/PlayerFlat';
 import { useTimeUp } from '@/api/access';
 import { CreditsFor } from '@/components/Credits';
 import { PlayDrawer } from '@/play/PlayDrawer';
-import { useFeatures } from '@/api/client';
+import { useGate } from '@/api/gate';
 import { PlayerImmersive, type ImmersiveEvent } from '@/player/PlayerImmersive';
 import { resolvePlayer } from '@/player/resolvePlayer';
 import { watch, type Membership, type PartyState } from '@/watch/watchApi';
@@ -53,7 +53,7 @@ export default function PartyScreen() {
   // Lines being drawn on the video, until they are shared.
   const [strokes, setStrokes] = useState<Line[]>();
   const timeUp = useTimeUp();
-  const hostOn = useFeatures().match_host;
+  const hostOn = useGate()('match_host');
   const endsAt = useRef(0);
   const [, tick] = useState(0);
   useEffect(() => {

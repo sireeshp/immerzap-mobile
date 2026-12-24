@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRoomy } from '@/theme/roomy';
 import { colors, sizes, spacing, typography } from '@/theme/tokens';
 import type { ContainerModule, ContentItem } from '@/types/content';
+import { BettingCard } from './BettingCard';
 import { ContentCard } from './ContentCard';
 import { BANNER_HEIGHT, gridCard, lookFor, ROW_CARD, THUMB } from './shelf';
 
@@ -33,7 +34,7 @@ export function ModuleRow({ module }: ModuleRowProps) {
       <View style={[side, large && styles.columns, large && { columnGap: gap }]}>
         {items.map((item, i) => (
           <View key={key(item, i)} style={large ? { width: Math.floor((inside - gap * (columns - 1)) / columns) } : undefined}>
-            <ContentCard item={item} variant="list" thumb={bigger(THUMB[cardSize])} />
+            {item.contentType === 'betting.event' ? <BettingCard item={item} /> : <ContentCard item={item} variant="list" thumb={bigger(THUMB[cardSize])} />}
           </View>
         ))}
       </View>

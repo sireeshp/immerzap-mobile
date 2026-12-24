@@ -7,12 +7,14 @@ import { scoreLine, toggleLeg, useSlip, type Match } from '@/play/betting';
 import { BetSlip } from '@/play/BetSlip';
 import { useFollow } from '@/play/follow';
 import { useLiveScore } from '@/play/liveScore';
+import { useExperience } from '@/play/betMode';
 import { useSession } from '@/state/session';
 import { PlaySafe } from '@/play/PlaySafe';
 
 export default function MatchScreen() {
   const { matchId } = useLocalSearchParams<{ matchId: string }>();
   const legs = useSlip();
+  const exp = useExperience();
   const match = useQuery({
     queryKey: ['betting', 'match', matchId],
     queryFn: () => api<Match & { simulated?: boolean }>(`/betting/matches/${encodeURIComponent(matchId)}`),
@@ -45,7 +47,7 @@ export default function MatchScreen() {
                 {market.selections.map(s => (
                   <Chip
                     key={s.selectionId}
-                    label={`${s.label}  ${s.odds.toFixed(2)}`}
+                    label={exp.showOdds ? `${s.label}  ${s.odds.toFixed(2)}` : s.label}
                     disabled={market.suspended || m.status === 'finished'}
                     on={legs.some(l => l.selectionId === s.selectionId)}
                     onPress={() => toggleLeg({ ...s, matchId: m.matchId, match: `${m.home} v ${m.away}`, market: market.name })}

@@ -1,16 +1,41 @@
 /** Ways into the play and create screens, shown at the top of the matching tab. */
 import { useRoomy } from '@/theme/roomy';
 import { useQuery } from '@tanstack/react-query';
+import { MaterialIcons } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useFeatures } from '@/api/client';
-import { useAccess } from '@/api/access';
+import { useGate } from '@/api/gate';
+import { SCREEN_ROUTES } from '@/api/menu';
+import { useScreens } from '@/api/screens';
 import { api } from '@/api/http';
 import { spacing } from '@/theme/tokens';
 import { Card, go } from './ui';
 
+type Icon = ComponentProps<typeof MaterialIcons>['name'];
+
+/** Which tab shows a server screen. The server does not say yet; ask it to send a placement. */
+const PLACE: Record<string, { in: string; icon: Icon }> = {
+  screen_ai_studio: { in: 'container_home', icon: 'auto-awesome' },
+  screen_channels: { in: 'container_live', icon: 'live-tv' },
+  screen_people: { in: 'container_social', icon: 'dynamic-feed' },
+  screen_rooms: { in: 'container_social', icon: 'groups' },
+  screen_talent: { in: 'container_social', icon: 'record-voice-over' },
+  screen_arena: { in: 'container_play', icon: 'military-tech' },
+};
+
+/** Entries the server has no screen for. Remove each once it sends one. */
+const LOCAL: { in: string; feature: string; icon: Icon; title: string; detail: string; path: string }[] = [
+  { in: 'container_live', feature: 'match_host', icon: 'sports', title: 'Match host', detail: 'Predictions and quizzes with friends through the match', path: '/host' },
+  { in: 'container_live', feature: 'match_data', icon: 'insights', title: 'Match insights', detail: 'Ask AI, coach, players and moments', path: '/insights' },
+  { in: 'container_play', feature: 'game_shows', icon: 'sports-esports', title: 'Game shows', detail: 'Room games and Game Night', path: '/shows' },
+  { in: 'container_play', feature: 'game_builder', icon: 'add-circle', title: 'Make a game', detail: 'Your own quiz or bingo, written with AI if you like', path: '/shows/create' },
+  { in: 'container_play', feature: 'paid_games', icon: 'payments', title: 'Paid games', detail: 'Predict a match for a prize', path: '/paid' },
+  { in: 'container_shop', feature: 'shop', icon: 'storefront', title: 'Merchandise', detail: 'Shop, cart and orders', path: '/shop/products' },
+  { in: 'container_shop', feature: 'passes', icon: 'confirmation-number', title: 'Event passes', detail: '', path: '/passes' },
+];
+
 export function FeatureCards({ containerId }: { containerId: string }) {
-  const features = useFeatures();
-  const access = useAccess();
+  const gate = useGate();
   const { large, gutter } = useRoomy();
   const passes = useQuery({
     queryKey: ['passes'],
@@ -24,28 +49,21 @@ export function FeatureCards({ containerId }: { containerId: string }) {
     enabled: containerId === 'container_live',
   });
 
-  const cards = [
-    { in: 'container_live', on: !!channels.data?.items.length, icon: 'live-tv', title: 'TV channels', detail: 'Free channels and programme guide', path: '/tv' },
-    { in: 'container_home', on: features.ai_studio, feature: 'ai_studio', icon: 'auto-awesome', title: 'AI Studio', detail: 'Make images, video and audio', path: '/studio' },
-    { in: 'container_live', on: features.match_host, feature: 'match_host', icon: 'sports', title: 'Match host', detail: 'Predictions and quizzes with friends through the match', path: '/host' },
-    { in: 'container_live', on: true, icon: 'insights', title: 'Match insights', detail: 'Ask AI, coach, players and moments', path: '/insights' },
-    { in: 'container_social', on: features.social, feature: 'social', icon: 'dynamic-feed', title: 'Feed', detail: 'Posts, communities and messages', path: '/social/feed' },
-    { in: 'container_social', on: features.watch_rooms, feature: 'watch_rooms', icon: 'groups', title: 'Live rooms', detail: 'Hangouts, star sessions and concerts', path: '/rooms' },
-    { in: 'container_social', on: features.talent_hire, feature: 'talent_hire', icon: 'record-voice-over', title: 'Hire talent', detail: 'Commentators and stars', path: '/talent' },
-    { in: 'container_play', on: true, icon: 'military-tech', title: 'Arena', detail: 'Contests, tournaments and daily games', path: '/arena' },
-    { in: 'container_play', on: features.game_shows, feature: 'game_shows', icon: 'sports-esports', title: 'Game shows', detail: 'Room games and Game Night', path: '/shows' },
-    { in: 'container_play', on: features.game_builder, feature: 'game_builder', icon: 'add-circle', title: 'Make a game', detail: 'Your own quiz or bingo, written with AI if you like', path: '/shows/create' },
-    { in: 'container_play', on: features.fantasy, feature: 'fantasy', icon: 'emoji-events', title: 'Fantasy', detail: 'Pick your eleven, free to play', path: '/fantasy' },
-    { in: 'container_play', on: features.user_games, feature: 'user_games', icon: 'groups', title: "Friends' games", detail: 'Predictions, quizzes and draws', path: '/games' },
-    { in: 'container_play', on: access.paid_games?.show, feature: 'paid_games', icon: 'payments', title: 'Paid games', detail: 'Predict a match for a prize', path: '/paid' },
-    { in: 'container_bet', on: features.betting, feature: 'betting', icon: 'sports-soccer', title: 'Betting', detail: 'Matches, bet slip and my bets', path: '/betting' },
-    { in: 'container_bet', on: features.casino, feature: 'casino', icon: 'casino', title: 'Casino', detail: 'Table games, cards and slots', path: '/casino' },
-    { in: 'container_shop', on: features.shop, feature: 'shop', icon: 'storefront', title: 'Merchandise', detail: 'Shop, cart and orders', path: '/shop/products' },
-    { in: 'container_shop', on: features.nft, feature: 'nft', icon: 'diamond', title: 'Collectables', detail: 'Yours, listings and auctions', path: '/collectables' },
-    { in: 'container_shop', on: !!passes.data?.items.length, icon: 'confirmation-number', title: 'Event passes', detail: null, path: '/passes' },
-  ] as const;
-  // `show` also goes false for someone who has excluded themselves.
-  const here = cards.filter(c => c.in === containerId && c.on && !('feature' in c && access[c.feature]?.show === false));
+  // What the server names: its screens, with its own title and words, shown when it has them on.
+  const screens = useScreens().data ?? [];
+  const named = Object.entries(PLACE)
+    .filter(([, place]) => place.in === containerId)
+    .flatMap(([screenId, place]) => {
+      const screen = screens.find(s => s.screenId === screenId);
+      const path = SCREEN_ROUTES[screenId];
+      if (!screen || !path || screen.enabled === false || !gate(screen.feature)) return [];
+      if (screenId === 'screen_channels' && !channels.data?.items.length) return [];
+      return [{ icon: place.icon, title: screen.title ?? screenId, detail: screen.description ?? null, path }];
+    });
+  // Screens the server does not list yet. Each still follows its feature's on/off.
+  const own = LOCAL.filter(c => c.in === containerId && gate(c.feature) && (c.path !== '/passes' || !!passes.data?.items.length))
+    .map(c => ({ icon: c.icon, title: c.title, detail: c.detail, path: c.path }));
+  const here = [...named, ...own];
   if (!here.length) return null;
 
   return (

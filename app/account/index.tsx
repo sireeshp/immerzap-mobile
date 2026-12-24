@@ -1,8 +1,16 @@
+import { can } from '@/predict/api';
 import { useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, View } from 'react-native';
+import { spacing } from '@/theme/tokens';
 import { api } from '@/api/http';
 import { getEnvironment, ENVIRONMENTS, saveEnvironment } from '@/api/config';
-import { useFeatures } from '@/api/client';
+import { useMenu } from '@/api/menu';
+import { useGate, featureForPath } from '@/api/gate';
+import { pathForScreen } from '@/api/menu';
+import { APP_ONLY } from '@/account/appOnly';
+import { useExperience } from '@/play/betMode';
+import { iconFor } from '@/theme/icons';
+import * as WebBrowser from 'expo-web-browser';
 import { useScreenText } from '@/api/screenText';
 import { SyncHint } from '@/components/SyncHint';
 import { signOut } from '@/auth/signIn';
@@ -10,9 +18,54 @@ import { Button, Card, Chip, go, Heading, Muted, Problem, Screen, Wrap } from '@
 import { endLocalSession, forgetResponses, useSession } from '@/state/session';
 import { resetWelcome } from '@/state/welcome';
 
+function ServerMenu() {
+  const sections = useMenu();
+  return (
+    <>
+      {sections.map(section => (
+        <View key={section.sectionId} style={{ gap: spacing.s }}>
+          <Heading>{section.title}</Heading>
+          {section.items.map(item => (
+            <Card
+              key={item.itemId} icon={iconFor(item.iconName)} title={item.label}
+              detail={item.action === 'ShowValue' ? item.value : item.badgeText}
+              onPress={item.action === 'OpenScreen' && item.screenId ? () => go(pathForScreen(item.screenId!))
+                : item.action === 'OpenUrl' && item.url ? () => { WebBrowser.openBrowserAsync(item.url!).catch(() => undefined); }
+                : undefined}
+            />
+          ))}
+        </View>
+      ))}
+    </>
+  );
+}
+
+/** What the server's menu does not list yet; each still follows the server's on/off for its feature. */
+function AppOnlyEntries() {
+  const { signedIn } = useSession();
+  const gate = useGate();
+  const exp = useExperience();
+  const shown = APP_ONLY
+    .filter(e => (signedIn || !e.signedIn) && gate(featureForPath(e.path.split('?')[0]!)))
+    // Limits and the account check are for real money only.
+    .filter(e => !['/betting/responsible', '/betting/eligibility'].includes(e.path) || (exp.mode === 'bet' && exp.money))
+    .filter(e => { const cap = PREDICT_CAP[e.path]; return !cap || can(exp, cap); })
+    .filter(e => e.path !== '/betting/wallet' || (!exp.legacy && exp.mode !== 'off'))
+    .map(e => (e.path === '/betting/bets' ? { ...e, title: exp.labels.history } : e));
+  if (!shown.length) return null;
+  return (
+    <View style={{ gap: spacing.s }}>
+      <Heading>More</Heading>
+      {shown.map(e => <Card key={e.path + e.title} icon={e.icon} title={e.title} detail={e.detail} onPress={() => go(e.path)} />)}
+    </View>
+  );
+}
+
+/** Predict-only entries and the capability the server must grant for each. */
+const PREDICT_CAP: Record<string, string> = { '/predict/leaderboard': 'leaderboards', '/predict/achievements': 'badges', '/predict/challenges': 'challengeFriends', '/predict/community': 'communityPredictions' };
+
 export default function AccountScreen() {
   const { signedIn, user, tier } = useSession();
-  const features = useFeatures();
   // The server writes this screen's words only when it can hold a conversation.
   const voice = useScreenText('screen_voice');
   const [environment, setEnvironment] = useState(getEnvironment());
@@ -42,39 +95,12 @@ export default function AccountScreen() {
 
   return (
     <Screen title="Account">
+      <ServerMenu />
+      <AppOnlyEntries />
       {signedIn ? (
         <>
           <Card icon="person" title={user?.displayName || user?.email || 'Signed in'} detail={`${tier.toUpperCase()} plan`} />
           {voice ? <Card icon="mic" title={voice.title || 'Talk to Immerzap'} detail={voice.description} onPress={() => go('/voice')} /> : null}
-          <Card icon="person-outline" title="My profile" onPress={() => go('/people/me')} />
-          <Card icon="face" title="Profile picture" onPress={() => go('/account/avatar')} />
-          <Card icon="lock" title="Sign-in security" detail="Second step and recovery codes" onPress={() => go('/account/security')} />
-          <Card icon="alternate-email" title="Email and phone" onPress={() => go('/account/details')} />
-          <Card icon="tune" title="My interests" onPress={() => go('/welcome?step=preferences')} />
-          <Card icon="stars" title="Play points" onPress={() => go('/points')} />
-          <Card icon="military-tech" title="Badges" detail="Earned by playing" onPress={() => go('/badges')} />
-          <Card icon="checkroom" title="Wardrobe" onPress={() => go('/wardrobe')} />
-          <Card icon="stadium" title="My stadium" onPress={() => go('/stadium')} />
-          <Card icon="payments" title="Earnings" onPress={() => go('/account/earnings')} />
-          {features.social ? <Card icon="group" title="Friends online" onPress={() => go('/social/friends')} /> : null}
-          {features.social ? <Card icon="mail" title="Messages" onPress={() => go('/social/messages')} /> : null}
-          <Card icon="history" title="History and favourites" onPress={() => go('/people/history')} />
-          <Card icon="account-balance-wallet" title="Wallet" onPress={() => go('/people/wallet')} />
-          <Card icon="receipt-long" title="Billing" detail="Plan, receipts, family and codes" onPress={() => go('/billing')} />
-          <Card icon="lock" title="Privacy" detail="Consent, blocked people and your data" onPress={() => go('/account/privacy')} />
-          <Card icon="link" title="Connected accounts" onPress={() => go('/account/connected')} />
-          <Card icon="security" title="Two-step verification" onPress={() => go('/people/security')} />
-          <Card icon="health-and-safety" title="Safer play" detail="Self-exclusion, parental controls, support" onPress={() => go('/wellbeing')} />
-          {features.subscriptions !== false ? <Card icon="star" title="Plans" onPress={() => go('/account/plans')} /> : null}
-          <Card icon="notifications" title="Alerts and purchase requests" onPress={() => go('/account/alerts')} />
-          <Card icon="qr-code-scanner" title="Sign in a headset or TV" onPress={() => go('/account/link')} />
-          <Card icon="view-in-ar" title="Continue from headset" detail="Enter the code your headset shows" onPress={() => go('/account/handoff')} />
-          <Card icon="devices" title="Signed-in devices" onPress={() => go('/account/devices')} />
-          <Card icon="verified-user" title="Identity check" detail={user?.age_verified ? 'Verified adult' : null} onPress={() => go('/account/verify')} />
-          <Card icon="confirmation-number" title="My passes" onPress={() => go('/passes')} />
-          {features.shop !== false ? <Card icon="redeem" title="Claim a coupon drop" detail="Enter a drop code or link" onPress={() => go('/shop/coupons')} /> : null}
-          <Card icon="home" title="Proof of address" onPress={() => go('/account/address')} />
-          <Card icon="place" title="Confirm your location" onPress={() => go('/account/location')} />
           <Button
             secondary label="SIGN OUT" busy={busy}
             onPress={() => { setBusy(true); signOut().finally(() => setBusy(false)); }}
@@ -86,7 +112,6 @@ export default function AccountScreen() {
         <>
           <Muted>You are browsing as a guest.</Muted>
           <SyncHint />
-          <Card icon="lock" title="Privacy" onPress={() => go('/account/privacy')} />
         </>
       )}
       <Card icon="slideshow" title="Welcome tour" detail="See the welcome screens again" onPress={() => go('/welcome')} />

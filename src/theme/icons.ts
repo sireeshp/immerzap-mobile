@@ -37,6 +37,22 @@ const MAP: Record<string, MaterialIconName> = {
   live: 'live-tv',
   rooms: 'meeting-room',
 
+  // Account menu
+  crown: 'workspace-premium',
+  heart: 'favorite',
+  history: 'history',
+  diamond: 'diamond',
+  people: 'people',
+  trophy: 'emoji-events',
+  wallet: 'account-balance-wallet',
+  card: 'credit-card',
+  trending_up: 'trending-up',
+  language: 'language',
+  moon: 'dark-mode',
+  bell: 'notifications',
+  data: 'data-usage',
+  help: 'help-outline',
+
   // Misc
   play: 'play-arrow',
   pause: 'pause',

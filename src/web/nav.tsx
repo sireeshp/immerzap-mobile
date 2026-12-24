@@ -4,6 +4,7 @@ import { Link, usePathname, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useLayout } from '@/api/client';
+import { BEFORE_LAYOUT, linksThatFit, tabsOf } from '@/api/nav';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 
@@ -11,23 +12,10 @@ export const isWeb = Platform.OS === 'web';
 /** Narrower than this, the menu folds behind a button. */
 const WIDE = 900;
 
-export const MENU: { id: string; path: string; label: string }[] = [
-  { id: 'nav_home', path: '/', label: 'Home' },
-  { id: 'nav_live', path: '/live', label: 'Live' },
-  { id: 'nav_social', path: '/social', label: 'Social' },
-  { id: 'nav_bet', path: '/bet', label: 'Bet' },
-  { id: 'nav_play', path: '/play', label: 'Play' },
-  { id: 'nav_shop', path: '/shop', label: 'Shop' },
-];
-
-/** The server names and hides menu items, as it does the phone's tabs. */
+/** The website's header is the same navigation the phone's tabs are. */
 export function useMenu() {
   const items = useLayout().data?.navigation?.items;
-  if (!items?.length) return MENU;
-  return MENU.flatMap(m => {
-    const item = items.find(i => i.itemId === m.id);
-    return item ? [{ ...m, label: item.label ?? m.label }] : [];
-  });
+  return tabsOf(items?.length ? items : BEFORE_LAYOUT).map(t => ({ id: t.item.itemId ?? t.path, path: t.path, label: t.item.label ?? '' }));
 }
 
 function Item({ path, label, on }: { path: string; label: string; on: boolean }) {
@@ -49,7 +37,32 @@ export function TopNav() {
   useEffect(() => setRunning(true), []);
   useEffect(() => setOpen(false), [path]);
   const wide = !running || width >= WIDE;
-  const links = menu.map(m => <Item key={m.id} path={m.path} label={m.label} on={path === m.path} />);
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => setMoreOpen(false), [path]);
+  const all = menu.map(m => <Item key={m.id} path={m.path} label={m.label} on={path === m.path} />);
+  // The hidden links stay in the page so search engines still find them.
+  // A wide screen shows every link; More only appears when they would not fit.
+  const room = running ? linksThatFit(width, menu.length) : menu.length;
+  const main = menu.slice(0, room);
+  const more = menu.slice(room);
+  const moreOn = more.some(m => m.path === path);
+  const links = wide && more.length ? (
+    <>
+      {main.map(m => <Item key={m.id} path={m.path} label={m.label} on={path === m.path} />)}
+      <View style={styles.moreWrap}>
+        <Pressable
+          accessibilityRole="button" accessibilityLabel="More" accessibilityState={{ expanded: moreOpen }}
+          style={[styles.moreButton, (moreOn || moreOpen) && styles.linkOn]} onPress={() => setMoreOpen(o => !o)}
+        >
+          <Text style={[styles.moreText, (moreOn || moreOpen) && { color: colors.text }]}>More</Text>
+          <MaterialIcons name={moreOpen ? 'expand-less' : 'expand-more'} size={18} color={moreOn || moreOpen ? colors.text : colors.textMuted} />
+        </Pressable>
+        <View style={[styles.moreMenu, !moreOpen && styles.moreHidden]} role="menu">
+          {more.map(m => <Item key={m.id} path={m.path} label={m.label} on={path === m.path} />)}
+        </View>
+      </View>
+    </>
+  ) : all;
 
   return (
     <View style={styles.bar} role="banner">
@@ -69,7 +82,7 @@ export function TopNav() {
           </Pressable>
         )}
       </View>
-      {!wide && open ? <View style={styles.drop} role="navigation">{links}</View> : null}
+      {!wide && open ? <View style={styles.drop} role="navigation">{all}</View> : null}
     </View>
   );
 }
@@ -102,6 +115,14 @@ const styles = StyleSheet.create({
   linkOn: { color: colors.text, backgroundColor: colors.surface },
   icon: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 40, height: 40 },
   sign: { display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 20, color: colors.text, fontSize: sizes.s, fontWeight: '700', borderWidth: 1, borderColor: colors.brand, borderRadius: radius.md, paddingVertical: spacing.s, paddingHorizontal: spacing.l },
+  moreWrap: { position: 'relative', zIndex: 20 },
+  moreButton: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: spacing.s, paddingLeft: spacing.m, paddingRight: spacing.s, borderRadius: radius.md },
+  moreText: { color: colors.textMuted, fontSize: sizes.s, fontWeight: '600' },
+  moreMenu: {
+    position: 'absolute', top: '100%', left: 0, minWidth: 180, marginTop: spacing.xs, padding: spacing.xs, gap: 2,
+    backgroundColor: colors.ink, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md,
+  },
+  moreHidden: { display: 'none' },
   drop: { padding: spacing.m, gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border },
   footer: { marginTop: spacing.xxl, borderTopWidth: 1, borderTopColor: colors.border, padding: spacing.l, gap: spacing.m, alignItems: 'center' },
   footerLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.l, justifyContent: 'center' },

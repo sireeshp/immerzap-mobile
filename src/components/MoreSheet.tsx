@@ -1,0 +1,54 @@
+/** The tabs that did not fit: a sheet that comes up from the bottom, one row for each. */
+import { MaterialIcons } from '@expo/vector-icons';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { iconFor } from '@/theme/icons';
+import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import type { NavItem } from '@/types/content';
+
+export interface MoreEntry { item: NavItem; path: string }
+
+export function MoreSheet({ open, entries, here, onClose, onPick }: {
+  open: boolean; entries: MoreEntry[]; here?: string; onClose: () => void; onPick: (path: string) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
+      <View style={[styles.sheet, { paddingBottom: spacing.l + insets.bottom }]} accessibilityViewIsModal>
+        <View style={styles.grip} />
+        <Text style={styles.title}>More</Text>
+        <ScrollView>
+          {entries.map(({ item, path }) => {
+            const on = path === here;
+            return (
+              <Pressable
+                key={item.itemId ?? path} accessibilityRole="button" accessibilityState={{ selected: on }}
+                style={[styles.row, on && styles.rowOn]} onPress={() => onPick(path)}
+              >
+                <MaterialIcons name={iconFor(item.iconName)} size={24} color={on ? colors.brand : colors.text} />
+                <Text style={styles.label}>{item.label}</Text>
+                {item.badgeCount ? <Text style={styles.badge}>{String(item.badgeCount)}</Text> : null}
+                <MaterialIcons name="chevron-right" size={22} color={colors.textMuted} />
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+  sheet: {
+    backgroundColor: colors.ink, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg,
+    paddingHorizontal: spacing.l, paddingTop: spacing.s, maxHeight: '70%', borderTopWidth: 1, borderColor: colors.border,
+  },
+  grip: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: spacing.m },
+  title: { color: colors.text, fontSize: sizes.l, marginBottom: spacing.s, ...typography.display },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: spacing.m, paddingHorizontal: spacing.s, borderRadius: radius.md },
+  rowOn: { backgroundColor: colors.surface },
+  label: { flex: 1, color: colors.text, fontSize: sizes.m },
+  badge: { color: colors.brand, fontSize: sizes.xs, ...typography.eyebrow },
+});

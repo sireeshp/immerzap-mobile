@@ -17,7 +17,8 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useContentDetail, useFeatures } from '@/api/client';
+import { useContentDetail } from '@/api/client';
+import { useGate } from '@/api/gate';
 import { Engagement } from '@/components/Engagement';
 import { go, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
 import { DownloadButton } from '@/downloads/DownloadButton';
@@ -169,7 +170,7 @@ function DetailBody({
   const item = data.item!;
   const info: ContentInfo = item.info ?? {};
   const session = useSession();
-  const features = useFeatures();
+  const gate = useGate();
 
   const accent = accentForContent({
     isLive: info.isLive,
@@ -414,7 +415,7 @@ function DetailBody({
   const panels = (data.contextPanels ?? [])
     // TOGETHER above starts a real party, so there is no tab for it.
     .filter(p => (p.panelType ?? '').toLowerCase() !== 'watch_together')
-    .filter(p => features[PANEL_FEATURE[(p.panelType ?? '').toLowerCase()]] !== false)
+    .filter(p => gate(PANEL_FEATURE[(p.panelType ?? '').toLowerCase()]))
     .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99));
 
   const about = (
@@ -589,7 +590,7 @@ function DetailBody({
         ) : null}
 
       {/* Premium upsell */}
-      {hasUpsell && features.subscriptions !== false && (
+      {hasUpsell && gate('subscriptions') && (
         <View
           ref={upsellRef}
           onLayout={e => {
@@ -701,7 +702,7 @@ function ActionRow({
   onUnlock: () => void;
 }) {
   const info: ContentInfo = item.info ?? {};
-  const features = useFeatures();
+  const gate = useGate();
   const { signedIn, user } = useSession();
   const commerce: Commerce | undefined = info.commerce;
   const priceLabel = commerce?.priceLabel
@@ -724,7 +725,7 @@ function ActionRow({
       </Pressable>
 
       <View style={styles.secondaryActions}>
-        {!locked && !!info.primaryUrl && features.watch_rooms !== false && (
+        {!locked && !!info.primaryUrl && gate('watch_rooms') && (
           <ActionChip
             icon="group"
             label="TOGETHER"
@@ -746,7 +747,7 @@ function ActionRow({
         {(info.is360 || info.is180) && !info.canEnableAR && (
           <ActionChip icon="vrpano" label="VR" onPress={onPlay} sublabel="cardboard" />
         )}
-        {!!commerce?.purchaseUrl && features.shop !== false && (
+        {!!commerce?.purchaseUrl && gate('shop') && (
           <ActionChip
             icon="shopping-cart"
             label="BUY"

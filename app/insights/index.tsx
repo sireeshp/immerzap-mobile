@@ -2,7 +2,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/api/http';
-import { useFeatures } from '@/api/client';
+import { useGate } from '@/api/gate';
 import { Body, Button, Card, Field, go, Heading, Muted, Problem, requireSignIn, Screen } from '@/components/ui';
 import { useSession } from '@/state/session';
 
@@ -53,15 +53,15 @@ function Coach() {
 
 /** Matches the server already lists for fantasy and betting; each only when switched on. */
 function Matches() {
-  const features = useFeatures();
-  const fantasy = useQuery({ queryKey: ['fantasy'], queryFn: () => api<{ items: MatchRow[] }>('/fantasy/matches'), enabled: !!features.fantasy });
-  const betting = useQuery({ queryKey: ['betting', 'matches'], queryFn: () => api<{ items: MatchRow[] }>('/betting/matches'), enabled: !!features.betting });
+  const gate = useGate();
+  const fantasy = useQuery({ queryKey: ['fantasy'], queryFn: () => api<{ items: MatchRow[] }>('/fantasy/matches'), enabled: gate('fantasy') });
+  const betting = useQuery({ queryKey: ['betting', 'matches'], queryFn: () => api<{ items: MatchRow[] }>('/betting/matches'), enabled: gate('betting') });
   const rows = [...(fantasy.data?.items ?? []), ...(betting.data?.items ?? [])];
   const unique = [...new Map(rows.map(m => [m.matchId, m])).values()];
   return (
     <>
       <Heading>Match insights</Heading>
-      <Problem error={(features.fantasy ? fantasy.error : null) ?? (features.betting ? betting.error : null)} />
+      <Problem error={(gate('fantasy') ? fantasy.error : null) ?? (gate('betting') ? betting.error : null)} />
       {unique.length ? null : <Muted>No matches right now.</Muted>}
       {unique.map(m => (
         <Card key={m.matchId} title={`${m.home} v ${m.away}`} detail={m.league} onPress={() => go(`/insights/match/${encodeURIComponent(m.matchId)}`)} />

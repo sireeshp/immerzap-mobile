@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useFeatures } from '@/api/client';
+import { useGate } from '@/api/gate';
 import { api } from '@/api/http';
 import { Sheet } from '@/components/layout';
 import { Button, Card, go, Heading, Loading, Muted, Problem } from '@/components/ui';
@@ -21,7 +21,7 @@ type Open = { kind: 'room'; code: string } | { kind: 'host'; id?: string } | nul
 
 export function PlayDrawer({ contentId, startOpen = false }: { contentId: string; startOpen?: boolean }) {
   const { signedIn } = useSession();
-  const features = useFeatures();
+  const gate = useGate();
   const [open, setOpen] = useState<Open>(null);
   const manifest = useQuery({ queryKey: ['experience', contentId], queryFn: () => api<Manifest>(`/content/${enc(contentId)}/experience`), retry: false });
   const menu = useQuery({ queryKey: ['play-menu'], queryFn: () => api<{ sections: PlaySection[] }>('/experience/play-menu'), enabled: !!manifest.data, retry: false });
@@ -43,7 +43,7 @@ export function PlayDrawer({ contentId, startOpen = false }: { contentId: string
             : <StartHost onOpen={s => setOpen({ kind: 'host', id: s.sessionId })} />
         ) : (
           <>
-            {features.match_host && manifest.data.kind === 'sports_match'
+            {gate('match_host') && manifest.data.kind === 'sports_match'
               ? <Card icon="sports" title="Match host" detail="Predictions and quizzes through the match" onPress={() => setOpen({ kind: 'host' })} /> : null}
             {menu.isLoading ? <Loading /> : null}
             <Games sections={sections} onRoom={code => setOpen({ kind: 'room', code })} />

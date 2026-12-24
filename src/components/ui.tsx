@@ -16,7 +16,8 @@ import { refreshGeo, useGeoPermission } from '@/api/geo';
 import { queryClient } from '@/api/queryClient';
 import { useScreenText } from '@/api/screenText';
 import { useSession } from '@/state/session';
-import { CHIPS_NOTICE } from '@/play/chips';
+import { CHIPS_NOTICE, POINTS_NOTICE } from '@/play/chips';
+import { isPredict, useExperience } from '@/play/betMode';
 import { LockableScroll } from './layout';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 
@@ -56,6 +57,7 @@ export function Screen({ title, children, chips, screenId, fill, center }: {
 }) {
   const path = usePathname();
   const server = useScreenText(screenId);
+  const exp = useExperience();
   // On a large screen text and controls sit in a column instead of stretching across it.
   const { large } = useRoomy();
   // A website keeps its content under the top bar; only tablets and phones centre it from top to bottom.
@@ -73,7 +75,7 @@ export function Screen({ title, children, chips, screenId, fill, center }: {
         </Pressable>
         <Text style={styles.title} numberOfLines={1}>{server?.title || title}</Text>
       </View>
-      {chips ? <Text style={styles.chips}>{typeof chips === 'string' ? chips : CHIPS_NOTICE}</Text> : null}
+      {chips ? <Text style={styles.chips}>{isPredict(exp) && /^\/(betting|predict|match)(\/|$)/.test(path) ? POINTS_NOTICE : typeof chips === 'string' ? chips : CHIPS_NOTICE}</Text> : null}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {fill ? children : (
           <LockableScroll contentStyle={middle ? { ...styles.body, ...styles.middle } : styles.body}>
@@ -216,7 +218,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.void },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, padding: spacing.l },
   title: { flex: 1, color: colors.text, fontSize: sizes.xl, ...typography.title },
-  chips: { color: colors.textInverse, backgroundColor: colors.brand, textAlign: 'center', paddingVertical: 4, marginBottom: spacing.s, fontSize: sizes.xs, ...typography.eyebrow },
+  chips: { color: colors.textMuted, textAlign: 'center', paddingVertical: 4, marginBottom: spacing.s, fontSize: sizes.xs },
   body: { paddingHorizontal: spacing.l, paddingBottom: spacing.xxxl },
   stack: { gap: spacing.m },
   middle: { flexGrow: 1, justifyContent: 'center' },

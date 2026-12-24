@@ -17,7 +17,7 @@ export interface Bet {
   potentialReturnMinorUnits: number; returnMinorUnits: number; currency: string; cashOutMinorUnits?: number | null;
   selections: { selectionId: string; match: string; market: string; label: string; odds: number; status: string }[];
 }
-export interface Leg extends Selection { matchId: string; match: string; market: string }
+export interface Leg extends Selection { matchId: string; match: string; market: string; /** Predict: when this pick locks, from the market's lock options. */ lockAt?: string }
 
 export const scoreLine = (m: Match) =>
   m.status === 'pre'

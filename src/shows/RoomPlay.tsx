@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { useFeatures } from '@/api/client';
+import { useGate } from '@/api/gate';
 import { api } from '@/api/http';
 import { useChannel } from '@/api/realtime';
 import { allowLandscape, GameBoard, LockableScroll, Tabs } from '@/components/layout';
@@ -196,7 +196,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
   const [say, setSay] = useState('');
   const [held, setHeld] = useState(false);
   const [watching, setWatching] = useState(false);
-  const voiceOn = useFeatures().watch_rooms !== false;
+  const voiceOn = useGate()('watch_rooms');
   const catalog = useQuery({ queryKey: ['show-catalog'], queryFn: () => api<Catalog>('/game-shows/catalog'), select: flatCatalog });
   useLandscapeFor(!embedded && room?.gameId === 'private_texas_holdem');
   const post = (body: object) => act.mutate(async () => {

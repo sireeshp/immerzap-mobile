@@ -26,6 +26,11 @@ export function openItem(item: ContentItem, { play }: { play?: boolean } = {}): 
     router.push(to as Href);
     return;
   }
+  // A match to bet on or predict opens its match centre.
+  if (type === 'betting.event' && item.info?.betting?.matchId) {
+    router.push(`/match/${encodeURIComponent(item.info.betting.matchId)}` as Href);
+    return;
+  }
   const query = [item.progressSec ? `resume=${Math.floor(item.progressSec)}` : '', play ? 'play=1' : ''].filter(Boolean).join('&');
   const path =
     SCREENS[type] ??

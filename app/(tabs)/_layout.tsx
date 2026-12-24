@@ -1,105 +1,99 @@
-import { Tabs } from 'expo-router';
+import { Tabs, router, usePathname, type Href } from 'expo-router';
 import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { MoreSheet } from '@/components/MoreSheet';
+import { useExperience } from '@/play/betMode';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLayout } from '@/api/client';
+import { activePath, BEFORE_LAYOUT, splitTabs, tabsOf } from '@/api/nav';
 import { isWeb } from '@/web/nav';
 import { iconFor } from '@/theme/icons';
-import { colors, spacing, typography } from '@/theme/tokens';
+import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 
-// File-slug → server NavItem.itemId. Keep file routes stable; let server
-// drive labels, icons, badges, container IDs.
-const SLUG_TO_ITEM_ID: Record<string, string> = {
-  index: 'nav_home',
-  live: 'nav_live',
-  social: 'nav_social',
-  bet: 'nav_bet',
-  play: 'nav_play',
-  shop: 'nav_shop',
-};
-
-// Fallback when the server hasn't responded yet
-const FALLBACK: Record<string, { title: string; icon: string }> = {
-  index: { title: 'HOME', icon: 'home' },
-  live: { title: 'LIVE', icon: 'live-tv' },
-  social: { title: 'SOCIAL', icon: 'group' },
-  bet: { title: 'BET', icon: 'casino' },
-  play: { title: 'PLAY', icon: 'sports-esports' },
-  shop: { title: 'SHOP', icon: 'shopping-cart' },
-};
-
-export default function TabsLayout() {
+function ServerTabBar() {
   const { data: layout } = useLayout();
-  const items = layout?.navigation?.items ?? [];
-  const byId = new Map(items.map(i => [i.itemId, i]));
-
-  function optionsForSlug(slug: string) {
-    const itemId = SLUG_TO_ITEM_ID[slug];
-    const item = byId.get(itemId);
-    const fb = FALLBACK[slug];
-    const icon = (item?.iconName ? iconFor(item.iconName) : (fb.icon as any));
-    const title = (item?.label ?? fb.title).toUpperCase();
-    // Hide tab entirely when server omits it
-    const href = layout && !item ? null : undefined;
-
-    return {
-      title,
-      href,
-      tabBarBadge: item?.badgeCount ?? undefined,
-      tabBarIcon: ({ color }: { color: unknown }) => (
-        <MaterialIcons name={icon} size={22} color={color as string} />
-      ),
-    };
-  }
+  const exp = useExperience();
+  const insets = useSafeAreaInsets();
+  const pathname = usePathname();
+  // The Bet tab is called Predict for people who play for points; the server says which.
+  const named = (layout?.navigation?.items?.length ? layout.navigation.items : BEFORE_LAYOUT)
+    .map(i => (i.itemId === 'nav_bet' && !exp.legacy ? { ...i, label: exp.labels.tab } : i));
+  const tabs = tabsOf(named);
+  const here = activePath(tabs, pathname);
+  const { main, more } = splitTabs(tabs);
+  const [sheet, setSheet] = useState(false);
+  const moreOn = more.some(t => t.path === here);
+  const tint = layout?.branding?.branding?.primaryColorHex ?? colors.text;
+  // The website has its menu at the top.
+  if (isWeb || !tabs.length) return null;
 
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: layout?.branding?.branding?.primaryColorHex ?? colors.text,
-        tabBarInactiveTintColor: colors.textDim,
-        tabBarShowLabel: true,
-        tabBarLabelStyle: {
-          ...typography.eyebrow,
-          fontSize: 10,
-          marginTop: -2,
-        },
-        // The website has its menu at the top.
-        tabBarStyle: isWeb ? { display: 'none' } : styles.bar,
-        tabBarBackground: () => (
-          <View style={StyleSheet.absoluteFill}>
-            <BlurView tint="dark" intensity={70} style={StyleSheet.absoluteFill} />
-            <View
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: 'rgba(6,7,12,0.55)' },
-              ]}
-            />
-          </View>
-        ),
-      }}
-    >
-      <Tabs.Screen name="index" options={optionsForSlug('index')} />
-      <Tabs.Screen name="live" options={optionsForSlug('live')} />
-      <Tabs.Screen name="social" options={optionsForSlug('social')} />
-      <Tabs.Screen name="bet" options={optionsForSlug('bet')} />
-      <Tabs.Screen name="play" options={optionsForSlug('play')} />
-      <Tabs.Screen name="shop" options={optionsForSlug('shop')} />
+    <View style={[styles.bar, { height: 62 + insets.bottom, paddingBottom: insets.bottom }]}>
+      <View style={StyleSheet.absoluteFill}>
+        <BlurView tint="dark" intensity={70} style={StyleSheet.absoluteFill} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,7,12,0.55)' }]} />
+      </View>
+      {main.map(({ item, path }) => {
+        const on = path === here;
+        const color = on ? tint : colors.textDim;
+        const label = (item.label ?? '').toUpperCase();
+        return (
+          <Pressable
+            key={item.itemId ?? path} style={styles.tab} accessibilityRole="tab"
+            accessibilityState={{ selected: on }} accessibilityLabel={label}
+            onPress={() => { if (!on) router.navigate(path as Href); }}
+          >
+            <View>
+              <MaterialIcons name={iconFor(item.iconName)} size={22} color={color} />
+              {item.badgeCount ? <View style={styles.badge}><Text style={styles.badgeText} numberOfLines={1}>{String(item.badgeCount)}</Text></View> : null}
+            </View>
+            <Text style={[styles.label, { color }]} numberOfLines={1}>{label}</Text>
+          </Pressable>
+        );
+      })}
+      {more.length ? (
+        <Pressable
+          style={styles.tab} accessibilityRole="tab" accessibilityLabel="MORE"
+          accessibilityState={{ selected: moreOn, expanded: sheet }} onPress={() => setSheet(true)}
+        >
+          <MaterialIcons name="more-horiz" size={22} color={moreOn ? tint : colors.textDim} />
+          <Text style={[styles.label, { color: moreOn ? tint : colors.textDim }]}>MORE</Text>
+        </Pressable>
+      ) : null}
+      <MoreSheet
+        open={sheet} entries={more} here={here} onClose={() => setSheet(false)}
+        onPick={path => { setSheet(false); router.navigate(path as Href); }}
+      />
+    </View>
+  );
+}
+
+export default function TabsLayout() {
+  return (
+    <Tabs screenOptions={{ headerShown: false }} tabBar={() => <ServerTabBar />}>
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="live" />
+      <Tabs.Screen name="social" />
+      <Tabs.Screen name="bet" />
+      <Tabs.Screen name="play" />
+      <Tabs.Screen name="shop" />
+      <Tabs.Screen name="c/[containerId]" />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: 'transparent',
-    elevation: 0,
-    paddingTop: spacing.s,
-    height: 78,
+    position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row',
+    borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.s,
   },
+  tab: { flex: 1, alignItems: 'center', gap: 2 },
+  label: { ...typography.eyebrow, fontSize: 10 },
+  badge: {
+    position: 'absolute', top: -4, left: 12, minWidth: 16, paddingHorizontal: 4, height: 16,
+    borderRadius: radius.pill, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center',
+  },
+  badgeText: { color: colors.textInverse, fontSize: sizes.xs - 2 },
 });

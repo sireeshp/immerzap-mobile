@@ -77,6 +77,7 @@ export function useContainer(
     initialDataUpdatedAt: 0,
     enabled: !!containerId,
     staleTime: 60 * 1000,
+    refetchInterval: q => (q.state.data?.refreshSec ? q.state.data.refreshSec * 1000 : false),
     ...options,
   });
 }

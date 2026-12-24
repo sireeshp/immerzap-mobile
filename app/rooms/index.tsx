@@ -1,7 +1,7 @@
 /** Live sessions (hangouts, pods, star sessions, concerts) and open watch rooms. */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useFeatures } from '@/api/client';
+import { useGate } from '@/api/gate';
 import { api } from '@/api/http';
 import { Button, Card, Chip, Field, go, Heading, Loading, Problem, requireSignIn, Screen, Wrap, Empty } from '@/components/ui';
 import { useSession } from '@/state/session';
@@ -54,7 +54,7 @@ function OpenRooms() {
 
 export default function RoomsScreen() {
   const { signedIn } = useSession();
-  const features = useFeatures();
+  const gate = useGate();
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState('hangout');
   const [invite, setInvite] = useState('');
@@ -90,7 +90,7 @@ export default function RoomsScreen() {
           openSession(made.id, made.inviteCode);
         })} />
 
-      {features.watch_rooms !== false ? <OpenRooms /> : null}
+      {gate('watch_rooms') ? <OpenRooms /> : null}
     </Screen>
   );
 }

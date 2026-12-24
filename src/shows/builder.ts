@@ -1,6 +1,6 @@
 /** Games people make. The forms are drawn from `GET /game-shows/builder`; no format or limit is built in. */
 import { useQuery } from '@tanstack/react-query';
-import { useFeatures } from '@/api/client';
+import { useGate } from '@/api/gate';
 import { api } from '@/api/http';
 import { useSession } from '@/state/session';
 
@@ -36,11 +36,11 @@ export interface UserGame {
 
 export function useBuilder() {
   const { signedIn } = useSession();
-  const features = useFeatures();
+  const gate = useGate();
   return useQuery({
     queryKey: ['game-builder'],
     queryFn: () => api<Builder>('/game-shows/builder'),
-    enabled: signedIn && features.game_builder !== false,
+    enabled: signedIn && gate('game_builder'),
     retry: false,
   });
 }

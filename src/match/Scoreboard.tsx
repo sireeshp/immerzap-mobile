@@ -1,0 +1,123 @@
+/** The live scoreboard: teams, the score, what is needed, and the last balls. Any sport; cricket adds the chase. */
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import type { MatchExperience, Team } from './api';
+
+function Crest({ team }: { team: Team }) {
+  return <View style={[styles.crest, { borderColor: team.color ?? colors.border }]}><Text style={[styles.crestText, { color: team.color ?? colors.text }]}>{team.shortName}</Text></View>;
+}
+
+function Ball({ v }: { v: string }) {
+  const wicket = v === 'W';
+  const boundary = v === '4' || v === '6';
+  return (
+    <View style={[styles.ball, boundary && { borderColor: colors.brand }, wicket && { backgroundColor: colors.live, borderColor: colors.live }]}>
+      <Text style={styles.ballText}>{v}</Text>
+    </View>
+  );
+}
+
+function Countdown({ seconds }: { seconds: number }) {
+  const [end] = useState(() => Date.now() + seconds * 1000);
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick(n => n + 1), 30_000); return () => clearInterval(t); }, []);
+  const left = Math.max(0, Math.floor((end - Date.now()) / 1000));
+  const parts: [number, string][] = [[Math.floor(left / 86400), 'DAYS'], [Math.floor((left % 86400) / 3600), 'HOURS'], [Math.floor((left % 3600) / 60), 'MIN']];
+  return <View style={{ flexDirection: 'row', gap: spacing.s }}>{parts.map(([n, l]) => <View key={l} style={styles.tick}><Text style={styles.tickN}>{n}</Text><Text style={styles.tickL}>{l}</Text></View>)}</View>;
+}
+
+export function Scoreboard({ data }: { data: MatchExperience }) {
+  const { match, scoreboard: s } = data;
+  const home = match.teams.find(t => t.side === 'home');
+  const away = match.teams.find(t => t.side === 'away');
+  const chase = s?.runs != null;
+  const batting = match.teams.find(t => t.teamId === s?.battingTeamId);
+  const other = match.teams.find(t => t.teamId !== s?.battingTeamId);
+  const first = s?.firstInnings;
+  const score = (s as { score?: { home: number; away: number }; clock?: string } | undefined);
+  const boxes = chase ? [
+    s?.runsRequired != null ? ['Need', `${s.runsRequired} off ${s.ballsRemaining}`] : null,
+    s?.requiredRunRate != null ? ['Required rate', s.requiredRunRate.toFixed(2)] : null,
+    s?.currentRunRate != null ? ['Current rate', s.currentRunRate.toFixed(2)] : null,
+    s?.partnership ? ['Partnership', `${s.partnership.runs} off ${s.partnership.balls}`] : null,
+  ].filter(Boolean) as string[][] : [];
+  return (
+    <View style={styles.card}>
+      <View style={styles.top}>
+        <Text style={styles.tag}>LIVE SCOREBOARD</Text>
+        {data.freshness ? <Text style={[styles.fresh, data.freshness.stale && { color: colors.warning }]}>{data.freshness.label} · {data.freshness.source}</Text> : null}
+      </View>
+      {match.status === 'upcoming' || match.status === 'scheduled' || (match.startsInSeconds ?? 0) > 0 && match.status !== 'live' ? (
+        <View style={{ gap: spacing.s }}>
+          {home && away ? (
+            <View style={styles.teams}>
+              <View style={styles.team}><Crest team={home} /><Text style={styles.name}>{home.name}</Text></View>
+              <Text style={styles.sub}>v</Text>
+              <View style={styles.team}><Crest team={away} /><Text style={styles.name}>{away.name}</Text></View>
+            </View>
+          ) : null}
+          <Text style={styles.sub}>Starts in</Text>
+          <Countdown seconds={match.startsInSeconds ?? 0} />
+        </View>
+      ) : chase && batting && other ? (
+        <View style={styles.sides}>
+          <View style={styles.side}>
+            <Text style={styles.sideTag}>{other.shortName} · {first ? 'INNINGS 1' : 'DONE'}</Text>
+            {first ? <><Text style={styles.big}>{first.runs}/{first.wickets}</Text><Text style={styles.sub}>{first.legalBalls / 6} ov</Text></> : null}
+          </View>
+          <View style={[styles.side, { borderColor: batting.color ?? colors.brand }]}>
+            <Text style={styles.sideTag}>{batting.shortName} · CHASING</Text>
+            <Text style={styles.big}>{s!.runs}/{s!.wickets}</Text>
+            <Text style={styles.sub}>{s!.oversDisplay} ov{s!.target ? ` · target ${s!.target}` : ''}</Text>
+          </View>
+        </View>
+      ) : home && away ? (
+        <View style={styles.teams}>
+          <View style={styles.team}><Crest team={home} /><Text style={styles.name}>{home.name}</Text></View>
+          <View style={{ alignItems: 'center' }}>
+            <Text style={styles.big}>{score?.score?.home ?? 0} – {score?.score?.away ?? 0}</Text>
+            <Text style={styles.sub}>{match.status === 'live' ? score?.clock : match.status === 'finished' ? 'Full time' : ''}</Text>
+          </View>
+          <View style={styles.team}><Crest team={away} /><Text style={styles.name}>{away.name}</Text></View>
+        </View>
+      ) : null}
+      {s?.summary ? <Text style={styles.summary}>{s.summary}</Text> : null}
+      {boxes.length ? (
+        <View style={styles.boxes}>{boxes.map(([k, v]) => <View key={k} style={styles.box}><Text style={styles.boxLabel}>{k}</Text><Text style={styles.boxValue}>{v}</Text></View>)}</View>
+      ) : null}
+      {s?.lastSixBalls?.length ? (
+        <View style={styles.balls}><Text style={styles.sub}>This over</Text>{s.lastSixBalls.map((b, i) => <Ball key={i} v={b} />)}<View style={styles.next} /></View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.l, gap: spacing.m },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.s, flexWrap: 'wrap' },
+  tag: { color: colors.text, fontSize: sizes.xs, fontWeight: '700', letterSpacing: 0.6, borderWidth: 1, borderColor: colors.borderHi, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 3 },
+  fresh: { color: colors.textMuted, fontSize: sizes.xs },
+  teams: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.s },
+  team: { flex: 1, alignItems: 'center', gap: 4 },
+  crest: { width: 48, height: 48, borderRadius: 14, borderWidth: 1, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  crestText: { fontSize: sizes.s, fontWeight: '800' },
+  name: { color: colors.text, fontSize: sizes.m, fontWeight: '700', textAlign: 'center' },
+  sub: { color: colors.textMuted, fontSize: sizes.s, ...typography.mono },
+  big: { color: colors.text, fontSize: 32, ...typography.mono },
+  summary: { color: colors.textMuted, fontSize: sizes.s },
+  sides: { flexDirection: 'row', gap: spacing.m },
+  side: { flex: 1, gap: 2, padding: spacing.m, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.ink },
+  sideTag: { color: colors.textMuted, fontSize: sizes.xs, fontWeight: '700', letterSpacing: 0.5 },
+  tick: { width: 72, alignItems: 'center', paddingVertical: spacing.s, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.ink },
+  tickN: { color: colors.text, fontSize: sizes.xxl, ...typography.mono },
+  tickL: { color: colors.textMuted, fontSize: 10, letterSpacing: 0.6 },
+  boxes: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
+  box: { flexGrow: 1, flexBasis: 100, backgroundColor: colors.void, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.m, gap: 2 },
+  boxLabel: { color: colors.textMuted, fontSize: sizes.xs },
+  boxValue: { color: colors.text, fontSize: sizes.l, ...typography.mono },
+  balls: { flexDirection: 'row', alignItems: 'center', gap: spacing.s, flexWrap: 'wrap' },
+  ball: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  ballText: { color: colors.text, fontSize: sizes.s, fontWeight: '700' },
+  next: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.textDim },
+});

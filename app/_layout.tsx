@@ -22,6 +22,9 @@ import { hydrateSession, useSession } from '@/state/session';
 import { listenForAlertTaps, registerForAlerts } from '@/alerts/push';
 import { refreshAccount, renewSignIn } from '@/auth/signIn';
 import { Live } from '@/social/Live';
+import { RouteGate } from '@/api/gate';
+import { Toasts } from '@/api/toast';
+import { UserStream } from '@/api/userStream';
 import { recoverPurchases } from '@/purchases/store';
 import { offerGuestWatched } from '@/watch/local';
 
@@ -113,6 +116,9 @@ export default function RootLayout() {
         <QueryProvider>
           <StatusBar style="light" />
           <Live />
+          <RouteGate />
+          <UserStream />
+          <Toasts />
           <ShotDriver />
           {isWeb ? <TopNav /> : null}
           {running ? <Stack

@@ -2,8 +2,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert } from 'react-native';
-import { useAccess } from '@/api/access';
-import { useFeatures } from '@/api/client';
+import { useGate } from '@/api/gate';
 import { api, ApiError } from '@/api/http';
 import { useSession } from '@/state/session';
 import { Button, Chip, go, money, Muted, Problem, requireSignIn, Wrap } from './ui';
@@ -12,15 +11,14 @@ const AMOUNTS = [100, 200, 500, 1000];
 
 export function Tip({ recipientId, name }: { recipientId: string; name: string }) {
   const { signedIn } = useSession();
-  const features = useFeatures();
-  const access = useAccess();
+  const gate = useGate();
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const send = useMutation({
     mutationFn: (amount: number) => api('/tips', { body: { recipientId, amount_minor_units: amount } }),
     onSuccess: () => { setOpen(false); client.invalidateQueries({ queryKey: ['wallet'] }); },
   });
-  if (features.tips === false || access.tips?.show === false) return null;
+  if (!gate('tips')) return null;
 
   const confirm = (amount: number) => Alert.alert(`Tip ${name} ${money(amount)}?`, 'It comes out of your wallet and cannot be taken back.', [
     { text: 'Cancel', style: 'cancel' },

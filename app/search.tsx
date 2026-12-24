@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { useFeatures } from '@/api/client';
+import { useGate } from '@/api/gate';
 import { api } from '@/api/http';
 import { Card, Chip, Field, go, Heading, Loading, Muted, Problem, Screen, SignedIn, Wrap } from '@/components/ui';
 import { enc } from '@/social/api';
@@ -49,10 +49,10 @@ const SECTIONS: Record<string, { path: string; feature?: string }> = {
 };
 
 function Browse({ onSearch }: { onSearch: (term: string) => void }) {
-  const features = useFeatures();
+  const gate = useGate();
   const list = useQuery({ queryKey: ['categories'], queryFn: () => api<{ items?: Category[] } | Category[]>('/browse/categories') });
   const items = (Array.isArray(list.data) ? list.data : list.data?.items ?? [])
-    .filter(c => features[SECTIONS[c.id]?.feature ?? ''] !== false);
+    .filter(c => gate(SECTIONS[c.id]?.feature));
   if (!items.length) return null;
   return (
     <>

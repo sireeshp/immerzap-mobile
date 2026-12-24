@@ -231,10 +231,35 @@ export interface BettingPayload {
   sport?: string;
   webViewUrl?: string;
   useNativeUi?: boolean;
+  /** Play chips: no cash value. */
+  simulated?: boolean;
+  /** Changes every time a simulated match loops, so read it from the current card. */
+  matchId?: string;
+  defaultMode?: 'bet' | 'predict';
+  rewardPoints?: number;
+  chipsNotice?: string;
+  league?: string;
+  isLive?: boolean;
+  /** live, pre or finished. */
+  status?: string;
+  score?: string;
+  clock?: string;
+  startsInSeconds?: number;
   affiliateCode?: string;
   footer?: string;
   trackingId?: string;
   markets?: BettingMarket[];
+  /** v2 universal match card. */
+  lifecycle?: string;
+  teams?: { teamId?: string; name: string; shortName?: string; logoUrl?: string | null; color?: string; score?: string; overs?: string; isBatting?: boolean }[];
+  summary?: string;
+  videoAvailable?: boolean;
+  statisticsAvailable?: boolean;
+  aiAvailable?: boolean;
+  openSelectionCount?: number;
+  stale?: boolean;
+  matchExperienceUrl?: string;
+  action?: { type?: string; screenId?: string; matchId?: string };
 }
 
 export interface ScoreLine {
@@ -416,7 +441,13 @@ export interface ContainerResponse {
   featuredDisplay?: Display;
   emptyMessage?: string;
   nextPageUrl?: string;
+  /** A container that changes by the second (betting) says how often to look again. */
+  refreshSec?: number;
+  /** Rows about this person, fetched on their own: no items inline. */
+  panels?: ServerPanel[];
 }
+
+export interface ServerPanel { moduleId: string; moduleType?: string; title?: string; dataUrl: string; displayOrder?: number }
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  CONTENT DETAIL

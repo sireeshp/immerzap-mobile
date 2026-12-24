@@ -19,6 +19,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { ContentCard } from './ContentCard';
 import { BetSlip } from '@/play/BetSlip';
 import { toggleLeg, useSlip } from '@/play/betting';
+import { useExperience } from '@/play/betMode';
 import { FLAT_PANELS, FlatPanel } from './LivePanels';
 import { Badge } from './Badge';
 import { useRoomy } from '@/theme/roomy';
@@ -195,6 +196,7 @@ function BettingBlock({
   const markets = betting.markets ?? [];
 
   const slip = useSlip();
+  const exp = useExperience();
   const playable = markets.some(m => m.selectionId);
   function onChipPress(marketId: string | undefined, label: string | undefined, odds: string | undefined, actionUrl: string | undefined) {
     if (!actionUrl) return;
@@ -245,7 +247,7 @@ function BettingBlock({
             accessibilityLabel={`${m.label}, odds ${m.odds}${m.isSuspended ? ', suspended' : ''}`}
           >
             <Text style={styles.marketLabel}>{m.label}</Text>
-            <Text style={[styles.marketOdds, { color: accent }]}>{m.odds}</Text>
+            {exp.showOdds ? <Text style={[styles.marketOdds, { color: accent }]}>{m.odds}</Text> : null}
           </Pressable>
         ))}
       </View>

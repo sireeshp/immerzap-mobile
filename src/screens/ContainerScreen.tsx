@@ -21,6 +21,7 @@ import { isPanel, Panels } from '@/components/Panels';
 import { ConsentBanner } from '@/components/ConsentBanner';
 import { FeatureCards } from '@/components/FeatureCards';
 import { ContinueWatching } from '@/components/ContinueWatching';
+import { BetHub, hasBetting } from './BetHub';
 import { go } from '@/components/ui';
 import { isWeb, WebFooter } from '@/web/nav';
 import { Seo } from '@/web/Seo';
@@ -172,10 +173,16 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
             />
           )}
 
-          <Panels panels={combinedModules.filter(isPanel)} />
-          {combinedModules.filter(mod => !isPanel(mod)).map((mod, i) => (
-            <ModuleRow key={`${mod.moduleId}-${i}`} module={mod} />
-          ))}
+          {hasBetting(combinedModules) ? (
+            <BetHub modules={combinedModules} notice={combinedModules.flatMap(m => m.items ?? []).find(i => i.info?.betting?.simulated)?.info?.betting?.chipsNotice} panels={data?.panels} />
+          ) : (
+            <>
+              <Panels panels={combinedModules.filter(isPanel)} />
+              {combinedModules.filter(mod => !isPanel(mod)).map((mod, i) => (
+                <ModuleRow key={`${mod.moduleId}-${i}`} module={mod} />
+              ))}
+            </>
+          )}
 
           {loadingMore && (
             <View style={styles.loadingMore}>

@@ -4,8 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { useVideoPlayer } from 'expo-video';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { useAccess } from '@/api/access';
-import { useFeatures } from '@/api/client';
+import { useGate } from '@/api/gate';
 import { api, ApiError } from '@/api/http';
 import { Body, Button, Card, Chip, Field, go, Heading, Muted, Problem, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
@@ -16,10 +15,8 @@ interface Line { lineId: string; isNew: boolean; text: string; audioUrl?: string
 
 export function Buddy({ matchId }: { matchId: string }) {
   const { signedIn } = useSession();
-  const features = useFeatures();
   const client = useQueryClient();
-  const access = useAccess();
-  const offered = features.sports_buddy !== false && access.sports_buddy?.show !== false;
+  const offered = useGate()('sports_buddy');
   const options = useQuery({ queryKey: ['buddy'], queryFn: () => api<Options>('/buddy'), enabled: signedIn && offered });
   const [on, setOn] = useState(false);
   const [team, setTeam] = useState<string>();
