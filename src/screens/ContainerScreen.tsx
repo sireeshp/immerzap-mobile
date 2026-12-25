@@ -19,7 +19,6 @@ import { Image } from 'expo-image';
 import { ModuleRow } from '@/components/ModuleRow';
 import { isPanel, Panels } from '@/components/Panels';
 import { ConsentBanner } from '@/components/ConsentBanner';
-import { FeatureCards } from '@/components/FeatureCards';
 import { ContinueWatching } from '@/components/ContinueWatching';
 import { BetHub, hasBetting } from './BetHub';
 import { go } from '@/components/ui';
@@ -159,7 +158,6 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
           }
         >
           {containerId === 'container_home' ? <ConsentBanner /> : null}
-          <FeatureCards containerId={containerId} />
           {/* The server sends this row itself once it can; do not draw it twice. */}
           {containerId === 'container_home' && !data?.modules?.some(m => m.moduleId === 'continue_watching')
             ? <ContinueWatching /> : null}

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { leave } from '@/components/ui';
 import { watch } from '@/watch/watchApi';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
@@ -52,7 +53,7 @@ export default function JoinScreen() {
       <Pressable style={[styles.button, code.length !== 6 && styles.off]} disabled={code.length !== 6 || busy} onPress={join}>
         <Text style={styles.buttonText}>{busy ? 'JOINING…' : 'JOIN'}</Text>
       </Pressable>
-      <Pressable onPress={() => router.back()}>
+      <Pressable onPress={leave}>
         <Text style={styles.body}>Cancel</Text>
       </Pressable>
     </SafeAreaView>

@@ -16,20 +16,20 @@ import { clearSlip, removeLeg, reprice, useSlip, type Account, type Bet } from '
 import { isPredict, useExperience, usePredictSummary, type Pick } from './betMode';
 import { QuoteSlip, ReceiptCard } from './QuoteSlip';
 import { PickLocked } from './PickLocked';
-import { usePicksReceipt, showPicks } from './pickReceipt';
+import { usePlacedPicks, showPicks } from './pickReceipt';
 import { useReceipt } from './quote';
 
 type Code = { code?: string; newOdds?: { selectionId: string; odds: number }[] };
 const codeOf = (e: unknown): Code => (e instanceof ApiError && e.detail && typeof e.detail === 'object' ? (e.detail as Code) : {});
 
 /** A money bet on one selection goes through quotes when the server offers them; several selections, or an older server, keep the earlier slip. */
-export function BetSlip({ simulated }: { simulated?: boolean }) {
+export function BetSlip({ simulated, matchId }: { simulated?: boolean; matchId?: string }) {
   const exp = useExperience();
   const legs = useSlip();
   const receipt = useReceipt();
-  const picks = usePicksReceipt();
+  const picks = usePlacedPicks(matchId);
   if (receipt && !legs.length && !isPredict(exp)) return <ReceiptCard />;
-  if (picks && !legs.length && isPredict(exp)) return <PickLocked />;
+  if (picks.length && !legs.length && isPredict(exp)) return <PickLocked matchId={matchId} />;
   const quoted = !isPredict(exp) && !exp.legacy && !!exp.contractEndpoints?.review && legs.length === 1;
   return quoted ? <QuoteSlip leg={legs[0]!} /> : <ClassicSlip simulated={simulated} />;
 }

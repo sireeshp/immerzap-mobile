@@ -35,9 +35,15 @@ function RowsChart({ chart }: { chart: Chart }) {
   );
 }
 
+const PALETTE = ['#5B8BFF', '#FF3B57', '#00E0C7', '#FFC857'];
+
 export function ChartView({ chart }: { chart: Chart }) {
   if ((chart.type !== 'line' && chart.type !== 'bar') || !chart.data?.length || !chart.series?.length) return <RowsChart chart={chart} />;
-  const series = chart.series ?? [];
+  // A series the server gave no colour is told apart from the others by position.
+  // Two lines in one colour cannot be told apart, so a repeated or missing colour falls back to the palette.
+  const raw = chart.series ?? [];
+  const clash = new Set(raw.map(x => x.color)).size < raw.length;
+  const series = raw.map((x, i) => ({ ...x, color: clash || !x.color ? PALETTE[i % PALETTE.length] : x.color }));
   const xKey = chart.xAxis?.key ?? Object.keys(chart.data[0]).find(k => !series.some(s => s.key === k)) ?? 'over';
   const values = chart.data.flatMap(d => series.map(s => Number(d[s.key] ?? 0)));
   const max = Math.max(1, ...values);

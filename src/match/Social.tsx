@@ -43,7 +43,7 @@ export function MatchSocial({ data }: { data: MatchExperience }) {
         <>
           {mine.isLoading ? <Loading /> : null}
           {list.map(p => <CommunityCard key={p.predictionId} p={p} />)}
-          <Button secondary label="CREATE A PREDICTION" onPress={() => go(`/predict/create?matchId=${encodeURIComponent(id)}`)} />
+          <Button secondary label="CREATE A CHALLENGE" onPress={() => go(`/predict/create?matchId=${encodeURIComponent(id)}`)} />
           {(mine.data?.length ?? 0) > 3 ? <More label="All community predictions" to={`/predict/community?matchId=${encodeURIComponent(id)}`} /> : null}
         </>
       ) : null}

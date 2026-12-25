@@ -20,7 +20,7 @@ export default function CommunityScreen() {
             <Chip label="Everyone" on={scope === 'community'} onPress={() => setScope('community')} />
             <Chip label="Mine" on={scope === 'mine'} onPress={() => setScope('mine')} />
           </Wrap>
-          {matchId ? <Button label="CREATE A PREDICTION" onPress={() => go(`/predict/create?matchId=${encodeURIComponent(matchId)}`)} /> : null}
+          {matchId ? <Button label="CREATE A CHALLENGE" onPress={() => go(`/predict/create?matchId=${encodeURIComponent(matchId)}`)} /> : null}
           {q.isLoading ? <Loading /> : null}
           <Problem error={q.error} />
           {q.data && !q.data.length ? <Empty>{scope === 'mine' ? 'You have not made one yet.' : 'Nothing here yet.'}</Empty> : null}

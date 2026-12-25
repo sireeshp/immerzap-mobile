@@ -15,8 +15,8 @@ export function startParty(contentId: string, moduleId: string, title: string, n
     'A private party is joined with your code. A public party is also offered to other people watching this video, who see its title and your name.',
     [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Public party', onPress: create(true) },
       { text: 'Private party', onPress: create(false) },
+      { text: 'Public party', onPress: create(true) },
     ],
   );
 }

@@ -50,7 +50,18 @@ export class ApiError extends Error {
 const store = Platform.OS === 'ios' ? 'apple' : Platform.OS === 'android' ? 'google' : 'web';
 // Header values must be plain ASCII; device names often are not ("Sam’s iPhone").
 const ascii = (s: string) => s.replace(/[’‘]/g, "'").replace(/[^\x20-\x7e]/g, '').slice(0, 64);
-const deviceName = ascii(Device.deviceName || Device.modelName || 'Phone') || 'Phone';
+/** A browser has no device name: say which browser and system it is, so the server's device list is readable. */
+function webName(): string {
+  try {
+    const ua = navigator.userAgent;
+    const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+    const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '';
+    return `${browser}${os ? ` on ${os}` : ''}`;
+  } catch { return 'Web browser'; }
+}
+const deviceName = ascii(Platform.OS === 'web' ? webName() : Device.deviceName || Device.modelName || 'Phone') || 'Phone';
+/** The computer, the TV and the headset have no phone to approve on: they are the ones that ask for one. The server reads this for cards, ads and approvals. */
+export const deviceClass = (): string => (Platform.OS === 'web' ? 'desktop' : Platform.isTV ? 'tv' : 'phone');
 
 function guestRegion(): string | undefined {
   try {
@@ -68,7 +79,7 @@ export function clientHeaders(): Record<string, string> {
     'X-Device-Id': deviceId,
     'X-Device-Name': deviceName,
     'X-App-Platform': Platform.OS,
-    'X-Device-Class': Platform.isTV ? 'tv' : 'phone',
+    'X-Device-Class': deviceClass(),
     'X-App-Store': store,
     'X-App-Version': Constants.expoConfig?.version ?? '0.1.0',
     'X-User-Tier': user?.tier ?? 'free',

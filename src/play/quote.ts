@@ -3,8 +3,7 @@
  * and on a TV, headset or computer have the phone approve it first. The server decides every price and every refusal.
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
-import { api, ApiError } from '@/api/http';
+import { api, ApiError, deviceClass } from '@/api/http';
 
 export interface Money { amountMinor: number; currency: string; currencyExponent?: number; formatted?: string; includesStake?: boolean }
 export interface Quote {
@@ -33,8 +32,7 @@ export function refusal(e: unknown): Refusal & { status?: number } {
   return { ...d, status: e.status, message: d.message ?? e.message };
 }
 
-/** The computer, the TV and the headset have no phone to approve on: they are the ones that ask for one. */
-export const deviceClass = (): string => (Platform.OS === 'web' ? 'desktop' : Platform.isTV ? 'tv' : 'phone');
+export { deviceClass };
 const asHeader = { 'X-Device-Class': deviceClass() };
 
 /** A key the server accepts (letters, digits, underscores), kept for as long as the same quote is being confirmed. */

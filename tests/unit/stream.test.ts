@@ -25,6 +25,7 @@ describe('private stream events', () => {
   const frame = (type: string, payload: object, eventId = `u_${type}_1`) => ({ id: eventId, event: type, data: JSON.stringify({ eventId, eventType: type, sequence: 1, payload }) });
   it('says what a settled pick means, in the server words', () => {
     expect(sayEvent('prediction.settled', { result: 'correct', reward: { type: 'points', value: 50 } })?.text).toBe('Correct! +50 pts');
+    expect(sayEvent('prediction.settled', { result: 'missed', reward: { type: 'points', value: -50, status: 'deducted' } })?.text).toBe('Not this time −50 pts');
     expect(sayEvent('prediction.settled', { result: 'missed' })?.tone).toBe('bad');
     expect(sayEvent('wallet.updated')).toBeNull();
   });

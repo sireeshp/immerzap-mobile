@@ -3,7 +3,7 @@
 Polished React Native (Expo) client for the Immerzap content platform. Renders the same `AppLayout` / `ContainerResponse` / `ContentDetail` schemas the Unity client consumes, against the live FastAPI backend.
 
 **Status:** features follow the backend; what still needs work outside the app is listed under *Needed before these work for real users*. AR / VR are stubbed (Coming Soon CTA) and ready to wire to a native module in a follow-up.
-
+physical merchandise or discount coupons 
 ---
 
 ## Quick start

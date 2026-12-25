@@ -9,10 +9,11 @@ function Change({ kind, current, onDone }: { kind: 'email' | 'phone'; current?: 
   const [value, setValue] = useState('');
   const [code, setCode] = useState('');
   const send = useMutation({
-    mutationFn: () => api(`/me/${kind}`, { body: kind === 'email' ? { newEmail: value.trim() } : { newPhone: value.trim() } }),
+    mutationFn: () => api<{ challengeId?: string } | null>(`/me/${kind}`, { body: kind === 'email' ? { newEmail: value.trim() } : { newPhone: value.trim() } }),
   });
   const confirm = useMutation({
-    mutationFn: () => api(`/me/${kind}/verify`, { body: { code: code.trim() } }),
+    // The server names the code it sent; an older one only knows the code.
+    mutationFn: () => (send.data?.challengeId ? api(`/me/${kind}/confirm`, { body: { challengeId: send.data.challengeId, code: code.trim() } }) : api(`/me/${kind}/verify`, { body: { code: code.trim() } })),
     onSuccess: async () => {
       setValue('');
       setCode('');

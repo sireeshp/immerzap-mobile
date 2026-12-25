@@ -19,6 +19,8 @@ export interface MenuSection { sectionId: string; title: string; items: MenuItem
 /** The app's own screen for a server screen. */
 export const SCREEN_ROUTES: Record<string, string> = {
   screen_profile: '/people/me', screen_subscriptions: '/billing', screen_login: '/sign-in',
+  screen_explore: '/explore', screen_capsules: '/capsules', container_predict: '/bet', container_shop: '/shop',
+  screen_creator_earnings: '/creator/earnings', screen_game_shows: '/shows', screen_game_builder: '/games/create', screen_match_host: '/host', screen_cowatch: '/watch',
   screen_favorites: '/people/history', screen_history: '/people/history', screen_collectables: '/collectables',
   screen_friends: '/social/friends', screen_circles: '/social/communities', screen_people: '/social/feed',
   screen_rooms: '/rooms', screen_challenges: '/games', screen_my_games: '/games', screen_game_history: '/games',

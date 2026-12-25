@@ -55,6 +55,13 @@ export async function openBrowser({ web, api, size = [390, 844] }) {
   await send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 2, mobile: true });
   await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
   const js = async x => (await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.value;
+  /** The site's own dialog (not the browser's): note what it said and press its first choice, like the browser boxes were answered Yes. */
+  const answerDialog = async () => {
+    const at = await js(`(()=>{const d=document.querySelector('[data-testid=alert-dialog]');if(!d)return null;const b=d.querySelector('[role=button]');if(!b)return null;const r=b.getBoundingClientRect();return {text:d.innerText,at:[r.x+r.width/2,r.y+r.height/2]}})()`);
+    if (!at) return;
+    dialogs.push(at.text);
+    await click(at.at); await sleep(500);
+  };
 
   const find = (label, kind, nth = -1) => js(`(()=>{const want=${JSON.stringify(label.toLowerCase())};const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};
     const text=e=>((e.getAttribute('aria-label')||'')+'|'+(e.innerText||e.textContent||'')).toLowerCase();
@@ -94,6 +101,7 @@ export async function openBrowser({ web, api, size = [390, 844] }) {
       let at; for (let i = 0; i < 20 && !at; i++) { at = await find(label, 'button', nth); if (!at) await sleep(300); }
       if (!at) throw new Error(`No button "${label}"`);
       await click(at); await sleep(700);
+      await answerDialog();
     },
     waitFor: async (test, what, ms = 10000) => {
       const end = Date.now() + ms;

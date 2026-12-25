@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/api/http';
-import { Button, Card, Field, Heading, Loading, Muted, Problem, Screen, SignedIn, useFloating } from '@/components/ui';
+import { Button, Card, Field, Heading, Loading, Muted, Problem, Screen, SignedIn, leave, useFloating } from '@/components/ui';
 import { confirm } from '@/shop/api';
 import { enc } from '@/social/api';
 import type { Room } from '@/shows/api';
@@ -81,7 +81,7 @@ function Editor({ form, saved }: { form: Builder; saved?: UserGame }) {
   });
   const remove = useMutation({
     mutationFn: () => api(`/game-shows/my-games/${enc(game!.gameId)}`, { method: 'DELETE' }),
-    onSuccess: () => { refresh(); router.back(); },
+    onSuccess: () => { refresh(); leave(); },
   });
   const edit = (i: number, key: string, value: unknown) => {
     setItems(now => now.map((item, j) => (j === i ? { ...item, [key]: value } : item)));

@@ -1,7 +1,7 @@
 /** The parts of a match the server lists under `sections`: players, stats, charts, timeline, Ask AI and my picks. */
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api } from '@/api/http';
 import { Loading, Muted, Problem } from '@/components/ui';
 import { resultWords, useExperience, type Pick } from '@/play/betMode';
@@ -9,14 +9,15 @@ import { enc } from '@/social/api';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { ChartView } from './Charts';
+import { atCrease } from './crease';
 import { askAbout } from './Chat';
 import type { Chart, Chat, Comparison, MatchExperience, Player, StatGroup, TimelineEvent } from './api';
-import { useResource } from './api';
+import { isInPlay, isOver, useResource } from './api';
 
 const card = { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.l, gap: spacing.s } as const;
 
 export function AtTheCrease({ data }: { data: MatchExperience }) {
-  const rows = (data.currentPlayers?.players ?? []).filter(p => p.isActive && p.role === 'batter');
+  const rows = atCrease(data).batters;
   if (!rows.length) return null;
   return (
     <View style={card}>
@@ -60,15 +61,16 @@ export function Timeline({ data, limit }: { data: MatchExperience; limit?: numbe
   );
 }
 
-export function Charts({ data }: { data: MatchExperience }) {
+/** The server's charts; `show` picks which of them (the wicket chart has its own tab). */
+export function Charts({ data, show }: { data: MatchExperience; show?: (c: Chart) => boolean }) {
   const c = useResource<{ charts: Chart[] }>(data.resources.charts, 'charts', data.revision);
-  return <View style={{ gap: spacing.m }}>{c.isLoading ? <Loading /> : null}{c.data?.charts.map(ch => <ChartView key={ch.chartId} chart={ch} />)}</View>;
+  return <View style={{ gap: spacing.m }}>{c.isLoading ? <Loading /> : null}{c.data?.charts.filter(ch => (show ? show(ch) : true)).map(ch => <ChartView key={ch.chartId} chart={ch} />)}</View>;
 }
 
 export function Players({ data }: { data: MatchExperience }) {
   const p = useResource<{ players: Player[] }>(data.resources.players, 'players', data.revision);
   const name = (id: string) => data.match.teams.find(t => t.teamId === id)?.shortName ?? '';
-  const upcoming = data.match.status !== 'live' && data.match.status !== 'finished';
+  const upcoming = !isInPlay(data.match.status) && !isOver(data.match.status);
   if (upcoming) {
     return (
       <View style={card}>
@@ -88,17 +90,52 @@ export function Players({ data }: { data: MatchExperience }) {
       </View>
     );
   }
+  // Live: per team, batters (runs, balls, 4s, 6s, SR) then bowlers (overs, runs, wickets), like a scorecard; anyone with no figures yet is listed under "Squad".
+  const cm = (x: Player) => (x.currentMatch ?? {}) as Record<string, number | undefined>;
+  const f = (n: number | undefined, d = 0) => (n == null ? '–' : d ? n.toFixed(d) : String(n));
+  const cm2 = (x: Player) => (x.currentMatch ?? {}) as { dismissal?: string | null; maidens?: number; battingOrder?: number; oversDisplay?: string };
+  // One set of column widths for the heading and every row, so the numbers line up and names get the rest of the width.
+  const BAT = [34, 30, 26, 26, 52];
+  const BOWL = [38, 26, 34, 26];
+  const cells = (vals: string[], w: number[], strong?: boolean) => vals.map((v, i) => <Text key={i} style={[strong ? styles.muted : styles.td, { width: w[i], textAlign: 'right', fontSize: sizes.s }, strong && { fontSize: sizes.xs }]}>{v}</Text>);
+  const batting = data.scoreboard?.battingTeamId;
   return (
     <View style={card}>
       <Text style={styles.h}>Players</Text>
       {p.isLoading ? <Loading /> : null}
-      {p.data?.players.map(x => {
-        const m = x.currentMatch;
-        const line = m ? Object.entries(m).filter(([k, v]) => k !== 'status' && typeof v === 'number').map(([k, v]) => `${k.replace(/([A-Z])/g, ' $1').toLowerCase()} ${v}`).join(' · ') : '';
+      {data.match.teams.map(t => {
+        const all = (p.data?.players ?? []).filter(x => x.teamId === t.teamId);
+        // Batting order comes from the server (or its battingOrder numbers); a side with neither keeps the order it was sent in.
+        const status = (x: Player) => x.battingStatus;
+        // "At the crease" means the server's status; without one, an active player counts only on the side that is batting.
+        const at = (x: Player) => (status(x) ? status(x) === 'at_crease' : !!x.isActive && x.teamId === batting);
+        const batted = (x: Player) => (status(x) ? status(x) !== 'yet_to_bat' : cm(x).balls != null);
+        const bats = all.filter(batted).filter(x => cm(x).balls != null || at(x)).sort((x, y) => (cm2(x).battingOrder ?? 99) - (cm2(y).battingOrder ?? 99));
+        const bowls = all.filter(x => cm(x).runsConceded != null);
+        const yet = all.filter(x => status(x) === 'yet_to_bat' && !bowls.includes(x));
+        const rest = all.filter(x => !bats.includes(x) && !bowls.includes(x) && !yet.includes(x));
         return (
-          <View key={x.playerId} style={styles.tr}>
-            <View style={{ flex: 2 }}><Text style={styles.td}>{x.displayName}</Text><Text style={styles.muted}>{name(x.teamId)} · {x.role}{x.isActive ? ' · active' : ''}</Text></View>
-            <Text style={[styles.muted, { flex: 2, textAlign: 'right' }]}>{line}</Text>
+          <View key={t.teamId} style={{ gap: spacing.s }}>
+            <Text style={styles.td}>{t.name}</Text>
+            {bats.length ? <View style={styles.tr}><Text style={[styles.muted, { flex: 1 }]}>Batting</Text>{cells(['R', 'B', '4s', '6s', 'SR'], BAT, true)}</View> : null}
+            {bats.map(x => (
+              <View key={x.playerId} style={styles.tr}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.td} numberOfLines={1}>{x.displayName}{x.isCaptain ? ' (C)' : ''}{at(x) ? ' *' : ''}</Text>
+                  <Text style={styles.muted} numberOfLines={1}>{at(x) ? 'batting' : status(x) === 'out' ? (cm2(x).dismissal || 'out') : status(x) === 'done' ? 'not out' : x.role}</Text>
+                </View>
+                {cells([f(cm(x).runs), f(cm(x).balls), f(cm(x).fours), f(cm(x).sixes), f(cm(x).strikeRate, 2)], BAT)}
+              </View>
+            ))}
+            {bowls.length ? <View style={styles.tr}><Text style={[styles.muted, { flex: 1 }]}>Bowling</Text>{cells(['O', 'M', 'R', 'W'], BOWL, true)}</View> : null}
+            {bowls.map(x => (
+              <View key={x.playerId} style={styles.tr}>
+                <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.td} numberOfLines={1}>{x.displayName}</Text></View>
+                {cells([cm2(x).oversDisplay ?? '–', f(cm2(x).maidens), f(cm(x).runsConceded), f(cm(x).wickets)], BOWL)}
+              </View>
+            ))}
+            {yet.length ? <Text style={styles.muted}>Yet to bat: {yet.map(x => x.displayName).join(' · ')}</Text> : null}
+            {rest.length ? <Text style={styles.muted}>Squad: {rest.map(x => x.displayName).join(' · ')}</Text> : null}
           </View>
         );
       })}
@@ -116,31 +153,47 @@ export function Compare({ data }: { data: MatchExperience }) {
   const who = (id: string) => pl.data?.players.find(x => x.playerId === id)?.displayName ?? id;
   const c = items[Math.min(i, items.length - 1)]!;
   const [a, b] = c.playerIds;
-  const stats = Object.entries(c.statistics);
-  const pairs = stats.filter(([k]) => k.endsWith('Left')).map(([k, v]) => [k.slice(0, -4), v, c.statistics[k.slice(0, -4) + 'Right'] ?? 0] as const);
+  const two = c.playerIds.length >= 2;
+  const title = (x: Comparison) => x.playerIds.length >= 2 ? `${who(x.playerIds[0]!)} v ${who(x.playerIds[1]!)}` : (x.filters?.window ? `${words(x.comparisonType.replace(/_/g, ' '))} · ${x.filters.window}` : words(x.comparisonType.replace(/_/g, ' ')));
+  const all = Object.entries(c.statistics as Record<string, unknown>);
+  // Numbers and text show as pairs or lines; a list of rows (such as over-by-over runs) shows as its own table.
+  const stats = all.filter(([, v]) => typeof v === 'number' || typeof v === 'string') as [string, number | string][];
+  const tables = all.filter(([, v]) => Array.isArray(v)) as [string, Record<string, unknown>[]][];
+  const num = (v: unknown) => (typeof v === 'number' ? v : 0);
+  const pairs = stats.filter(([k]) => k.endsWith('Left')).map(([k, v]) => [k.slice(0, -4), num(v), num((c.statistics as Record<string, unknown>)[k.slice(0, -4) + 'Right'])] as const);
   const rest = stats.filter(([k]) => !k.endsWith('Left') && !k.endsWith('Right'));
   const words = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase();
   return (
     <View style={[card, { borderColor: '#A56BFF' }]}>
       <Text style={styles.h}>Player comparison</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s }}>
-        {items.map((x, n) => <Pressable key={x.comparisonId} accessibilityRole="button" style={[styles.cmpChip, n === i && { backgroundColor: '#7B4DFF', borderColor: '#7B4DFF' }]} onPress={() => setI(n)}><Text style={styles.cmpChipText}>{who(x.playerIds[0]!)} v {who(x.playerIds[1]!)}</Text></Pressable>)}
-      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.s }}>
+        {items.map((x, n) => <Pressable key={x.comparisonId} accessibilityRole="button" style={[styles.cmpChip, n === i && { backgroundColor: '#7B4DFF', borderColor: '#7B4DFF' }]} onPress={() => setI(n)}><Text style={styles.cmpChipText}>{title(x)}</Text></Pressable>)}
+      </ScrollView>
       {pairs.map(([k, l, r]) => {
         const top = Math.max(1, l, r);
         return (
           <View key={k} style={{ gap: 4 }}>
-            <View style={styles.tr}><Text style={styles.muted}>{who(a!)} · {words(k)}</Text><Text style={styles.td}>{l}</Text></View>
+            <View style={styles.tr}><Text style={styles.muted}>{who(a ?? '')} · {words(k)}</Text><Text style={styles.td}>{l}</Text></View>
             <View style={styles.track}><View style={{ width: `${(l / top) * 100}%`, height: 6, borderRadius: 3, backgroundColor: '#7B4DFF' }} /></View>
-            <View style={styles.tr}><Text style={styles.muted}>{who(b!)} · {words(k)}</Text><Text style={styles.td}>{r}</Text></View>
+            <View style={styles.tr}><Text style={styles.muted}>{who(b ?? '')} · {words(k)}</Text><Text style={styles.td}>{r}</Text></View>
             <View style={styles.track}><View style={{ width: `${(r / top) * 100}%`, height: 6, borderRadius: 3, backgroundColor: colors.brand }} /></View>
           </View>
         );
       })}
+      {tables.map(([k, rows]) => (
+        <View key={k} style={{ gap: 4 }}>
+          {rows.map((row, n) => (
+            <View key={n} style={styles.tr}>
+              <Text style={[styles.muted, { flex: 2 }]}>{String(row.label ?? row.team ?? n + 1)}</Text>
+              <Text style={styles.td}>{Object.entries(row).filter(([f, v]) => typeof v === 'number' && f !== 'label').map(([f, v]) => `${v} ${words(f)}`).join(' · ')}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
       {rest.map(([k, v]) => <View key={k} style={styles.tr}><Text style={styles.muted}>{words(k)}</Text><Text style={styles.td}>{v}</Text></View>)}
       {c.sampleWarning ? <Text style={styles.muted}>{c.sampleWarning}</Text> : null}
       <Text style={styles.muted}>History: Cricsheet (cricsheet.org)</Text>
-      <Pressable accessibilityRole="button" style={styles.ask} onPress={() => askAbout(`Compare ${who(a!)} and ${who(b!)}`)}><Text style={styles.askText}>Ask AI about this matchup</Text></Pressable>
+      <Pressable accessibilityRole="button" style={styles.ask} onPress={() => askAbout(two ? `Compare ${who(a!)} and ${who(b!)}` : `Compare ${title(c)}`)}><Text style={styles.askText}>Ask AI about this matchup</Text></Pressable>
     </View>
   );
 }
@@ -175,7 +228,7 @@ export function Stats({ data }: { data: MatchExperience }) {
 export function MyPicks({ data }: { data: MatchExperience }) {
   const exp = useExperience();
   const { signedIn } = useSession();
-  const picks = useQuery({ queryKey: ['predictions', 'match', data.matchId], queryFn: () => api<{ items: Pick[] }>(`/predictions?matchId=${enc(data.matchId)}`), enabled: signedIn && exp.mode === 'predict', retry: false });
+  const picks = useQuery({ queryKey: ['predictions', 'history', data.matchId], queryFn: () => api<{ items: Pick[] }>(`/predictions?matchId=${enc(data.matchId)}`).then(r => ({ ...r, items: (r.items ?? []).filter(p => p.matchId === data.matchId) })), enabled: signedIn && exp.mode === 'predict', retry: false });
   return (
     <View style={card}>
       <Text style={styles.h}>{exp.labels.history}</Text>

@@ -44,7 +44,7 @@ export function useLeaveIfDisabled(...errors: unknown[]) {
   useEffect(() => { if (off) leave(); }, [off]);
 }
 
-export function Screen({ title, children, chips, screenId, fill, center }: {
+export function Screen({ title, children, chips, screenId, fill, center, wide, backTo }: {
   title: string; children: ReactNode;
   /** Play money is in use: say so. A string is the server's own wording. */
   chips?: boolean | string;
@@ -54,6 +54,10 @@ export function Screen({ title, children, chips, screenId, fill, center }: {
   screenId?: string;
   /** On a tablet or other large screen, also put the body in the middle from top to bottom. */
   center?: boolean;
+  /** A full-body screen whose content is held to this width: the header lines up with it. */
+  wide?: number;
+  /** Where Back goes when the screen belongs to a parent (such as a match); otherwise it goes to the previous screen. */
+  backTo?: Href;
 }) {
   const path = usePathname();
   const server = useScreenText(screenId);
@@ -64,13 +68,14 @@ export function Screen({ title, children, chips, screenId, fill, center }: {
   const [floating, setFloating] = useState<ReactNode>(null);
   const middle = center && large && Platform.OS !== 'web';
   const held = large && !fill ? column(center ? 560 : COLUMN) : undefined;
+  const headHeld = held ?? (large && wide ? column(wide) : undefined);
   return (
     <FloatingContext.Provider value={setFloating}>
     <SafeAreaView style={styles.root}>
       {/* Only the pages listed for search engines are offered to them. */}
       <Seo title={pages[path as keyof typeof pages]?.[0] ?? title} description={pages[path as keyof typeof pages]?.[1]} index={path in pages} />
-      <View style={[styles.header, held]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={leave} hitSlop={12}>
+      <View style={[styles.header, headHeld]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={backTo ? () => router.replace(backTo) : leave} hitSlop={12}>
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Text style={styles.title} numberOfLines={1}>{server?.title || title}</Text>
@@ -218,7 +223,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.void },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, padding: spacing.l },
   title: { flex: 1, color: colors.text, fontSize: sizes.xl, ...typography.title },
-  chips: { color: colors.textMuted, textAlign: 'center', paddingVertical: 4, marginBottom: spacing.s, fontSize: sizes.xs },
+  chips: { color: '#FFC857', textAlign: 'center', paddingVertical: 4, marginBottom: spacing.s, fontSize: sizes.s, fontWeight: '600' },
   body: { paddingHorizontal: spacing.l, paddingBottom: spacing.xxxl },
   stack: { gap: spacing.m },
   middle: { flexGrow: 1, justifyContent: 'center' },

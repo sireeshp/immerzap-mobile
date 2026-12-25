@@ -1,43 +1,88 @@
 /** The pick or bet beside the match: the main market as big tiles, other markets under it, then your slip. */
+import { BoostChips, CardBuilder, TailFeed } from './Extras';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { toggleLeg, useSlip } from '@/play/betting';
+import { pickRefusal, setShield, useShieldPref, useSubmitPick } from '@/play/submitPick';
+import { useSession } from '@/state/session';
 import { go } from '@/components/ui';
-import { isPredict, useExperience } from '@/play/betMode';
+import { isPredict, resultWords, useExperience, usePredictSummary } from '@/play/betMode';
 import { useCan } from '@/predict/api';
 import { BetSlip } from '@/play/BetSlip';
 import { useReceipt } from '@/play/quote';
-import { usePicksReceipt } from '@/play/pickReceipt';
+import { useMatchPicks, usePlacedPicks } from '@/play/pickReceipt';
+import { OpenBets } from '@/play/OpenBets';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
-import type { LockOption, Market, MatchExperience } from './api';
+import { isOver, type LockOption, type Market, type MatchExperience } from './api';
 
-function MarketBlock({ market, data, main }: { market: Market; data: MatchExperience; main?: boolean }) {
+/** The server says quick markets are paused (`freshness.quickMarketsPaused`); the same markets also come back suspended. */
+export const quickPausedOf = (d: MatchExperience) => !!d.freshness?.quickMarketsPaused;
+
+function MarketBlock({ market, data, main, startOpen = true }: { market: Market; data: MatchExperience; main?: boolean; startOpen?: boolean }) {
   const exp = useExperience();
+  // Markets below the main one are compact rows that fold open and shut, so a long list stays scannable.
+  const [folded, setFolded] = useState(!main && !startOpen);
   const slip = useSlip();
   const predict = isPredict(exp);
   const tint = predict ? colors.predict : colors.betting;
   const title = data.match.title;
-  const chosen = market.selections.find(s => slip.some(l => l.selectionId === s.selectionId));
+  const placed = usePlacedPicks(data.matchId);
+  const chosen = market.selections.find(s => slip.some(l => l.selectionId === s.selectionId)) ?? market.selections.find(s => placed.some(p => p.selectionId === s.selectionId || (p.market === market.name && p.label === s.label)));
   const lockAt = slip.find(l => l.selectionId === chosen?.selectionId)?.lockAt;
-  const open = data.match.status !== 'finished' && !market.suspended;
+  // A pick whose lock time has passed can no longer change: its tile shows a lock instead of a tick.
+  const heldLocked = !!chosen && placed.some(p => p.selectionId === chosen.selectionId && !!p.lockAt && Date.parse(p.lockAt) <= Date.now());
+  const submit = useSubmitPick();
+  // A refusal is a moment's news (such as a pause after a wicket): it clears itself, and when the market list updates.
+  useEffect(() => {
+    if (!submit.error) return;
+    const t = setTimeout(submit.reset, 6000);
+    return () => clearTimeout(t);
+  }, [submit.error, submit.reset]);
+  useEffect(() => { if (submit.error) submit.reset(); }, [data.revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A delayed feed pauses picking: the server's own freshness says when, so nothing is sent on old numbers.
+  const delayed = !!data.freshness?.stale;
+  // Quick markets (next ball, this over) pause on their own when the feed is older than the server allows.
+  const quickPaused = !!market.flash && quickPausedOf(data);
+  // A pick is final: once a market has one, its tiles are read-only and show what was picked.
+  const readOnly = predict && !!chosen;
+  const open = !isOver(data.match.status) && !market.suspended && !delayed && !quickPaused && !readOnly;
+  const firstOpen = market.lockOptions.find(o => o.available)?.at;
+  const [lockPick, setLockPick] = useState<string | undefined>(undefined);
+  const lockWhen = lockPick && market.lockOptions.some(o => o.at === lockPick && o.available) ? lockPick : firstOpen;
   const pick = (sel: Market['selections'][number], at?: string) =>
     toggleLeg({ selectionId: sel.selectionId, label: sel.label, odds: sel.odds, matchId: data.matchId, match: title, market: market.name, lockAt: at });
   const pickLock = (o: LockOption) => chosen && pick({ ...chosen }, o.at) ;
   return (
-    <View style={[styles.card, main && { borderColor: tint }]}>
-      <View style={styles.head}>
-        <Text style={styles.small}>{main ? (data.match.status === 'finished' ? 'Closed' : 'Closes when the match ends') : market.name}</Text>
-        {predict ? <Text style={[styles.pts, { color: tint }]}>+{exp.rewardPoints} pts</Text> : null}
-      </View>
-      <Text style={styles.title}>{market.event ?? market.name}</Text>
-      {main && market.selections.length === 2 && market.selections.every(x => x.probability != null) ? (
-        <View style={{ gap: 4 }}>
-          <View style={styles.split}>
-            <View style={{ flex: market.selections[0].probability!, backgroundColor: colors.brand }} />
-            <View style={{ flex: market.selections[1].probability!, backgroundColor: colors.live }} />
-          </View>
+    <View style={[styles.card, !main && styles.cardRow, main && { borderColor: tint }]}>
+      {main ? (
+        <>
           <View style={styles.head}>
-            {market.selections.map(x => <Text key={x.selectionId} style={styles.small}>{x.label} {Math.round(x.probability! * 100)}%</Text>)}
+            <Text style={styles.small}>{isOver(data.match.status) ? 'Closed' : 'Closes when the match ends'}</Text>
+            {predict ? <Text style={[styles.pts, { color: tint }]}>+{exp.rewardPoints} pts</Text> : null}
+          </View>
+          <Text style={styles.title}>{market.event ?? market.name}</Text>
+        </>
+      ) : (
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: !folded }} accessibilityLabel={market.name} style={styles.head} onPress={() => setFolded(f => !f)}>
+          <Text style={styles.rowTitle}>{market.name}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
+            {predict ? <Text style={[styles.pts, { color: tint }]}>+{exp.rewardPoints} pts</Text> : null}
+            <MaterialIcons name={folded ? 'expand-more' : 'expand-less'} size={22} color={colors.textMuted} />
+          </View>
+        </Pressable>
+      )}
+      {folded ? null : <>
+      {predict && market.lockOptions.filter(o => o.available).length > 1 ? (
+        <View style={{ gap: 4 }}>
+          <Text style={styles.small}>Lock time</Text>
+          <View style={styles.tiles}>
+            {market.lockOptions.map(o => (
+              <Pressable key={o.at} disabled={!o.available} accessibilityRole="button" accessibilityState={{ selected: lockWhen === o.at }} style={[styles.lock, lockWhen === o.at && { borderColor: tint, backgroundColor: `${tint}22` }, !o.available && { opacity: 0.4 }]} onPress={() => setLockPick(o.at)}>
+                <Text style={styles.lockText}>{o.text}</Text>
+                {!o.available ? <Text style={styles.small}>Passed</Text> : null}
+              </Pressable>
+            ))}
           </View>
         </View>
       ) : null}
@@ -48,68 +93,144 @@ function MarketBlock({ market, data, main }: { market: Market; data: MatchExperi
             <Pressable
               key={sel.selectionId} disabled={!open} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !open }}
               accessibilityLabel={`${sel.label}${exp.showOdds ? `, odds ${sel.odds}` : ''}`}
-              style={[styles.tile, on && { borderColor: tint, backgroundColor: `${tint}22`, borderWidth: 2 }, !open && { opacity: 0.5 }]}
-              onPress={() => pick(sel, market.lockOptions.find(o => o.available)?.at)}
+              style={[styles.tile, !main && styles.tileRow, submit.pending && submit.pendingId === sel.selectionId && { opacity: 0.6 }, on && { borderColor: tint, backgroundColor: `${tint}22`, borderWidth: 2 }, !open && !(readOnly && on) && { opacity: 0.5 }]}
+              onPress={() => (predict ? submit.send({ selectionId: sel.selectionId, matchId: data.matchId, lockAt: lockWhen }) : pick(sel, firstOpen))}
             >
-              <Text style={styles.tileLabel}>{sel.label}</Text>
-              {exp.showOdds ? <Text style={styles.odds}>{sel.odds.toFixed(2)}</Text> : null}
-              {on ? <View style={[styles.check, { backgroundColor: tint }]}><MaterialIcons name="check" size={14} color={predict ? colors.text : colors.textInverse} /></View> : null}
+              <Text style={[styles.tileLabel, !main && { fontSize: sizes.s, paddingRight: 0, flexShrink: 1 }]}>{sel.label}</Text>
+              {exp.showOdds ? <Text style={[styles.odds, !main && { fontSize: sizes.m, color: colors.betting }]}>{sel.odds.toFixed(2)}</Text> : null}
+              {on ? <View style={[styles.check, { backgroundColor: tint }]}><MaterialIcons name={heldLocked || readOnly ? 'lock' : 'check'} size={14} color={predict ? colors.text : colors.textInverse} /></View> : null}
             </Pressable>
           );
         })}
       </View>
-      {predict && chosen && market.lockOptions.length ? (
-        <>
-          <Text style={styles.small}>Lock time</Text>
-          <View style={styles.tiles}>
-            {market.lockOptions.map(o => (
-              <Pressable key={o.at} disabled={!o.available} style={[styles.lock, lockAt === o.at && { borderColor: tint, backgroundColor: `${tint}22` }, !o.available && { opacity: 0.4 }]} onPress={() => pickLock(o)} accessibilityRole="button">
-                <Text style={styles.lockText}>{o.text}</Text>
-                {!o.available ? <Text style={styles.small}>Passed</Text> : null}
-              </Pressable>
-            ))}
-          </View>
-        </>
-      ) : null}
+      {!readOnly && submit.error && submit.pendingId && market.selections.some(x => x.selectionId === submit.pendingId) ? <Text style={styles.err}>{pickRefusal(submit.error)}</Text> : null}
+      </>}
     </View>
   );
 }
 
-export function PickRail({ data }: { data: MatchExperience }) {
+/** `between` sits under the main pick and above the other markets, so a long market list does not push it off screen. */
+export function PickRail({ data, between }: { data: MatchExperience; between?: React.ReactNode }) {
   const [main, ...rest] = data.markets;
+  // Markets the server marks as fast-changing (every ball or over) sit together under their own heading.
+  // A market with a single answer is not a choice (the server has dropped the other side), so it is not offered.
+  const playable = (m: Market) => m.selections.length >= 2;
+  const flash = rest.filter(m => m.flash && playable(m));
+  const others = rest.filter(m => !m.flash && playable(m));
   const slipLegs = useSlip();
   const slipReceipt = useReceipt();
-  const slipPicks = usePicksReceipt();
+  const placed = usePlacedPicks(data.matchId);
+  const slipPicks = placed.length > 0;
   const slip = slipLegs.length > 0 || !!slipReceipt || !!slipPicks;
-  const create = useCan('createPrediction');
+  const exp = useExperience();
+  const { signedIn } = useSession();
+  const summary = usePredictSummary(signedIn && isPredict(exp)).data;
+  const shield = useShieldPref();
+  const history = useMatchPicks(data.matchId);
+  const [view, setView] = useState<'open' | 'picked'>('open');
+  const [more, setMore] = useState(false);
   if (!main) return null;
+  const predict = isPredict(exp);
+  // A market is "picked" once one of its answers is in the person's open picks.
+  const picked = (m: Market) => placed.some(p => m.selections.some(s => s.selectionId === p.selectionId || (p.market === m.name && p.label === s.label)));
+  const all = [main, ...rest];
+  const pickedMarkets = all.filter(picked);
+  // The Picked tab lists every pick on this match, including ones whose market has since moved on or been decided.
+  const total = Math.max(history.length, pickedMarkets.length);
+  const tab = total || slip ? view : 'open';
+  const open = tab === 'open';
+  // Live (flash) markets come first; the main market and the rest follow, and anything already picked moves to its own tab.
+  const flashOpen = flash.filter(m => !picked(m));
+  const mainOpen = !picked(main) && playable(main);
+  const othersOpen = others.filter(m => !picked(m));
+  const flashName = predict ? 'Flash Predict' : 'Flash bets';
   return (
     <View style={{ gap: spacing.m }}>
-      <MarketBlock market={main} data={data} main />
-      {slip ? <BetSlip simulated={!data.experience.money} /> : null}
-      {create && !slipPicks ? (
-        <Pressable accessibilityRole="button" style={styles.create} onPress={() => go(`/predict/create?matchId=${encodeURIComponent(data.matchId)}`)}>
-          <Text style={styles.createText}>Create prediction</Text>
+      {predict && data.freshness?.stale ? <Text style={styles.notice}>The feed is delayed, so picks are paused until it catches up.</Text> : null}
+      {predict && signedIn && summary?.shields ? (
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: shield }} style={[styles.create, shield && { borderColor: colors.predict, backgroundColor: `${colors.predict}22` }]} onPress={() => setShield(!shield)}>
+          <Text style={styles.createText}>{shield ? 'Shield on for your next pick' : `Use a shield on your next pick (${summary.shields} left)`}</Text>
         </Pressable>
       ) : null}
-      {rest.map(m => <MarketBlock key={m.marketKey} market={m} data={data} />)}
+      {total || slip ? (
+        <View style={styles.switch}>
+          {([['open', predict ? 'To predict' : 'To bet on'], ['picked', `Picked (${total})`]] as const).map(([id, label]) => (
+            <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} style={[styles.switchItem, tab === id && { backgroundColor: `${colors.predict}33`, borderColor: colors.predict }]} onPress={() => setView(id)}>
+              <Text style={styles.switchText}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {open ? (
+        <>
+          {flashOpen.length ? <Text style={styles.section}>{flashName}</Text> : null}
+          {flashOpen.length && quickPausedOf(data) ? <Text style={styles.notice}>Quick {predict ? 'picks' : 'bets'} are paused while the live feed catches up.</Text> : null}
+          {flashOpen.map(m => <MarketBlock key={m.marketKey} market={m} data={data} startOpen />)}
+          {mainOpen ? <MarketBlock market={main} data={data} main /> : null}
+          {between}
+          {othersOpen.length ? (
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: more }} style={styles.create} onPress={() => setMore(v => !v)}>
+              <Text style={styles.createText}>{more ? 'Hide more markets' : `More markets (${othersOpen.length})`}</Text>
+            </Pressable>
+          ) : null}
+          {more ? othersOpen.map((m, i) => <MarketBlock key={m.marketKey} market={m} data={data} startOpen={i < 3} />) : null}
+          {!flashOpen.length && !mainOpen && !othersOpen.length ? <Text style={styles.notice}>You have picked every open market. See them under Picked.</Text> : null}
+        </>
+      ) : (
+        <>
+          {predict ? history.map(p => (
+            <View key={p.pickId} style={styles.pickRow}>
+              <MaterialIcons name={p.result === 'pending' ? 'lock' : p.result === 'correct' ? 'check-circle' : 'cancel'} size={20} color={p.result === 'correct' ? '#31C48D' : p.result === 'pending' ? colors.predict : colors.live} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.pickLabel}>{p.label}</Text>
+                <Text style={styles.small}>{p.market}</Text>
+                <BoostChips pick={p} matchId={data.matchId} />
+              </View>
+              <Text style={[styles.small, { textAlign: 'right' }]}>{resultWords(exp.labels, p.result)}{p.result !== 'pending' && p.pointsEarned ? ` ${p.pointsEarned > 0 ? '+' : '−'}${Math.abs(p.pointsEarned)}` : ''}</Text>
+            </View>
+          )) : pickedMarkets.map(m => <MarketBlock key={m.marketKey} market={m} data={data} main={m === main} />)}
+          {/* The picked markets above already show each answer and its lock, so Predict adds only a link to the full list; cash keeps its slip and open bets. */}
+          {predict ? (
+            <>
+              <CardBuilder picks={history} matchId={data.matchId} />
+              <Pressable accessibilityRole="button" style={styles.create} onPress={() => go('/betting/bets')}><Text style={styles.createText}>View my picks</Text></Pressable>
+            </>
+          ) : (
+            <>
+              {slip ? <BetSlip simulated={!data.experience.money} matchId={data.matchId} /> : null}
+              <OpenBets data={data} />
+            </>
+          )}
+        </>
+      )}
+      <TailFeed matchId={data.matchId} on={predict && signedIn && !isOver(data.match.status)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.l, gap: spacing.m },
+  cardRow: { padding: spacing.m, gap: spacing.s },
+  rowTitle: { color: colors.text, fontSize: sizes.m, fontWeight: '800', flex: 1 },
+  tileRow: { flexBasis: 110, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.s, gap: spacing.s },
+  pickRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, padding: spacing.m, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  pickLabel: { color: colors.text, fontSize: sizes.m, fontWeight: '800' },
+  switch: { flexDirection: 'row', gap: spacing.s },
+  switchItem: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: colors.border },
+  switchText: { color: colors.text, fontSize: sizes.s, fontWeight: '800' },
+  section: { color: colors.text, fontSize: sizes.l, fontWeight: '800', marginTop: spacing.s },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   small: { color: colors.textMuted, fontSize: sizes.xs },
   pts: { fontSize: sizes.xs, ...typography.mono, backgroundColor: `${colors.predict}22`, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden' },
   title: { color: colors.text, fontSize: sizes.xl, fontWeight: '800' },
-  split: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
   tile: { flexGrow: 1, flexBasis: 120, minHeight: 64, justifyContent: 'center', gap: 4, padding: spacing.m, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.ink },
   tileLabel: { color: colors.text, fontSize: sizes.m, fontWeight: '700', paddingRight: 22 },
   odds: { color: colors.text, fontSize: sizes.xl, ...typography.mono },
   check: { position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   lock: { flexGrow: 1, flexBasis: 140, padding: spacing.m, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.ink, gap: 2 },
+  err: { color: colors.warning, fontSize: sizes.s },
+  notice: { color: colors.warning, fontSize: sizes.s, padding: spacing.m, borderRadius: radius.md, borderWidth: 1, borderColor: colors.warning, backgroundColor: `${colors.warning}14` },
   create: { minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderHi, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   createText: { color: colors.text, fontSize: sizes.m, fontWeight: '700' },
   lockText: { color: colors.text, fontSize: sizes.s, fontWeight: '700' },

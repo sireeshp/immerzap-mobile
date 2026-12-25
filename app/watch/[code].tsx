@@ -9,7 +9,7 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useContentDetail } from '@/api/client';
-import { go, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
+import { go, leave, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { PlayerFlat } from '@/player/PlayerFlat';
 import { useTimeUp } from '@/api/access';
@@ -139,7 +139,7 @@ export default function PartyScreen() {
 
   async function leave() {
     if (me) await watch.leave(code, me).catch(() => undefined);
-    router.back();
+    leave();
   }
 
   async function send() {

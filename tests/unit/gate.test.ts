@@ -30,13 +30,13 @@ describe('feature gate', () => {
 describe('server menu', () => {
   it('opens the app\'s screen when it has one, else the generic one', () => {
     expect(pathForScreen('screen_friends')).toBe('/social/friends');
-    expect(pathForScreen('screen_cowatch')).toBe('/screen/screen_cowatch');
+    expect(pathForScreen('screen_gifts')).toBe('/screen/screen_gifts');
   });
   it('does not offer a form it cannot draw', () => {
     const form = { screenId: 'screen_language', layout: 'form', modules: [{ type: 'language_list', dataUrl: '/content/locales' }] };
-    const list = { screenId: 'screen_cowatch', layout: 'list', modules: [{ type: 'session_list', dataUrl: '/cowatch' }] };
+    const list = { screenId: 'screen_gifts', layout: 'list', modules: [{ type: 'session_list', dataUrl: '/cowatch' }] };
     expect(canOpen('screen_language', form)).toBe(false);
-    expect(canOpen('screen_cowatch', list)).toBe(true);
+    expect(canOpen('screen_gifts', list)).toBe(true);
     expect(canOpen('screen_unknown')).toBe(false);
   });
 });

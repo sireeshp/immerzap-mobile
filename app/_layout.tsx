@@ -24,6 +24,7 @@ import { refreshAccount, renewSignIn } from '@/auth/signIn';
 import { Live } from '@/social/Live';
 import { RouteGate } from '@/api/gate';
 import { Toasts } from '@/api/toast';
+import { AlertHost } from '@/web/AlertHost';
 import { UserStream } from '@/api/userStream';
 import { recoverPurchases } from '@/purchases/store';
 import { offerGuestWatched } from '@/watch/local';
@@ -119,6 +120,7 @@ export default function RootLayout() {
           <RouteGate />
           <UserStream />
           <Toasts />
+          {isWeb ? <AlertHost /> : null}
           <ShotDriver />
           {isWeb ? <TopNav /> : null}
           {running ? <Stack

@@ -12,6 +12,7 @@ import { useReceipt } from '@/play/quote';
 import { usePicksReceipt } from '@/play/pickReceipt';
 import { BetSlip } from '@/play/BetSlip';
 import { ServerPanels } from '@/predict/Panels';
+import { useCan } from '@/predict/api';
 import { useSlip } from '@/play/betting';
 import { useSession } from '@/state/session';
 import { useRoomy } from '@/theme/roomy';
@@ -54,6 +55,7 @@ export function BetHub({ modules, notice, panels }: { modules: ContainerModule[]
   const receipt = useReceipt();
   const locked = usePicksReceipt();
   const chosen = legs.length > 0 || !!receipt || !!locked;
+  const create = useCan('createPrediction');
   const list = (
     <View style={{ flex: 1, gap: spacing.xl }}>
       {modules.filter(m => m.moduleType === 'BettingGrid' || m.items?.some(i => i.contentType === 'betting.event')).map(m => (
@@ -74,6 +76,7 @@ export function BetHub({ modules, notice, panels }: { modules: ContainerModule[]
     <View style={{ paddingHorizontal: gutter, gap: spacing.l }}>
       <View style={styles.bar}>
         {notice || isPredict(exp) ? <Text style={styles.notice}>{isPredict(exp) ? POINTS_NOTICE : notice}</Text> : <View style={{ flex: 1 }} />}
+        {create ? <Pressable accessibilityRole="button" style={[styles.button, styles.create]} onPress={() => go('/predict/create')}><Text style={styles.buttonText}>Create a challenge</Text></Pressable> : null}
         <Pressable accessibilityRole="button" style={styles.button} onPress={() => go('/betting/bets')}><Text style={styles.buttonText}>{exp.labels.history}</Text></Pressable>
         <Wallet />
       </View>
@@ -98,6 +101,7 @@ const styles = StyleSheet.create({
   notice: { flex: 1, color: colors.textMuted, fontSize: sizes.s },
   button: { borderWidth: 1, borderColor: colors.borderHi, borderRadius: radius.md, paddingHorizontal: spacing.l, paddingVertical: spacing.s + 2, backgroundColor: colors.surface },
   buttonText: { color: colors.text, fontSize: sizes.s, fontWeight: '700' },
+  create: { borderColor: colors.brand, backgroundColor: `${colors.brand}1A` },
   pill: { borderWidth: 1, borderColor: colors.borderHi, borderRadius: radius.md, paddingHorizontal: spacing.l, paddingVertical: spacing.s + 2, backgroundColor: colors.surface },
   pillText: { color: colors.text, fontSize: sizes.s, ...typography.mono },
   section: { color: colors.text, fontSize: sizes.l, fontWeight: '800' },

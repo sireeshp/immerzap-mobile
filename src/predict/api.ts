@@ -14,6 +14,7 @@ export interface Community {
   predictionId: string; creatorId?: string; creatorName?: string; matchId?: string; question: string; options: Option[]; status: string;
   visibility?: string; moderationStatus?: string; participantCount?: number; reward?: { type: string; value: number };
   myOptionId?: string | null; answer?: { optionId: string }; share?: { deepLink?: string };
+  templateId?: string; parameters?: Record<string, unknown>;
 }
 export interface Leader { rank: number; userId: string; displayName: string; avatarUrl?: string | null; points: number; correctPicks?: number; streak?: number; isCurrentUser?: boolean }
 export interface Board { title?: string; scope?: string; period?: string; endsAt?: string; items: Leader[]; me?: Leader | null }
@@ -30,7 +31,7 @@ export interface Friend { userId: string; displayName: string; avatarUrl?: strin
 export interface Social { friends: Friend[]; items: Challenge[] }
 export interface Sentiment { revealed: boolean; totalParticipants: number; friendsParticipating?: number; distribution?: Option[]; visibility?: string }
 export interface Template {
-  templateId: string; title: string; questionPattern: string; requiresPlayer?: boolean; requiresThreshold?: boolean; requiresTeam?: boolean; thresholdChoices?: number[];
+  templateId: string; title: string; questionPattern: string; requiresPlayer?: boolean; requiresThreshold?: boolean; requiresTeam?: boolean; thresholdChoices?: number[]; thresholdChoicesBySide?: { home?: number[]; away?: number[] };
 }
 export interface Templates { sport: string; templates: Template[]; visibilityOptions: string[]; freeTextEnabled?: boolean; moderationRequired?: boolean }
 
@@ -68,7 +69,8 @@ export const useWalletQuery = () => {
 export const useSocial = (matchId: string, on: boolean) => useSigned<Social>(['social', matchId], `/predictions/matches/${enc(matchId)}/social`, on && !!matchId && !matchId.startsWith('['));
 export const useSentiment = (matchId: string, predictionId: string, on: boolean) =>
   useSigned<Sentiment>(['sentiment', matchId, predictionId], `/predictions/matches/${enc(matchId)}/sentiment?predictionId=${enc(predictionId)}`, on);
-export const useTemplates = (sport: string) => useSigned<Templates>(['templates', sport], `/predictions/templates?sport=${enc(sport)}`, !!sport);
+// With a match, the server leaves out what is already running there for this person.
+export const useTemplates = (sport: string, matchId?: string) => useSigned<Templates>(['templates', sport, matchId ?? ''], `/predictions/templates?sport=${enc(sport)}${matchId ? `&matchId=${enc(matchId)}` : ''}`, !!sport);
 
 export const answerCommunity = (id: string, optionId: string) => api<unknown>(`/predictions/community/${enc(id)}/answer`, { body: { optionId } });
 export const acceptChallenge = (id: string, optionId: string) => api<unknown>(`/predictions/challenges/${enc(id)}/accept`, { body: { optionId } });

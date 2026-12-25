@@ -42,7 +42,7 @@ function Picks() {
           <Text style={styles.small}>A shield protects a missed pick from costing you.</Text>
         </View>
       ) : null}
-      {create ? <Button label="CREATE PREDICTION" onPress={() => go('/predict/create')} /> : null}
+      {create ? <Button label="CREATE A CHALLENGE" onPress={() => go('/predict/create')} /> : null}
     </View>
   );
   const list = (
@@ -128,7 +128,7 @@ export default function BetsScreen() {
   const { gutter } = useRoomy();
   if (isPredict(exp)) {
     return (
-      <Screen title={exp.labels.history} fill>
+      <Screen title={exp.labels.history} fill wide={1100}>
         <ScrollView contentContainerStyle={{ padding: gutter, paddingBottom: 80, maxWidth: 1100, width: '100%', alignSelf: 'center', gap: spacing.m }}>
           <SignedIn why={`Sign in to see ${exp.labels.history.toLowerCase()}.`}><Picks /></SignedIn>
         </ScrollView>

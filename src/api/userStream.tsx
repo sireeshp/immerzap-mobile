@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { useFeatureOn } from '@/api/gate';
 import { useExperience } from '@/play/betMode';
 import { useSession } from '@/state/session';
+import { api } from './http';
 import { openStream, type SseEvent } from './sse';
 import { showToast } from './toast';
 
@@ -15,19 +16,22 @@ interface Envelope { eventId?: string; eventType?: string; sequence?: number; pa
 const KEYS: Record<string, string[][]> = {
   'bet.accepted': [['betting']], 'bet.settled': [['betting']], 'bet.refunded': [['betting']], 'bet.rejected': [['betting']],
   'wallet.updated': [['betting']], 'reward.credited': [['betting'], ['predictions']],
-  'prediction.settled': [['predictions'], ['betting']], 'badge.unlocked': [['predictions']], 'shield.upgraded': [['predictions']],
+  'prediction.settled': [['predictions'], ['betting']], 'match.wrapup': [['predictions']], 'invite.joined': [['invites'], ['predictions']], 'badge.unlocked': [['predictions']], 'shield.upgraded': [['predictions']],
   'challenge.received': [['predictions']], 'challenge.accepted': [['predictions']], 'challenge.expired': [['predictions']],
   'leaderboard.updated': [['predictions']], 'eligibility.changed': [['betting'], ['access']], 'approval.updated': [['approvals']],
 };
 
-const points = (r?: { value?: number }) => (r?.value ? ` +${r.value} pts` : '');
+/** A reward line with its sign: a wrong pick now costs points (a negative value, status "deducted"). */
+const points = (r?: { value?: number }) => (r?.value ? ` ${r.value > 0 ? '+' : '−'}${Math.abs(r.value)} pts` : '');
 
 /** What to say about an event, and where tapping it goes; null for the ones that only refresh. */
 export function sayEvent(type: string, p: Record<string, any> = {}): { text: string; to?: string; tone: 'good' | 'bad' | 'info' } | null {
   switch (type) {
     case 'prediction.settled':
       return p.result === 'correct' ? { text: `Correct!${points(p.reward)}`, to: '/betting/bets', tone: 'good' }
-        : p.result === 'void' ? { text: 'A pick was voided', to: '/betting/bets', tone: 'info' } : { text: 'Not this time', to: '/betting/bets', tone: 'bad' };
+        : p.result === 'void' ? { text: 'A pick was voided', to: '/betting/bets', tone: 'info' } : { text: `Not this time${points(p.reward)}`, to: '/betting/bets', tone: 'bad' };
+    case 'match.wrapup': return { text: `Match wrap-up: ${Number(p.pointsNet) > 0 ? '+' : ''}${p.pointsNet ?? 0} pts${p.rank ? `, #${p.rank} of ${p.players}` : ''}`, to: p.matchId ? `/match/${encodeURIComponent(p.matchId)}` : '/betting/bets', tone: Number(p.pointsNet) >= 0 ? 'good' : 'info' };
+    case 'invite.joined': return { text: `${p.name ?? 'A friend'} joined${p.points ? `: +${p.points} pts` : ''}`, to: '/invite', tone: 'good' };
     case 'bet.settled': return { text: p.result === 'won' || p.status === 'won' ? 'You won a bet' : 'A bet was settled', to: '/betting/bets', tone: p.result === 'won' || p.status === 'won' ? 'good' : 'info' };
     case 'bet.refunded': return { text: 'A bet was refunded', to: '/betting/bets', tone: 'info' };
     case 'bet.rejected': return { text: p.message ?? 'A bet was not accepted', to: '/betting/bets', tone: 'bad' };
@@ -61,7 +65,33 @@ export function UserStream() {
   useEffect(() => {
     if (!live) return;
     const seen = new Set<string>();
-    return openStream(exp.contractEndpoints?.userStream ?? '/betting/me/stream', { onEvent: e => { handleUserEvent(client, e, seen); } });
+    let lastSeq = 0;
+    let poll: ReturnType<typeof setInterval> | undefined;
+    const apply = (e: SseEvent) => { const env = handleUserEvent(client, e, seen); if (env?.sequence && env.sequence > lastSeq) lastSeq = env.sequence; };
+    const stop = openStream(exp.contractEndpoints?.userStream ?? '/betting/me/stream', { onEvent: apply });
+    // A safety net under the stream: anything it has not delivered yet is fetched from the catch-up list and shown the same way (events already seen are skipped).
+    // The first pass only learns where the history ends (no toasts): what happened before this page opened is not news, so a refresh does not replay it.
+    let primed = false;
+    const catchUp = async () => {
+      const quiet = !primed;
+      try {
+        // {events:[envelope…]}, oldest first, up to 100 a call: ask again from the last sequence while a full page comes back.
+        for (let page = 0; page < (quiet ? 30 : 5); page++) {
+          const r = await api<{ events?: Envelope[] } | Envelope[]>(`/betting/me/events?after=${lastSeq}`);
+          const list = (Array.isArray(r) ? r : r?.events ?? []) as Envelope[];
+          const before = lastSeq;
+          for (const env of list) {
+            if (quiet) { if (env?.eventId) seen.add(env.eventId); if (env?.sequence && env.sequence > lastSeq) lastSeq = env.sequence; }
+            else if (env?.eventType) apply({ event: env.eventType, data: JSON.stringify(env) });
+          }
+          if (list.length < 100 || lastSeq === before) break;
+        }
+        primed = true;
+      } catch { /* the stream is the main line; this is only a net under it */ }
+    };
+    void catchUp();
+    poll = setInterval(catchUp, 20_000);
+    return () => { clearInterval(poll); stop(); };
   }, [live, client, exp.contractEndpoints?.userStream]);
   return null;
 }

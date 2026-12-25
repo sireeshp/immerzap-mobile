@@ -66,7 +66,9 @@ export function BettingCard({ item }: { item: ContentItem }) {
   if (!betting) return null;
   const predict = isPredict(exp);
   const tint = predict ? colors.predict : colors.betting;
-  const choices = betting.enabled === false ? [] : firstMarket(betting.markets);
+  // One answer is not a choice (the server has dropped the other side), so such a market is not offered.
+  const offered = betting.enabled === false ? [] : firstMarket(betting.markets);
+  const choices = offered.length >= 2 ? offered : [];
   const line = statusLine(betting);
   const live = betting.status === 'live';
   const open = betting.status !== 'finished';

@@ -17,7 +17,7 @@ export default [
     async run(t) {
       const { b } = t;
       const email = `uat.${Date.now()}@example.com`;
-      await t.step('Open Sign in', async () => { await b.go('/sign-in'); await b.see('Create an account'); });
+      await t.step('Open Sign in', async () => { await b.go('/sign-in?via=email'); await b.see('Create an account'); });
       await t.step('Choose Create an account', async () => { await b.tapWords('Create an account'); await b.see('Date of birth'); });
       await t.step('Fill in the form', async () => {
         await b.type('Name', 'UAT Tester'); await b.type('Email', email);
@@ -39,7 +39,7 @@ export default [
       const u = await t.api.newUser();
       await t.step('Start signed in', async () => { await b.go('/'); await b.setSession(u.session); await b.go('/account'); await b.see('SIGN OUT'); });
       await t.step('Sign out', async () => { await b.tap('SIGN OUT'); await b.see('You are browsing as a guest'); });
-      await t.step('Open Sign in', async () => { await b.go('/sign-in'); await b.see('Create an account'); });
+      await t.step('Open Sign in', async () => { await b.go('/sign-in?via=email'); await b.see('Create an account'); });
       await t.step('Sign in with email and password', async () => {
         await b.type('Email', u.email); await b.type('Password', u.password); await b.tap('Sign in');
         await b.waitFor(goneFrom(b, '/sign-in'), 'leaving Sign in');
@@ -52,7 +52,7 @@ export default [
     async run(t) {
       const { b } = t;
       const u = await t.api.newUser();
-      await t.step('Open Sign in', async () => { await b.go('/sign-in'); await b.see('Create an account'); });
+      await t.step('Open Sign in', async () => { await b.go('/sign-in?via=email'); await b.see('Create an account'); });
       await t.step('Try a wrong password', async () => { await b.type('Email', u.email); await b.type('Password', 'not-the-password'); await b.tap('Sign in'); await b.sleep(1500); });
       await t.step('Still on Sign in, with a message', async () => {
         if (!(await b.path()).startsWith('/sign-in')) throw new Error('Left Sign in with a wrong password');

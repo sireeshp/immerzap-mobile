@@ -1,8 +1,9 @@
 /** Make a question about a match from the server's templates (or a free-text poll), choose who sees it, and send it. */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { api } from '@/api/http';
 import { Button, Chip, go, Loading, Muted, Problem, Screen, Wrap } from '@/components/ui';
 import { newKey } from '@/play/quote';
 import { useMatchExperience, useResource, type Player } from '@/match/api';
@@ -20,7 +21,7 @@ export default function CreatePrediction() {
   const client = useQueryClient();
   const match = useMatchExperience(matchId);
   const m = match.data;
-  const templates = useTemplates(m?.match.sport ?? '');
+  const templates = useTemplates(m?.match.sport ?? '', matchId);
   const players = useResource<{ players: Player[] }>(m?.resources.players, 'players', m?.revision);
   const [free, setFree] = useState(false);
   const [text, setText] = useState('');
@@ -36,6 +37,14 @@ export default function CreatePrediction() {
   const wide = width >= 1000;
   const key = useState(() => newKey('pred'))[0];
   const t = templates.data?.templates.find(x => x.templateId === templateId);
+  // Challenges already running on this match (the ones this person can see): the same question is never made twice.
+  const running = useQuery({ queryKey: ['predictions', 'community', 'dupes', matchId], queryFn: () => api<{ items: Community[] }>(`/predictions/community?matchId=${encodeURIComponent(matchId)}`), enabled: !!matchId, retry: false });
+  const live = (running.data?.items ?? []).filter(x => x.status === 'open');
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const sameParams = (a?: Record<string, unknown>, b?: Record<string, unknown>) => ['playerId', 'teamId', 'threshold'].every(k => (a?.[k] ?? null) === (b?.[k] ?? null));
+  // A template matches by its id when the server reports it; the question text is the fallback (and the only test for a typed poll).
+  const dupOf = (id: string, text: string, params: Record<string, unknown>) =>
+    live.find(x => (x.templateId ? x.templateId === id && sameParams(x.parameters, params) : false) || (!!text && !text.includes('…') && norm(x.question) === norm(text)));
   const ready = free ? text.trim().length > 3
     : !!t && (!t.requiresPlayer || !!playerId) && (!t.requiresTeam || !!teamId) && (!t.requiresThreshold || threshold != null);
   const needsPeople = visibility === 'private_invite' || visibility === 'friends';
@@ -51,6 +60,8 @@ export default function CreatePrediction() {
     .replace('{player}', players.data?.players.find(p => p.playerId === playerId)?.displayName ?? '…')
     .replace('{team}', m?.match.teams.find(x => x.teamId === teamId)?.name ?? '…')
     .replace('{threshold}', threshold != null ? String(threshold) : '…') : '';
+  const params = { ...(playerId ? { playerId } : {}), ...(teamId ? { teamId } : {}), ...(threshold != null ? { threshold } : {}) };
+  const duplicate = free ? (text.trim().length > 3 ? dupOf('free_text', text.trim(), {}) : undefined) : t && ready ? dupOf(t.templateId, question, params) : undefined;
   const friends = social.data?.friends ?? [];
   const toggle = (p: Person) => setInvited(x => (x.some(y => y.userId === p.userId) ? x.filter(y => y.userId !== p.userId) : [...x, p]));
   const preview = (
@@ -68,13 +79,13 @@ export default function CreatePrediction() {
     </Box>
   );
   return (
-    <Screen title="Create a prediction" fill>
+    <Screen title="Create a challenge" fill wide={1100} backTo={matchId ? (`/match/${encodeURIComponent(matchId)}` as Href) : undefined}>
       <ScrollView contentContainerStyle={{ padding: gutter, gap: 12, paddingBottom: 80, maxWidth: 1100, width: '100%', alignSelf: 'center' }}>
         <SignedIn what="this">
           {match.isLoading || templates.isLoading ? <Loading /> : null}
           <Problem error={match.error ?? templates.error} />
           {!matchId ? (
-            <Box><Text style={styles.h}>Pick a match first</Text><Muted>Predictions are made about a match. Open one, then choose Create prediction.</Muted><Button label="CHOOSE A MATCH" onPress={() => go('/bet')} /></Box>
+            <Box><Text style={styles.h}>Pick a match first</Text><Muted>Predictions are made about a match. Open one, then choose Create a challenge.</Muted><Button label="CHOOSE A MATCH" onPress={() => go('/bet')} /></Box>
           ) : made ? (
             <Box hot>
               <Text style={{ color: colors.text, fontSize: sizes.l, fontWeight: '800' }}>{made.moderationStatus === 'pending' ? 'Sent for review' : 'Your prediction is live'}</Text>
@@ -104,12 +115,16 @@ export default function CreatePrediction() {
                       <>
                         <Box>
                           <Text style={styles.h}>Choose a match event</Text>
-                          {templates.data?.templates.map(x => (
-                            <Pressable key={x.templateId} accessibilityRole="button" accessibilityState={{ selected: templateId === x.templateId }} style={[styles.option, templateId === x.templateId && { borderColor: colors.predict, backgroundColor: `${colors.predict}22` }]} onPress={() => { setTemplateId(x.templateId); setThreshold(undefined); }}>
-                              <Text style={styles.optTitle}>{x.title}</Text>
-                              <Text style={styles.optSub}>{x.questionPattern}</Text>
-                            </Pressable>
-                          ))}
+                          {templates.data?.templates.map(x => {
+                            // A template with nothing to fill in can only run once per match.
+                            const taken = !x.requiresPlayer && !x.requiresTeam && !x.requiresThreshold && !!dupOf(x.templateId, x.questionPattern, {});
+                            return (
+                              <Pressable key={x.templateId} disabled={taken} accessibilityRole="button" accessibilityState={{ selected: templateId === x.templateId, disabled: taken }} style={[styles.option, templateId === x.templateId && { borderColor: colors.predict, backgroundColor: `${colors.predict}22` }, taken && { opacity: 0.5 }]} onPress={() => { setTemplateId(x.templateId); setThreshold(undefined); }}>
+                                <Text style={styles.optTitle}>{x.title}</Text>
+                                <Text style={styles.optSub}>{taken ? 'Already running on this match' : x.questionPattern}</Text>
+                              </Pressable>
+                            );
+                          })}
                         </Box>
                         {t?.requiresPlayer ? (
                           <Box><Text style={styles.h}>Which player?</Text><Wrap>{players.data?.players.map(p => <Chip key={p.playerId} label={p.displayName} on={playerId === p.playerId} onPress={() => setPlayerId(p.playerId)} />)}</Wrap></Box>
@@ -118,13 +133,14 @@ export default function CreatePrediction() {
                           <Box><Text style={styles.h}>Which team?</Text><Wrap>{m?.match.teams.map(x => <Chip key={x.teamId} label={x.name} on={teamId === x.teamId} onPress={() => setTeamId(x.teamId)} />)}</Wrap></Box>
                         ) : null}
                         {t?.requiresThreshold ? (
-                          <Box><Text style={styles.h}>How many?</Text><Wrap>{(t.thresholdChoices ?? []).map(n => <Chip key={n} label={String(n)} on={threshold === n} onPress={() => setThreshold(n)} />)}</Wrap></Box>
+                          <Box><Text style={styles.h}>How many?</Text><Wrap>{(((t.requiresTeam && t.thresholdChoicesBySide && m?.match.teams.find(x => x.teamId === teamId)?.side === 'away') ? t.thresholdChoicesBySide.away : (t.requiresTeam && t.thresholdChoicesBySide && teamId) ? t.thresholdChoicesBySide.home : undefined) ?? t.thresholdChoices ?? []).map(n => <Chip key={n} label={String(n)} on={threshold === n} onPress={() => setThreshold(n)} />)}</Wrap></Box>
                         ) : null}
                       </>
                     )}
+                    {duplicate ? <Text style={styles.dup}>A challenge like this is already running on this match, so another is not needed. Answer the one that is open, or change this one.</Text> : null}
                     <View style={styles.actions}>
                       <Button secondary label="CANCEL" onPress={() => go(`/match/${encodeURIComponent(matchId)}`)} />
-                      <Button label="CONTINUE TO INVITE FRIENDS" disabled={!ready} onPress={() => setStep(2)} />
+                      <Button label="CONTINUE TO INVITE FRIENDS" disabled={!ready || !!duplicate} onPress={() => setStep(2)} />
                     </View>
                   </>
                 ) : (
@@ -147,12 +163,14 @@ export default function CreatePrediction() {
                           );
                         })}
                         <PeoplePicker label="Find someone else" picked={invited.map(p => p.userId)} onPick={toggle} />
+                        {/* A friend who has no account yet: invite them to Immerzap and the match. */}
+                        <Button secondary label="INVITE BY EMAIL OR PHONE" onPress={() => go(`/invite?kind=match&target=${encodeURIComponent(matchId ?? '')}`)} />
                       </Box>
                     ) : null}
                     <Problem error={send.error} />
                     <View style={styles.actions}>
                       <Button secondary label="BACK" onPress={() => setStep(1)} />
-                      <Button label="PUBLISH PREDICTION" busy={send.isPending} disabled={!ready} onPress={() => send.mutate()} />
+                      <Button label="PUBLISH PREDICTION" busy={send.isPending} disabled={!ready || !!duplicate} onPress={() => send.mutate()} />
                     </View>
                   </>
                 )}
@@ -170,6 +188,7 @@ export default function CreatePrediction() {
 }
 
 const styles = StyleSheet.create({
+  dup: { color: '#FFC857', fontSize: sizes.s },
   step: { color: colors.textMuted, fontSize: sizes.s },
   h: { color: colors.text, fontSize: sizes.l, fontWeight: '800' },
   tag: { color: colors.predict, fontSize: sizes.xs, fontWeight: '800', letterSpacing: 0.8 },

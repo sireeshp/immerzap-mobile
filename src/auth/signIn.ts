@@ -4,6 +4,8 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { api } from '@/api/http';
 import { queryClient } from '@/api/queryClient';
+import { redeemCreator, savedCreator } from '@/share/api';
+import { forgetInvite, savedInvite } from './invite';
 import { endLocalSession, forgetResponses, getSession, startSession, updateTokens, updateUser, type User } from '@/state/session';
 
 interface AuthResponse { token: string; userToken?: string; user: User }
@@ -12,7 +14,22 @@ const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, string | und
 export const googleAvailable =
   !!extra.googleWebClientId && (Platform.OS === 'android' || (Platform.OS === 'ios' && !!extra.googleIosClientId));
 
-const finish = async (path: string, body: object) => startSession(await api<AuthResponse>(path, { body }));
+/**
+ * Sign-ins and sign-ups carry the code of whoever invited this person, once; the server pays them when it counts.
+ * Apple and Google sign-ins take no code: the code is claimed right after, which the server allows once, within a week of joining.
+ */
+const finish = async (path: string, body: object, social = false) => {
+  const inviteCode = await savedInvite();
+  const creatorCode = await savedCreator();
+  const r = await api<AuthResponse>(path, { body: { ...body, ...(inviteCode && !social ? { inviteCode } : {}), ...(creatorCode && !social ? { creatorCode } : {}) } });
+  await startSession(r);
+  // A creator's code from the link that brought this person: the first one sticks.
+  redeemCreator().catch(() => undefined);
+  if (inviteCode) {
+    if (social) await api('/invites/claim', { body: { code: inviteCode } }).catch(() => undefined);
+    await forgetInvite();
+  }
+};
 
 export const signInWithPassword = (email: string, password: string, code?: string, method?: string) =>
   finish('/auth/signin', { email: email.trim(), password, ...(code ? { code } : {}), ...(code && method ? { method } : {}) });
@@ -48,7 +65,7 @@ export async function appleToken(): Promise<string> {
   return credential.identityToken;
 }
 
-export const signInWithApple = async () => finish('/auth/apple', { id_token: await appleToken() });
+export const signInWithApple = async () => finish('/auth/apple', { id_token: await appleToken() }, true);
 
 /** Null if the person closed Google's sheet. */
 export async function googleToken(): Promise<string | null> {
@@ -64,7 +81,7 @@ export async function googleToken(): Promise<string | null> {
 
 export async function signInWithGoogle(): Promise<void> {
   const token = await googleToken();
-  if (token) await finish('/auth/google', { id_token: token });
+  if (token) await finish('/auth/google', { id_token: token }, true);
 }
 
 /** Sign in with a 6-digit code sent to an email address or phone. */

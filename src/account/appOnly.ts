@@ -11,6 +11,9 @@ export interface AppOnlyEntry {
 }
 
 export const APP_ONLY: AppOnlyEntry[] = [
+  { icon: 'person-add', title: 'Invite friends', detail: 'Earn points when they join', path: '/invite', signedIn: true },
+  { icon: 'payments', title: 'Creator earnings', detail: 'Your code, fans and payouts', path: '/creator/earnings', signedIn: true },
+  { icon: 'groups', title: 'Watch-along rooms', detail: 'Join a creator by code', path: '/fanroom/join', signedIn: true },
   { icon: 'face', title: 'Profile picture', path: '/account/avatar', signedIn: true },
   { icon: 'lock', title: 'Sign-in security', detail: 'Second step and recovery codes', path: '/account/security', signedIn: true },
   { icon: 'alternate-email', title: 'Email and phone', path: '/account/details', signedIn: true },
@@ -25,6 +28,9 @@ export const APP_ONLY: AppOnlyEntry[] = [
   { icon: 'emoji-events', title: 'Leaderboard', path: '/predict/leaderboard', signedIn: true },
   { icon: 'military-tech', title: 'Badges and shields', path: '/predict/achievements', signedIn: true },
   { icon: 'sports-kabaddi', title: 'Friend challenges', path: '/predict/challenges', signedIn: true },
+  { icon: 'explore', title: 'Explore all features', path: '/explore' },
+  { icon: 'hourglass-top', title: 'Time capsules', detail: 'Seal a take, open it when it comes true', path: '/capsules', signedIn: true },
+  { icon: 'sports-soccer', title: 'Market picks', detail: 'Football, basketball and esports', path: '/market-picks', signedIn: true },
   { icon: 'forum', title: 'Community predictions', path: '/predict/community', signedIn: true },
   { icon: 'receipt-long', title: 'My bets', path: '/betting/bets', signedIn: true },
   { icon: 'health-and-safety', title: 'Responsible play', detail: 'Limits, reality check and breaks', path: '/betting/responsible', signedIn: true },

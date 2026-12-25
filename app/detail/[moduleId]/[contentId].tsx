@@ -20,7 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useContentDetail } from '@/api/client';
 import { useGate } from '@/api/gate';
 import { Engagement } from '@/components/Engagement';
-import { go, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
+import { go, leave, requireSignIn, useLeaveIfDisabled } from '@/components/ui';
 import { DownloadButton } from '@/downloads/DownloadButton';
 import { ReplayButton } from '@/downloads/ReplayButton';
 import { useTimeUp } from '@/api/access';
@@ -139,7 +139,7 @@ function TopBar({ item }: { item?: ContentItem }) {
         style={styles.iconButton}
         onPress={() => {
           Haptics.selectionAsync().catch(() => undefined);
-          router.back();
+          leave();
         }}
       >
         <MaterialIcons name="close" size={24} color={colors.text} />

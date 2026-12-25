@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/api/http';
-import { Body, Chip, Heading, Loading, Muted, Problem, Screen, useLeaveIfDisabled, Wrap } from '@/components/ui';
+import { Body, Chip, go, Heading, Loading, Muted, Problem, Screen, useLeaveIfDisabled, Wrap } from '@/components/ui';
 import { scoreLine, toggleLeg, useSlip, type Match } from '@/play/betting';
 import { BetSlip } from '@/play/BetSlip';
 import { useFollow } from '@/play/follow';
@@ -10,6 +10,7 @@ import { useLiveScore } from '@/play/liveScore';
 import { useExperience } from '@/play/betMode';
 import { useSession } from '@/state/session';
 import { PlaySafe } from '@/play/PlaySafe';
+import { useCan } from '@/predict/api';
 
 export default function MatchScreen() {
   const { matchId } = useLocalSearchParams<{ matchId: string }>();
@@ -25,6 +26,7 @@ export default function MatchScreen() {
   const { signedIn } = useSession();
   const live = useLiveScore(m);
   const follow = useFollow(m?.matchId, m?.following);
+  const create = useCan('createPrediction');
 
   return (
     <Screen title={m ? `${m.home} v ${m.away}` : 'Match'} chips={m?.simulated}>
@@ -58,6 +60,7 @@ export default function MatchScreen() {
           ))}
         </>
       ) : null}
+      {m && create ? <Chip label="Create a challenge for this match" onPress={() => go(`/predict/create?matchId=${encodeURIComponent(m.matchId)}`)} /> : null}
       <BetSlip simulated={m?.simulated} />
       <PlaySafe />
     </Screen>

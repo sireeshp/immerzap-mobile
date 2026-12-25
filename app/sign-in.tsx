@@ -1,6 +1,7 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import { ApiError } from '@/api/http';
 import {
   googleAvailable, resetPassword, sendMagicLink, signInWithApple, signInWithCode, signInWithGoogle, signInWithLink,
@@ -11,10 +12,11 @@ import { Chip, Field, leave, Muted, Problem, Screen, Wrap } from '@/components/u
 import { getSession, useSession } from '@/state/session';
 import { interestsDue } from '@/state/welcome';
 import { radius } from '@/theme/tokens';
+import { dialFor, savedInvite, toE164, useInviter } from '@/auth/invite';
 
 export default function SignInScreen() {
   const { signedIn } = useSession();
-  const { next } = useLocalSearchParams<{ next?: string }>();
+  const { next, via } = useLocalSearchParams<{ next?: string; via?: string }>();
   // A link from an email opens a page that needs an account: after signing in, go on to that page.
   const back = () => (next && next.startsWith('/') && !next.startsWith('//') ? router.replace(next as Href) : leave());
   const [email, setEmail] = useState('');
@@ -26,7 +28,14 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const [apple, setApple] = useState(false);
-  const [mode, setMode] = useState<'in' | 'up' | 'forgot' | 'reset' | 'code' | 'link'>('in');
+  // A phone number is how people sign in: one step makes the account the first time and signs in after.
+  const [mode, setMode] = useState<'phone' | 'in' | 'up' | 'forgot' | 'reset' | 'code' | 'link'>(via === 'email' ? 'in' : 'phone');
+  const [dial, setDial] = useState(() => dialFor(Intl.DateTimeFormat().resolvedOptions().locale.split('-')[1]));
+  const [national, setNational] = useState('');
+  const [ref, setRef] = useState<string | null>(null);
+  useEffect(() => { savedInvite().then(setRef).catch(() => undefined); }, []);
+  const inviter = useInviter(ref).data;
+  const number = toE164(dial, national);
   const [target, setTarget] = useState('');
   const [challenge, setChallenge] = useState('');
   const [sent, setSent] = useState(false);
@@ -88,6 +97,44 @@ export default function SignInScreen() {
     <Field label="New password (at least 8 characters)" value={password} onChangeText={setPassword} secureTextEntry textContentType="newPassword" autoComplete="new-password" />
   );
 
+  if (mode === 'phone') {
+    const again = () => run(async () => { setChallenge((await startCode(number!)).challengeId); setCode(''); });
+    return (
+      <Screen title="Sign in or join" center>
+        <AuthBox>
+          <Muted>Enter your mobile number. We text you a code. New here? That makes your account.</Muted>
+          {ref ? <Muted>{inviter?.inviterName ? `${inviter.inviterName} invited you.` : 'A friend invited you.'}{inviter?.welcomePoints ? ` Join now and you start with ${inviter.welcomePoints} points.` : ' You both earn points once you join.'}</Muted> : null}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ width: 92 }}><Field label="Code" value={dial} onChangeText={t => { setDial(`+${t.replace(/[^\d]/g, '').slice(0, 4)}`); setChallenge(''); }} keyboardType="phone-pad" autoComplete="tel-country-code" /></View>
+            <View style={{ flex: 1 }}><Field label="Mobile number" value={national} onChangeText={t => { setNational(t.replace(/[^\d\s-]/g, '').slice(0, 15)); setChallenge(''); }} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" /></View>
+          </View>
+          {challenge ? (
+            <Field label={`6-digit code sent to ${dial} ${national}`} value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="sms-otp" autoFocus />
+          ) : null}
+          <Problem error={error} />
+          {challenge ? (
+            <>
+              <Primary label="Continue" busy={busy} disabled={code.length !== 6} onPress={() => run(() => signInWithCode(challenge, code))} />
+              <TextLink label="Send a new code" onPress={again} />
+            </>
+          ) : <Primary label="Send me a code" busy={busy} disabled={!number} onPress={again} />}
+          <Divider label="or" />
+          {apple ? (
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+              cornerRadius={radius.md} style={{ height: 48 }} onPress={() => run(signInWithApple)} />
+          ) : null}
+          {googleAvailable ? <Option icon="account-circle" label="Continue with Google" disabled={busy} onPress={() => run(signInWithGoogle)} /> : null}
+          <Pair>
+            <Option icon="mail" label="Use email and password" onPress={() => switchTo('in')} />
+            <Option icon="link" label="Email me a link" onPress={() => switchTo('link')} />
+          </Pair>
+        </AuthBox>
+      </Screen>
+    );
+  }
+
   if (mode === 'up') {
     return (
       <Screen title="Create account" center>
@@ -123,7 +170,7 @@ export default function SignInScreen() {
             <Primary label="Send me a code" busy={busy} disabled={!target.trim()}
               onPress={() => run(async () => { setChallenge((await startCode(target)).challengeId); setCode(''); })} />
           )}
-          <TextLink label="Back to sign in" onPress={() => switchTo('in')} />
+          <TextLink label="Back to sign in" onPress={() => switchTo('phone')} />
         </AuthBox>
       </Screen>
     );
@@ -147,7 +194,7 @@ export default function SignInScreen() {
               <TextLink label="Email me another link" onPress={() => run(async () => { await sendMagicLink(email); setSent(true); })} />
             </>
           ) : <Primary label="Email me a link" busy={busy} disabled={!email} onPress={() => run(async () => { await sendMagicLink(email); setSent(true); })} />}
-          <TextLink label="Back to sign in" onPress={() => switchTo('in')} />
+          <TextLink label="Back to sign in" onPress={() => switchTo('phone')} />
         </AuthBox>
       </Screen>
     );
@@ -174,7 +221,7 @@ export default function SignInScreen() {
                 onPress={() => run(() => resetPassword(link, password))} />
             </>
           )}
-          <TextLink label="Back to sign in" onPress={() => switchTo('in')} />
+          <TextLink label="Back to sign in" onPress={() => switchTo('phone')} />
         </AuthBox>
       </Screen>
     );
@@ -225,6 +272,7 @@ export default function SignInScreen() {
           <Option icon="link" label="Email me a link" onPress={() => switchTo('link')} />
         </Pair>
         <TextLink lead="New to Immerzap?" label="Create an account" onPress={() => switchTo('up')} />
+        <TextLink label="Use my mobile number instead" onPress={() => switchTo('phone')} />
       </AuthBox>
     </Screen>
   );

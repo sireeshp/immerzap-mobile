@@ -67,7 +67,7 @@ export default [
         if (/Something went wrong|undefined|\[object/i.test(text)) throw new Error('A raw error is on screen');
       });
       await t.step('Signing in again with the password works and comes back', async () => {
-        await b.go('/sign-in'); await b.type('Email', u.email); await b.type('Password', u.password); await b.tap('Sign in');
+        await b.go('/sign-in?via=email'); await b.type('Email', u.email); await b.type('Password', u.password); await b.tap('Sign in');
         await b.waitFor(async () => !(await b.path()).startsWith('/sign-in'), 'leaving Sign in', 15000);
       });
     },

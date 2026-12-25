@@ -5,12 +5,15 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { api } from '@/api/http';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
 import { ChartView } from './Charts';
+import { showTab } from './Tabs';
 import { useResource, type Chart, type Chat, type Insights, type MatchExperience } from './api';
 
 /** Other parts of the screen ("Ask AI about this matchup") hand a question to the conversation here. */
 let wanted: { text: string; n: number } | null = null;
 const listeners = new Set<() => void>();
-export const askAbout = (text: string) => { wanted = { text, n: (wanted?.n ?? 0) + 1 }; listeners.forEach(l => l()); };
+// A question is sent once, by whichever Ask AI is on screen when it arrives (the tab may open only after the button is pressed).
+let consumed = 0;
+export const askAbout = (text: string) => { wanted = { text, n: (wanted?.n ?? 0) + 1 }; showTab('ai'); listeners.forEach(l => l()); };
 const useWanted = () => useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l); }; }, () => wanted, () => wanted);
 
 type Turn = { id: number; q: string; a?: Chat; error?: string };
@@ -35,8 +38,7 @@ export function AskAi({ data }: { data: MatchExperience }) {
     ask.mutate({ id, question });
   };
   const w = useWanted();
-  const seen = useRef(0);
-  useEffect(() => { if (w && w.n !== seen.current) { seen.current = w.n; send(w.text); } });
+  useEffect(() => { if (w && w.n > consumed) { consumed = w.n; send(w.text); } });
 
   const last = turns[turns.length - 1]?.a;
   const chips = last?.followUpQuestions ?? insights.data?.suggestedQuestions?.map(x => x.text) ?? [];

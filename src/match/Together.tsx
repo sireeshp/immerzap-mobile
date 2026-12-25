@@ -1,0 +1,97 @@
+/** "Play together" on a match: rooms, streams, challenges and the four buttons, exactly as the server lists them (GET /sports/matches/{id}/together). A module the server leaves out is not drawn. */
+import { useQuery } from '@tanstack/react-query';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { api } from '@/api/http';
+import { canOpen, pathForScreen } from '@/api/menu';
+import { useScreens } from '@/api/screens';
+import { go, Heading, Muted, requireSignIn } from '@/components/ui';
+import { useCan } from '@/predict/api';
+import { makeLink, shareLink } from '@/share/api';
+import { useSession } from '@/state/session';
+import { colors, radius, sizes, spacing } from '@/theme/tokens';
+
+export interface TogetherAction {
+  type: 'Call' | 'OpenScreen' | 'OpenEmbed';
+  method?: string; route?: string; body?: Record<string, unknown>; fill?: string[];
+  screenId?: string; embed?: { playerUrl?: string; url?: string };
+}
+export interface TogetherItem {
+  contentId: string; contentType: string;
+  info?: { title?: string; subtitle?: string; streamedBy?: string; badgeColor?: string; viewers?: number; members?: number };
+  action?: TogetherAction;
+}
+export interface TogetherModule { moduleId: string; moduleType: string; title?: string; items: TogetherItem[] }
+
+export const useTogether = (matchId: string, on = true) =>
+  useQuery({ queryKey: ['together', matchId], enabled: on && !!matchId, staleTime: 30_000, queryFn: () => api<{ modules: TogetherModule[] }>(`/sports/matches/${encodeURIComponent(matchId)}/together`) });
+
+/** Where an item leads. The four match buttons take the app's own forms, which ask for what the server's `fill` lists. */
+export async function openTogether(matchId: string, it: TogetherItem, signedIn: boolean): Promise<void> {
+  const a = it.action;
+  const m = encodeURIComponent(matchId);
+  switch (it.contentType) {
+    case 'action.invite': return requireSignIn(signedIn) ? go(`/invite?kind=match&target=${m}`) : undefined;
+    case 'action.create_room': return requireSignIn(signedIn) ? go(`/fanroom/new?matchId=${m}`) : undefined;
+    case 'action.create_challenge': return requireSignIn(signedIn) ? go(`/predict/create?matchId=${m}`) : undefined;
+    case 'action.share': { await shareLink(await makeLink('match', matchId)); return; }
+    case 'room.fan': return go(`/fanroom/${encodeURIComponent(it.contentId)}`);
+    case 'challenge.match': return go('/predict/community');
+  }
+  if (!a) return;
+  if (a.type === 'OpenEmbed') { const u = a.embed?.playerUrl ?? a.embed?.url; if (u) await Linking.openURL(u); return; }
+  if (a.type === 'OpenScreen') return go(a.screenId ? pathForScreen(a.screenId) : (a.route ?? '/'));
+  if (a.type === 'Call' && !a.fill?.length && a.route) {
+    if (!requireSignIn(signedIn)) return;
+    await api(a.route, { method: (a.method ?? 'POST') as 'POST', body: a.body });
+  }
+}
+
+const sub = (i: TogetherItem) => i.info?.streamedBy ? `Streamed by ${i.info.streamedBy}` : i.info?.subtitle;
+
+export function Together({ matchId, over }: { matchId: string; over?: boolean }) {
+  const q = useTogether(matchId);
+  const { signedIn } = useSession();
+  const canChallenge = useCan('createPrediction');
+  const screens = useScreens().data ?? [];
+  // A feature link to a screen the app cannot draw (or one already on this page) is left out, not drawn dead.
+  const inline = new Set(['screen_parallel', 'screen_scenarios', 'screen_analysis_depth']);
+  const openable = (i: TogetherItem) => i.contentType !== 'feature.link' || (!!i.action?.screenId && !inline.has(i.action.screenId) && canOpen(i.action.screenId, screens.find(x => x.screenId === i.action!.screenId)));
+  const run = (it: TogetherItem) => openTogether(matchId, it, signedIn).catch(() => undefined);
+  // A finished match has nothing left to join or host; only the share button stays.
+  const modules = (q.data?.modules ?? [])
+    .map(m => ({ ...m, items: m.items.filter(i => (!over || i.contentType === 'action.share') && openable(i) && (i.contentType !== 'action.create_challenge' || canChallenge)) }))
+    .filter(m => m.items.length);
+  if (!modules.length) return null;
+  return (
+    <View testID="together" style={{ gap: spacing.s, marginBottom: spacing.m }}>
+      {modules.map(m => m.items.every(i => i.contentType.startsWith('action.')) ? (
+        <View key={m.moduleId} style={styles.row}>
+          {m.items.map((i, n) => (
+            <Pressable key={i.contentId} accessibilityRole="button" accessibilityLabel={i.info?.title} style={[styles.btn, n === 0 && styles.main]} onPress={() => run(i)}>
+              <Text style={styles.btnText}>{i.info?.title}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <View key={m.moduleId} style={{ gap: spacing.xs }}>
+          <Heading>{m.title ?? m.moduleId.replace(/_/g, ' ')}</Heading>
+          {m.items.map(i => (
+            <Pressable key={i.contentId} accessibilityRole="button" style={styles.card} onPress={() => run(i)}>
+              <Text style={styles.cardTitle} numberOfLines={1}>{i.info?.title}</Text>
+              {sub(i) ? <Muted>{sub(i)}</Muted> : null}
+            </Pressable>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s, justifyContent: 'flex-end' },
+  btn: { minHeight: 44, paddingHorizontal: spacing.l, borderRadius: radius.pill, backgroundColor: colors.surfaceHi, alignItems: 'center', justifyContent: 'center' },
+  main: { backgroundColor: colors.predict },
+  btnText: { color: colors.text, fontSize: sizes.m, fontWeight: '800' },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.m, gap: 2 },
+  cardTitle: { color: colors.text, fontSize: sizes.m, fontWeight: '700' },
+});

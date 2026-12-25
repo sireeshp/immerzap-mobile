@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
-import type { MatchExperience, Team } from './api';
+import { isOver, type MatchExperience, type Team } from './api';
+import { atCrease } from './crease';
 
 function Crest({ team }: { team: Team }) {
   return <View style={[styles.crest, { borderColor: team.color ?? colors.border }]}><Text style={[styles.crestText, { color: team.color ?? colors.text }]}>{team.shortName}</Text></View>;
@@ -31,13 +32,18 @@ export function Scoreboard({ data }: { data: MatchExperience }) {
   const { match, scoreboard: s } = data;
   const home = match.teams.find(t => t.side === 'home');
   const away = match.teams.find(t => t.side === 'away');
+  const over = isOver(match.status);
   const chase = s?.runs != null;
   const batting = match.teams.find(t => t.teamId === s?.battingTeamId);
   const other = match.teams.find(t => t.teamId !== s?.battingTeamId);
   const first = s?.firstInnings;
+  const live = atCrease(data);
+  const teamName = (id?: string) => match.teams.find(t => t.teamId === id)?.shortName ?? '';
+  // Chasing only when the feed says it is the second innings or gives a target: never guessed from having a first-innings score.
+  const chasing = (s?.innings ?? 0) >= 2 || !!s?.target;
   const score = (s as { score?: { home: number; away: number }; clock?: string } | undefined);
-  const boxes = chase ? [
-    s?.runsRequired != null ? ['Need', `${s.runsRequired} off ${s.ballsRemaining}`] : null,
+  const boxes = chase && !over ? [
+    s?.runsRequired != null ? ['Need', `${s.runsRequired}`, `off ${s.ballsRemaining} balls`] : null,
     s?.requiredRunRate != null ? ['Required rate', s.requiredRunRate.toFixed(2)] : null,
     s?.currentRunRate != null ? ['Current rate', s.currentRunRate.toFixed(2)] : null,
     s?.partnership ? ['Partnership', `${s.partnership.runs} off ${s.partnership.balls}`] : null,
@@ -45,7 +51,7 @@ export function Scoreboard({ data }: { data: MatchExperience }) {
   return (
     <View style={styles.card}>
       <View style={styles.top}>
-        <Text style={styles.tag}>LIVE SCOREBOARD</Text>
+        <Text style={styles.tag}>{over ? 'FULL TIME' : 'LIVE SCOREBOARD'}</Text>
         {data.freshness ? <Text style={[styles.fresh, data.freshness.stale && { color: colors.warning }]}>{data.freshness.label} · {data.freshness.source}</Text> : null}
       </View>
       {match.status === 'upcoming' || match.status === 'scheduled' || (match.startsInSeconds ?? 0) > 0 && match.status !== 'live' ? (
@@ -61,16 +67,25 @@ export function Scoreboard({ data }: { data: MatchExperience }) {
           <Countdown seconds={match.startsInSeconds ?? 0} />
         </View>
       ) : chase && batting && other ? (
-        <View style={styles.sides}>
-          <View style={styles.side}>
-            <Text style={styles.sideTag}>{other.shortName} · {first ? 'INNINGS 1' : 'DONE'}</Text>
-            {first ? <><Text style={styles.big}>{first.runs}/{first.wickets}</Text><Text style={styles.sub}>{first.legalBalls / 6} ov</Text></> : null}
+        <View style={{ gap: spacing.s }}>
+          <View style={[styles.hero, { borderColor: batting.color ?? colors.brand }]}>
+            <View style={styles.heroHead}>
+              <Crest team={batting} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.name2}>{batting.name}</Text>
+                <Text style={styles.sideTag}>{over ? 'INNINGS COMPLETE' : chasing ? 'BATTING · CHASING' : s!.innings ? `BATTING · INNINGS ${s!.innings}` : 'BATTING'}</Text>
+              </View>
+              {s!.target ? <View style={{ alignItems: 'flex-end' }}><Text style={styles.sideTag}>TARGET</Text><Text style={styles.boxValue}>{s!.target}</Text></View> : null}
+            </View>
+            <Text style={styles.huge}>{s!.runs}/{s!.wickets}</Text>
+            <Text style={styles.sub}>{s!.oversDisplay} overs</Text>
           </View>
-          <View style={[styles.side, { borderColor: batting.color ?? colors.brand }]}>
-            <Text style={styles.sideTag}>{batting.shortName} · CHASING</Text>
-            <Text style={styles.big}>{s!.runs}/{s!.wickets}</Text>
-            <Text style={styles.sub}>{s!.oversDisplay} ov{s!.target ? ` · target ${s!.target}` : ''}</Text>
-          </View>
+          {first && chasing ? (
+            <View style={styles.prev}>
+              <Text style={styles.sideTag}>{other.name.toUpperCase()} · INNINGS 1</Text>
+              <Text style={styles.prevScore}>{first.runs}/{first.wickets} <Text style={styles.sub}>({Math.floor(first.legalBalls / 6)}.{first.legalBalls % 6} ov)</Text></Text>
+            </View>
+          ) : null}
         </View>
       ) : home && away ? (
         <View style={styles.teams}>
@@ -82,11 +97,33 @@ export function Scoreboard({ data }: { data: MatchExperience }) {
           <View style={styles.team}><Crest team={away} /><Text style={styles.name}>{away.name}</Text></View>
         </View>
       ) : null}
-      {s?.summary ? <Text style={styles.summary}>{s.summary}</Text> : null}
-      {boxes.length ? (
-        <View style={styles.boxes}>{boxes.map(([k, v]) => <View key={k} style={styles.box}><Text style={styles.boxLabel}>{k}</Text><Text style={styles.boxValue}>{v}</Text></View>)}</View>
+      {s?.summary ? <Text style={[styles.summary, over && styles.result]}>{s.summary}</Text> : null}
+      {live.batters.length || live.bowler ? (
+        <View style={styles.now}>
+          <View style={styles.nowCol}>
+            <Text style={styles.nowHead}>{teamName(live.bowlingTeamId ?? other?.teamId)} bowling</Text>
+            {live.bowler ? (
+              <View style={styles.nowRow}>
+                <Text style={styles.nowName}>{live.bowler.displayName}</Text>
+                <Text style={styles.nowFig}>{live.bowler.currentMatch?.wickets ?? 0}/{live.bowler.currentMatch?.runsConceded ?? 0} ({live.bowler.currentMatch?.oversDisplay ?? '0.0'})</Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.nowCol}>
+            <Text style={styles.nowHead}>{teamName(live.battingTeamId ?? batting?.teamId)} batting</Text>
+            {live.batters.map(b => (
+              <View key={b.playerId} style={styles.nowRow}>
+                <Text style={[styles.nowName, b.isStriker && { color: '#00E0C7' }]}>{b.isStriker ? '● ' : ''}{b.displayName}</Text>
+                <Text style={[styles.nowFig, b.isStriker && { color: '#00E0C7' }]}>{b.currentMatch?.runs ?? 0}* ({b.currentMatch?.balls ?? 0})</Text>
+              </View>
+            ))}
+          </View>
+        </View>
       ) : null}
-      {s?.lastSixBalls?.length ? (
+      {boxes.length ? (
+        <View style={styles.boxes}>{boxes.map(([k, v, sub]) => <View key={k} style={styles.box}><Text style={styles.boxLabel}>{k}</Text><Text style={styles.boxValue}>{v}</Text>{sub ? <Text style={styles.boxSub}>{sub}</Text> : null}</View>)}</View>
+      ) : null}
+      {!over && s?.lastSixBalls?.length ? (
         <View style={styles.balls}><Text style={styles.sub}>This over</Text>{s.lastSixBalls.map((b, i) => <Ball key={i} v={b} />)}<View style={styles.next} /></View>
       ) : null}
     </View>
@@ -106,6 +143,19 @@ const styles = StyleSheet.create({
   sub: { color: colors.textMuted, fontSize: sizes.s, ...typography.mono },
   big: { color: colors.text, fontSize: 32, ...typography.mono },
   summary: { color: colors.textMuted, fontSize: sizes.s },
+  result: { color: colors.text, fontSize: sizes.l, fontWeight: '800' },
+  hero: { gap: 4, padding: spacing.l, borderRadius: radius.md, borderWidth: 1.5, backgroundColor: colors.ink },
+  heroHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
+  name2: { color: colors.text, fontSize: sizes.l, fontWeight: '800' },
+  huge: { color: colors.text, fontSize: 48, ...typography.mono },
+  prev: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.m, paddingVertical: spacing.s, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border },
+  prevScore: { color: colors.text, fontSize: sizes.m, ...typography.mono },
+  now: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.l, paddingTop: spacing.s, borderTopWidth: 1, borderTopColor: colors.border },
+  nowCol: { flex: 1, gap: 3, minWidth: 0 },
+  nowRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.s },
+  nowName: { flexShrink: 1, color: colors.text, fontSize: sizes.s, fontWeight: '600' },
+  nowFig: { flexShrink: 0, color: colors.text, fontSize: sizes.s, ...typography.mono },
+  nowHead: { color: colors.textMuted, fontSize: sizes.xs, fontWeight: '700' },
   sides: { flexDirection: 'row', gap: spacing.m },
   side: { flex: 1, gap: 2, padding: spacing.m, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.ink },
   sideTag: { color: colors.textMuted, fontSize: sizes.xs, fontWeight: '700', letterSpacing: 0.5 },
@@ -114,6 +164,7 @@ const styles = StyleSheet.create({
   tickL: { color: colors.textMuted, fontSize: 10, letterSpacing: 0.6 },
   boxes: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
   box: { flexGrow: 1, flexBasis: 100, backgroundColor: colors.void, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.m, gap: 2 },
+  boxSub: { color: colors.textMuted, fontSize: sizes.xs, ...typography.mono },
   boxLabel: { color: colors.textMuted, fontSize: sizes.xs },
   boxValue: { color: colors.text, fontSize: sizes.l, ...typography.mono },
   balls: { flexDirection: 'row', alignItems: 'center', gap: spacing.s, flexWrap: 'wrap' },

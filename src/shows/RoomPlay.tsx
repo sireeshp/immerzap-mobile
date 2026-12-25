@@ -6,7 +6,7 @@ import { useGate } from '@/api/gate';
 import { api } from '@/api/http';
 import { useChannel } from '@/api/realtime';
 import { allowLandscape, GameBoard, LockableScroll, Tabs } from '@/components/layout';
-import { Body, Button, Card, Chip, Field, go, Heading, Loading, money, Muted, Problem, useLeaveIfDisabled, Wrap } from '@/components/ui';
+import { Body, Button, Card, Chip, Field, go, Heading, leave, Loading, money, Muted, Problem, useLeaveIfDisabled, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { CreditsFor } from '@/components/Credits';
 import { CHIPS_NOTICE } from '@/play/chips';
@@ -121,7 +121,7 @@ function Show({ nightId }: { nightId: string }) {
 }
 
 /** Sends someone a notification with this room's code. */
-function Invite({ roomId }: { roomId: string }) {
+function Invite({ roomId, code }: { roomId: string; code: string }) {
   const [sent, setSent] = useState<string[]>([]);
   const send = useMutation({
     mutationFn: (userId: string) => api<{ invited: string[] }>(`/game-shows/rooms/${enc(roomId)}/invite`, { body: { userIds: [userId] } }),
@@ -132,6 +132,8 @@ function Invite({ roomId }: { roomId: string }) {
       <PeoplePicker label="Invite someone" picked={sent} onPick={p => send.mutate(p.userId)} />
       {sent.length ? <Muted>Invite sent.</Muted> : null}
       <Problem error={send.error} />
+      {/* Someone with no account yet: the server texts or emails them a link into this room. */}
+      <Button secondary label="INVITE BY EMAIL OR PHONE" onPress={() => go(`/invite?kind=game&target=${enc(code)}`)} />
     </>
   );
 }
@@ -308,14 +310,14 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
         id: 'people', title: 'People', content: (
           <>
             {room.players.map(p => <Muted key={p.userId}>{p.name}{p.userId === me ? ' (you)' : ''}{p.ai || p.bot ? ' · AI' : ''}{room.teams?.[p.userId] ? ` · team ${room.teams[p.userId]}` : ''}</Muted>)}
-            {inRoom && room.status !== 'finished' ? <Invite roomId={room.roomId} /> : null}
+            {inRoom && room.status !== 'finished' ? <Invite roomId={room.roomId} code={room.code} /> : null}
             {inRoom && room.status !== 'finished' ? <Handoff what={() => ({ roomId: room.roomId })} note="You keep your seat and score, and this phone stays your private screen." /> : null}
             {inRoom && room.status !== 'finished' ? (
               <Button secondary label="LEAVE ROOM" disabled={act.isPending}
                 onPress={() => act.mutate(async () => {
                   await api(`/game-shows/rooms/${enc(code)}/action`, { body: { type: 'leave' } });
                   client.removeQueries({ queryKey: key });
-                  if (!embedded) router.back();
+                  if (!embedded) leave();
                 })} />
             ) : null}
           </>
