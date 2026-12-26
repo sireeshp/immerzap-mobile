@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { Loading, Screen } from '@/components/ui';
 import { rememberInvite } from '@/auth/invite';
 import { rememberCreator } from '@/share/api';
+import { tr } from '@/i18n/tr';
 
 const roomPath = (kind: string, room: string) => {
   const id = encodeURIComponent(room);
@@ -19,5 +20,5 @@ export default function Join() {
       const next = match ? `/match/${encodeURIComponent(String(match))}` : room ? roomPath(String(kind ?? ''), String(room)) : '';
       router.replace((next ? `/sign-in?next=${encodeURIComponent(next)}` : '/sign-in') as Href); })();
   }, [ref, creator, match, room, kind]);
-  return <Screen title="Welcome"><Loading /></Screen>;
+  return <Screen title={tr('Welcome')}><Loading /></Screen>;
 }

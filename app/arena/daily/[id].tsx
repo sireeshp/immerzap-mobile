@@ -7,6 +7,7 @@ import { Body, Button, Card, Chip, Field, Heading, Loading, Muted, Problem, requ
 import { Leaderboard } from '@/play/Leaderboard';
 import { useSession } from '@/state/session';
 import type { Engagement } from './index';
+import { tr } from '@/i18n/tr';
 
 interface State {
   points: number;
@@ -27,14 +28,14 @@ function read(item: unknown) {
   return { id, label: String(o.label ?? o.title ?? o.name ?? o.text ?? id) };
 }
 
-const Nothing = () => <Muted>Nothing to play here yet. Check back soon.</Muted>;
+const Nothing = () => <Muted>{tr('Nothing to play here yet. Check back soon.')}</Muted>;
 
 function Picks({ slots, saved, act }: { slots: number; saved: string[]; act: Act }) {
   const [picks, setPicks] = useState(() => Array.from({ length: slots }, (_, i) => saved[i] ?? ''));
   return (
     <>
       {picks.map((p, i) => <Field key={i} label={`Pick ${i + 1}`} value={p} maxLength={60} onChangeText={t => setPicks(picks.map((x, j) => (j === i ? t : x)))} />)}
-      <Button label="SAVE PICKS" disabled={picks.some(p => !p.trim())} onPress={() => act({ picks: picks.map(p => p.trim()) })} />
+      <Button label={tr('SAVE PICKS')} disabled={picks.some(p => !p.trim())} onPress={() => act({ picks: picks.map(p => p.trim()) })} />
     </>
   );
 }
@@ -45,8 +46,8 @@ function Play({ engine, state, act }: { engine: Engagement; state?: State; act: 
   if (mechanic === 'streak') {
     return (
       <>
-        <Body>Streak: {data.streak ?? 0} days</Body>
-        <Button label="CHECK IN TODAY" onPress={() => act({})} />
+        <Body>{tr('Streak:')} {data.streak ?? 0} {tr('days')}</Body>
+        <Button label={tr('CHECK IN TODAY')} onPress={() => act({})} />
       </>
     );
   }
@@ -56,7 +57,7 @@ function Play({ engine, state, act }: { engine: Engagement; state?: State; act: 
     return (
       <>
         <Wrap>{config.scale?.map(v => <Chip key={v} label={v.replace('_', ' ')} on={latest?.value === v} onPress={() => act({ value: v })} />)}</Wrap>
-        {latest ? <Muted>Last logged {latest.value.replace('_', ' ')} on {latest.day}</Muted> : null}
+        {latest ? <Muted>{tr('Last logged')} {latest.value.replace('_', ' ')} {tr('on')} {latest.day}</Muted> : null}
       </>
     );
   }
@@ -65,12 +66,12 @@ function Play({ engine, state, act }: { engine: Engagement; state?: State; act: 
     if (!symbols.length) return <Nothing />;
     return (
       <>
-        <Body>Cash {data.cash ?? config.startingCash ?? 0} (game money)</Body>
+        <Body>{tr('Cash')} {data.cash ?? config.startingCash ?? 0} {tr('(game money)')}</Body>
         {symbols.map(s => (
           <Card key={s} title={s} detail={`Price ${config.prices![s]} · you hold ${data.holdings?.[s] ?? 0}`}>
             <Wrap>
-              <Chip label="Buy 1" onPress={() => act({ symbol: s, side: 'buy', qty: 1 })} />
-              <Chip label="Sell 1" disabled={!data.holdings?.[s]} onPress={() => act({ symbol: s, side: 'sell', qty: 1 })} />
+              <Chip label={tr('Buy 1')} onPress={() => act({ symbol: s, side: 'buy', qty: 1 })} />
+              <Chip label={tr('Sell 1')} disabled={!data.holdings?.[s]} onPress={() => act({ symbol: s, side: 'sell', qty: 1 })} />
             </Wrap>
           </Card>
         ))}
@@ -114,10 +115,10 @@ export default function DailyGameScreen() {
             <>
               {/* Remount once saved state arrives so the form starts from it. */}
               <Play key={d.state ? 'saved' : 'new'} engine={d.engine} state={d.state} act={act} />
-              {d.state ? <Muted>Your points: {d.state.points}{submit.data?.pointsAwarded ? ` (+${submit.data.pointsAwarded})` : ''}</Muted> : null}
-              <Heading>Community</Heading>
+              {d.state ? <Muted>{tr('Your points:')} {d.state.points}{submit.data?.pointsAwarded ? ` (+${submit.data.pointsAwarded})` : ''}</Muted> : null}
+              <Heading>{tr('Community')}</Heading>
               {board.data?.type === 'tally' ? (
-                board.data.results.map(r => <Body key={r.choiceId}>{read(d.engine.config.choices?.map(read).find(c => c.id === r.choiceId)?.label ?? r.choiceId).label}: {r.votes} votes</Body>)
+                board.data.results.map(r => <Body key={r.choiceId}>{read(d.engine.config.choices?.map(read).find(c => c.id === r.choiceId)?.label ?? r.choiceId).label}: {r.votes} {tr('votes')}</Body>)
               ) : board.data ? (
                 <Leaderboard rows={board.data.results.map(r => ({ userId: r.userId!, score: r.portfolioValue != null ? `${r.portfolioValue}` : `${r.points} pts` }))} />
               ) : null}

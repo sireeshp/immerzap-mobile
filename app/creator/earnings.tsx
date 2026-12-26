@@ -6,6 +6,7 @@ import { Share, StyleSheet, Text, View } from 'react-native';
 import { api, ApiError } from '@/api/http';
 import { Button, Field, go, Heading, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 interface Code { code: string; sharePercent: number; active: boolean; fans: number; link: string; sales: { fans: number; sales: number; grossMinor: number; earnedMinor: number } }
 interface Balance { pendingMinor: number; availableMinor: number; requestedMinor: number; paidMinor: number; currency: string; minPayoutMinor: number; sharePercent: number }
@@ -35,41 +36,41 @@ function Body() {
     <>
       {none ? (
         <View style={styles.card}>
-          <Heading>Become a creator</Heading>
-          <Muted>Creators get their own code and link. When fans who join through it buy a VIP Pass or cosmetics, you earn a share of the sale. Apply, and once approved your code appears here.</Muted>
-          <Button label="APPLY" onPress={() => go('/talent/creator')} />
+          <Heading>{tr('Become a creator')}</Heading>
+          <Muted>{tr('Creators get their own code and link. When fans who join through it buy a VIP Pass or cosmetics, you earn a share of the sale. Apply, and once approved your code appears here.')}</Muted>
+          <Button label={tr('APPLY')} onPress={() => go('/talent/creator')} />
         </View>
       ) : c ? (
         <View style={styles.hero}>
-          <Text style={styles.eyebrow}>YOUR CREATOR CODE</Text>
+          <Text style={styles.eyebrow}>{tr('YOUR CREATOR CODE')}</Text>
           <Text style={styles.code}>{c.code}</Text>
-          <Text style={styles.sub}>You earn {c.sharePercent}% of what fans you bring spend{c.active ? '' : ' (paused)'}</Text>
+          <Text style={styles.sub}>{tr('You earn')} {c.sharePercent}{tr('% of what fans you bring spend')}{c.active ? '' : ' (paused)'}</Text>
           <View style={styles.stats}>
-            <Stat label="Fans" value={c.fans} /><Stat label="Sales" value={c.sales?.sales ?? 0} /><Stat label="Earned" value={money(c.sales?.earnedMinor ?? 0, b?.currency)} />
+            <Stat label={tr('Fans')} value={c.fans} /><Stat label={tr('Sales')} value={c.sales?.sales ?? 0} /><Stat label={tr('Earned')} value={money(c.sales?.earnedMinor ?? 0, b?.currency)} />
           </View>
           <Text style={styles.link} selectable>{c.link}</Text>
           <View style={styles.row}>
             <View style={{ flex: 1 }}><Button secondary label={copied ? 'COPIED' : 'COPY LINK'} onPress={() => { Clipboard.setStringAsync(c.link).then(() => setCopied(true)).catch(() => undefined); }} /></View>
-            <View style={{ flex: 1 }}><Button label="SHARE" onPress={() => { Share.share({ message: `Watch the match with me on Immerzap: ${c.link}`, url: c.link }).catch(() => undefined); }} /></View>
+            <View style={{ flex: 1 }}><Button label={tr('SHARE')} onPress={() => { Share.share({ message: `Watch the match with me on Immerzap: ${c.link}`, url: c.link }).catch(() => undefined); }} /></View>
           </View>
-          <Muted>Pin this link in your stream or room while you watch. People who join through it are yours for good.</Muted>
+          <Muted>{tr('Pin this link in your stream or room while you watch. People who join through it are yours for good.')}</Muted>
         </View>
       ) : <Problem error={code.error} />}
 
       {b ? (
         <View style={styles.card}>
-          <Heading>Your balance</Heading>
+          <Heading>{tr('Your balance')}</Heading>
           <View style={styles.stats}>
-            <Stat label="Ready" value={money(b.availableMinor, b.currency)} /><Stat label="Waiting" value={money(b.pendingMinor, b.currency)} />
-            <Stat label="Requested" value={money(b.requestedMinor, b.currency)} /><Stat label="Paid" value={money(b.paidMinor, b.currency)} />
+            <Stat label={tr('Ready')} value={money(b.availableMinor, b.currency)} /><Stat label={tr('Waiting')} value={money(b.pendingMinor, b.currency)} />
+            <Stat label={tr('Requested')} value={money(b.requestedMinor, b.currency)} /><Stat label={tr('Paid')} value={money(b.paidMinor, b.currency)} />
           </View>
-          <Muted>Sales wait until they are released, and a refund takes the share back. The smallest payout is {money(b.minPayoutMinor, b.currency)}.</Muted>
+          <Muted>{tr('Sales wait until they are released, and a refund takes the share back. The smallest payout is')} {money(b.minPayoutMinor, b.currency)}.</Muted>
           {b.availableMinor >= b.minPayoutMinor ? (
             <>
-              <Field label="Where to send it (bank or UPI details)" value={destination} onChangeText={setDestination} autoCapitalize="none" maxLength={200} />
+              <Field label={tr('Where to send it (bank or UPI details)')} value={destination} onChangeText={setDestination} autoCapitalize="none" maxLength={200} />
               <Problem error={pay.error} />
               <Button label={`WITHDRAW ${money(b.availableMinor, b.currency).toUpperCase()}`} busy={pay.isPending} disabled={destination.trim().length < 3} onPress={() => pay.mutate()} />
-              <Muted>To be paid you must have verified your identity.</Muted>
+              <Muted>{tr('To be paid you must have verified your identity.')}</Muted>
             </>
           ) : null}
         </View>
@@ -77,14 +78,14 @@ function Body() {
 
       {st?.payouts?.length ? (
         <View style={styles.card}>
-          <Heading>Payouts</Heading>
+          <Heading>{tr('Payouts')}</Heading>
           {st.payouts.map(p => <View key={p.id} style={styles.line}><Text style={styles.t}>{money(p.amount_minor, p.currency)}</Text><Text style={styles.m}>{STATUS[p.status] ?? p.status} · {new Date(p.created_at).toLocaleDateString()}</Text></View>)}
         </View>
       ) : null}
 
       {st?.items?.length ? (
         <View style={styles.card}>
-          <Heading>Earnings</Heading>
+          <Heading>{tr('Earnings')}</Heading>
           {st.items.slice(0, 30).map(i => (
             <View key={i.id} style={styles.line}>
               <View style={{ flex: 1 }}><Text style={styles.t}>{i.source === 'sale' ? `Sale${i.purpose ? `: ${i.purpose.replace(/_/g, ' ')}` : ''}` : 'Ad share'}</Text><Text style={styles.m}>{STATUS[i.status] ?? i.status}{i.share_percent ? ` · ${i.share_percent}% of ${money(i.gross_minor ?? 0, i.currency)}` : ''}</Text></View>
@@ -100,7 +101,7 @@ function Body() {
 const Stat = ({ label, value }: { label: string; value: string | number }) => <View style={styles.stat}><Text style={styles.statV}>{value}</Text><Text style={styles.statL}>{label}</Text></View>;
 
 export default function CreatorEarnings() {
-  return <Screen title="Creator earnings" wide={720}><SignedIn why="Sign in to see your creator code and earnings."><Body /></SignedIn></Screen>;
+  return <Screen title={tr('Creator earnings')} wide={720}><SignedIn why={tr('Sign in to see your creator code and earnings.')}><Body /></SignedIn></Screen>;
 }
 
 const styles = StyleSheet.create({

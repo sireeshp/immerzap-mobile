@@ -7,7 +7,7 @@ import Challenges from '../../app/predict/challenges';
 import Leaderboard from '../../app/predict/leaderboard';
 import Achievements from '../../app/predict/achievements';
 import Wallet from '../../app/betting/wallet';
-import { MatchSocial } from '@/match/Social';
+import { MatchCommunity, MatchFriends } from '@/match/Social';
 
 jest.mock('expo-router', () => require('../routerMock'));
 jest.mock('@/state/session', () => ({ ...jest.requireActual('@/state/session'), useSession: () => ({ signedIn: true, user: { userId: 'u1' } }) }));
@@ -58,7 +58,7 @@ it('shows the wallet in points and what moved it', async () => {
 it('shows nothing of the social side in Bet mode', async () => {
   mockExp = { ...mockExp, mode: 'bet', money: true, capabilities: { challengeFriends: false, communityPredictions: false, leaderboards: false, badges: false } };
   mockApi.mockResolvedValue({});
-  const r = await render(wrap(<MatchSocial data={{ matchId: 'm' } as any} />));
+  const r = await render(wrap(<><MatchFriends data={{ matchId: 'm' } as any} /><MatchCommunity data={{ matchId: 'm' } as any} /></>));
   expect(r.toJSON()).toBeNull();
   expect(mockApi).not.toHaveBeenCalled();
 });

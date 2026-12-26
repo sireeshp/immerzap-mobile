@@ -2,11 +2,14 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { kickoff, lateBy } from './time';
 import { isOver, type MatchExperience, type Team } from './api';
 import { atCrease } from './crease';
+import { TeamCrest } from '@/components/TeamCrest';
+import { tr } from '@/i18n/tr';
 
 function Crest({ team }: { team: Team }) {
-  return <View style={[styles.crest, { borderColor: team.color ?? colors.border }]}><Text style={[styles.crestText, { color: team.color ?? colors.text }]}>{team.shortName}</Text></View>;
+  return <TeamCrest name={team.name} shortName={team.shortName} color={team.color} url={team.flagUrl ?? team.logoUrl} size={48} />;
 }
 
 function Ball({ v }: { v: string }) {
@@ -63,8 +66,15 @@ export function Scoreboard({ data }: { data: MatchExperience }) {
               <View style={styles.team}><Crest team={away} /><Text style={styles.name}>{away.name}</Text></View>
             </View>
           ) : null}
-          <Text style={styles.sub}>Starts in</Text>
-          <Countdown seconds={match.startsInSeconds ?? 0} />
+          {data.match.lifecycle === 'delayed' || (data.match.overdueSec ?? 0) > 0 ? (
+            <Text style={[styles.sub, { color: '#FB8C00' }]}>{tr('Delayed ·')} {lateBy(data.match.overdueSec)}</Text>
+          ) : (
+            <>
+              <Text style={styles.sub}>{tr('Starts in')}</Text>
+              <Countdown seconds={match.startsInSeconds ?? 0} />
+            </>
+          )}
+          {kickoff(data.match.startTime) ? <Text style={styles.sub}>{kickoff(data.match.startTime)}</Text> : null}
         </View>
       ) : chase && batting && other ? (
         <View style={{ gap: spacing.s }}>
@@ -75,15 +85,15 @@ export function Scoreboard({ data }: { data: MatchExperience }) {
                 <Text style={styles.name2}>{batting.name}</Text>
                 <Text style={styles.sideTag}>{over ? 'INNINGS COMPLETE' : chasing ? 'BATTING · CHASING' : s!.innings ? `BATTING · INNINGS ${s!.innings}` : 'BATTING'}</Text>
               </View>
-              {s!.target ? <View style={{ alignItems: 'flex-end' }}><Text style={styles.sideTag}>TARGET</Text><Text style={styles.boxValue}>{s!.target}</Text></View> : null}
+              {s!.target ? <View style={{ alignItems: 'flex-end' }}><Text style={styles.sideTag}>{tr('TARGET')}</Text><Text style={styles.boxValue}>{s!.target}</Text></View> : null}
             </View>
             <Text style={styles.huge}>{s!.runs}/{s!.wickets}</Text>
-            <Text style={styles.sub}>{s!.oversDisplay} overs</Text>
+            <Text style={styles.sub}>{s!.oversDisplay} {tr('overs')}</Text>
           </View>
           {first && chasing ? (
             <View style={styles.prev}>
-              <Text style={styles.sideTag}>{other.name.toUpperCase()} · INNINGS 1</Text>
-              <Text style={styles.prevScore}>{first.runs}/{first.wickets} <Text style={styles.sub}>({Math.floor(first.legalBalls / 6)}.{first.legalBalls % 6} ov)</Text></Text>
+              <Text style={styles.sideTag}>{other.name.toUpperCase()} {tr('· INNINGS 1')}</Text>
+              <Text style={styles.prevScore}>{first.runs}/{first.wickets} <Text style={styles.sub}>({Math.floor(first.legalBalls / 6)}.{first.legalBalls % 6} {tr('ov)')}</Text></Text>
             </View>
           ) : null}
         </View>
@@ -101,7 +111,7 @@ export function Scoreboard({ data }: { data: MatchExperience }) {
       {live.batters.length || live.bowler ? (
         <View style={styles.now}>
           <View style={styles.nowCol}>
-            <Text style={styles.nowHead}>{teamName(live.bowlingTeamId ?? other?.teamId)} bowling</Text>
+            <Text style={styles.nowHead}>{teamName(live.bowlingTeamId ?? other?.teamId)} {tr('bowling')}</Text>
             {live.bowler ? (
               <View style={styles.nowRow}>
                 <Text style={styles.nowName}>{live.bowler.displayName}</Text>
@@ -110,7 +120,7 @@ export function Scoreboard({ data }: { data: MatchExperience }) {
             ) : null}
           </View>
           <View style={styles.nowCol}>
-            <Text style={styles.nowHead}>{teamName(live.battingTeamId ?? batting?.teamId)} batting</Text>
+            <Text style={styles.nowHead}>{teamName(live.battingTeamId ?? batting?.teamId)} {tr('batting')}</Text>
             {live.batters.map(b => (
               <View key={b.playerId} style={styles.nowRow}>
                 <Text style={[styles.nowName, b.isStriker && { color: '#00E0C7' }]}>{b.isStriker ? '● ' : ''}{b.displayName}</Text>
@@ -124,7 +134,7 @@ export function Scoreboard({ data }: { data: MatchExperience }) {
         <View style={styles.boxes}>{boxes.map(([k, v, sub]) => <View key={k} style={styles.box}><Text style={styles.boxLabel}>{k}</Text><Text style={styles.boxValue}>{v}</Text>{sub ? <Text style={styles.boxSub}>{sub}</Text> : null}</View>)}</View>
       ) : null}
       {!over && s?.lastSixBalls?.length ? (
-        <View style={styles.balls}><Text style={styles.sub}>This over</Text>{s.lastSixBalls.map((b, i) => <Ball key={i} v={b} />)}<View style={styles.next} /></View>
+        <View style={styles.balls}><Text style={styles.sub}>{tr('This over')}</Text>{s.lastSixBalls.map((b, i) => <Ball key={i} v={b} />)}<View style={styles.next} /></View>
       ) : null}
     </View>
   );

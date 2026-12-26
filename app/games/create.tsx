@@ -3,6 +3,7 @@ import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { api } from '@/api/http';
 import { Button, Card, Chip, Field, Heading, Loading, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Wrap } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 
 interface Catalog { types: string[]; draws: string[]; limits: { players: number; openGames: number; public: boolean } }
 interface Question { label: string; type: 'select' | 'number'; options: string; answer: string }
@@ -55,14 +56,14 @@ function Create() {
   }
 
   if (catalog.isLoading) return <Loading />;
-  if (catalog.data && !catalog.data.types.length) return <Muted>Games are not available in your region.</Muted>;
+  if (catalog.data && !catalog.data.types.length) return <Muted>{tr('Games are not available in your region.')}</Muted>;
 
   return (
     <>
       <Problem error={catalog.error} />
-      <Field label="Title" value={title} onChangeText={setTitle} maxLength={120} />
+      <Field label={tr('Title')} value={title} onChangeText={setTitle} maxLength={120} />
       <Wrap>{catalog.data?.types.map(t => <Chip key={t} label={t} on={type === t} onPress={() => setType(t)} />)}</Wrap>
-      <Heading>Entries close in</Heading>
+      <Heading>{tr('Entries close in')}</Heading>
       <Wrap>{CLOSES.map(([label, h]) => <Chip key={h} label={label} on={hours === h} onPress={() => setHours(h)} />)}</Wrap>
 
       {type === 'draw' ? (
@@ -71,36 +72,36 @@ function Create() {
         <>
           {questions.map((q, i) => (
             <Card key={i} title={`Question ${i + 1}`}>
-              <Field value={q.label} onChangeText={label => edit(i, { label })} placeholder="Who scores first?" maxLength={200} />
+              <Field value={q.label} onChangeText={label => edit(i, { label })} placeholder={tr('Who scores first?')} maxLength={200} />
               <Wrap>
-                <Chip label="Choices" on={q.type === 'select'} onPress={() => edit(i, { type: 'select', answer: '' })} />
-                <Chip label="Number" on={q.type === 'number'} onPress={() => edit(i, { type: 'number', answer: '' })} />
+                <Chip label={tr('Choices')} on={q.type === 'select'} onPress={() => edit(i, { type: 'select', answer: '' })} />
+                <Chip label={tr('Number')} on={q.type === 'number'} onPress={() => edit(i, { type: 'number', answer: '' })} />
               </Wrap>
-              {q.type === 'select' ? <Field label="Choices, separated by commas" value={q.options} onChangeText={options => edit(i, { options, answer: '' })} /> : null}
-              {type === 'quiz' && q.type === 'number' ? <Field label="Right answer" value={q.answer} onChangeText={answer => edit(i, { answer })} keyboardType="numeric" /> : null}
+              {q.type === 'select' ? <Field label={tr('Choices, separated by commas')} value={q.options} onChangeText={options => edit(i, { options, answer: '' })} /> : null}
+              {type === 'quiz' && q.type === 'number' ? <Field label={tr('Right answer')} value={q.answer} onChangeText={answer => edit(i, { answer })} keyboardType="numeric" /> : null}
               {type === 'quiz' && q.type === 'select' ? (
                 <Wrap>{choices(q).map(o => <Chip key={o} label={o} on={q.answer === o} onPress={() => edit(i, { answer: o })} />)}</Wrap>
               ) : null}
-              {questions.length > 1 ? <Button secondary label="REMOVE" onPress={() => setQuestions(qs => qs.filter((_, n) => n !== i))} /> : null}
+              {questions.length > 1 ? <Button secondary label={tr('REMOVE')} onPress={() => setQuestions(qs => qs.filter((_, n) => n !== i))} /> : null}
             </Card>
           ))}
-          {questions.length < 20 ? <Button secondary label="ADD QUESTION" onPress={() => setQuestions(qs => [...qs, blank()])} /> : null}
+          {questions.length < 20 ? <Button secondary label={tr('ADD QUESTION')} onPress={() => setQuestions(qs => [...qs, blank()])} /> : null}
         </>
       ) : null}
 
-      <Field label="Entry in play chips (optional)" value={chips} onChangeText={t => setChips(t.replace(/\D/g, ''))} keyboardType="number-pad" />
-      {catalog.data?.limits.public ? <Wrap><Chip label="Public game" on={open} onPress={() => setOpen(!open)} /></Wrap> : null}
-      {catalog.data ? <Muted>Your plan: up to {catalog.data.limits.players} players, {catalog.data.limits.openGames} open games.</Muted> : null}
+      <Field label={tr('Entry in play chips (optional)')} value={chips} onChangeText={t => setChips(t.replace(/\D/g, ''))} keyboardType="number-pad" />
+      {catalog.data?.limits.public ? <Wrap><Chip label={tr('Public game')} on={open} onPress={() => setOpen(!open)} /></Wrap> : null}
+      {catalog.data ? <Muted>{tr('Your plan: up to')} {catalog.data.limits.players} {tr('players,')} {catalog.data.limits.openGames} {tr('open games.')}</Muted> : null}
       <Problem error={error} />
-      <Button label="CREATE" busy={busy} disabled={!complete} onPress={create} />
+      <Button label={tr('CREATE')} busy={busy} disabled={!complete} onPress={create} />
     </>
   );
 }
 
 export default function CreateGameScreen() {
   return (
-    <Screen title="Create a game" chips>
-      <SignedIn why="Sign in to create a game."><Create /></SignedIn>
+    <Screen title={tr('Create a game')} chips>
+      <SignedIn why={tr('Sign in to create a game.')}><Create /></SignedIn>
     </Screen>
   );
 }

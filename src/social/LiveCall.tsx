@@ -11,7 +11,7 @@ const WebView = RNWebView as unknown as React.ComponentType<React.ComponentProps
 
 export interface Call { url: string; token: string }
 
-const page = (call: Call, micOn: boolean) => `<!doctype html>
+const page = (call: Call, micOn: boolean, viewOnly = false) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   html,body{margin:0;height:100%;background:#06070c;color:#f1f3f8;font:14px system-ui}
@@ -26,7 +26,7 @@ const page = (call: Call, micOn: boolean) => `<!doctype html>
   button.on{background:#5b8bff;border-color:#5b8bff}
 </style>
 <div id="status">Connecting…</div><div id="tiles"></div>
-<nav><button id="mic">Mic</button><button id="cam">Camera</button></nav>
+${viewOnly ? '' : '<nav><button id="mic">Mic</button><button id="cam">Camera</button></nav>'}
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.19.2/dist/livekit-client.umd.js"></script>
 <script>
 (async () => {
@@ -62,9 +62,10 @@ const page = (call: Call, micOn: boolean) => `<!doctype html>
       .on(RoomEvent.ParticipantDisconnected, p => document.getElementById('p_' + p.identity)?.remove())
       .on(RoomEvent.Disconnected, () => { status.textContent = 'Call ended'; });
     await room.connect(url, token);
-    tile(room.localParticipant);
+    if (!${viewOnly}) tile(room.localParticipant);
     room.remoteParticipants.forEach(tile);
-    status.textContent = 'In call';
+    status.textContent = ${viewOnly} ? 'Live' : 'In call';
+    if (${viewOnly}) return;
     const mic = document.getElementById('mic');
     const cam = document.getElementById('cam');
     const toggle = async (button, isOn, set) => {
@@ -81,12 +82,12 @@ const page = (call: Call, micOn: boolean) => `<!doctype html>
 </script>`;
 
 /** `micOn={false}` for audiences: they listen first and unmute if they want to. */
-export function LiveCall({ call, onClose, micOn = true }: { call: Call | null; onClose: () => void; micOn?: boolean }) {
+export function LiveCall({ call, onClose, micOn = true, viewOnly = false }: { call: Call | null; onClose: () => void; micOn?: boolean; viewOnly?: boolean }) {
   const [ready, setReady] = useState(Platform.OS !== 'android');
 
   // Android asks at run time; the page can only use what the app has been given.
   useEffect(() => {
-    if (!call || Platform.OS !== 'android') return;
+    if (!call || viewOnly || Platform.OS !== 'android') return;
     PermissionsAndroid.requestMultiple([
       PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
       PermissionsAndroid.PERMISSIONS.CAMERA,
@@ -97,12 +98,12 @@ export function LiveCall({ call, onClose, micOn = true }: { call: Call | null; o
     <Modal visible={!!call} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.root}>
         <Pressable style={styles.close} onPress={onClose} accessibilityRole="button">
-          <Text style={styles.closeText}>CLOSE CALL</Text>
+          <Text style={styles.closeText}>{viewOnly ? 'CLOSE' : 'CLOSE CALL'}</Text>
         </Pressable>
         <View style={{ flex: 1 }}>
           {call && ready ? (
             <WebView
-              source={{ html: page(call, micOn), baseUrl: apiBase() }}
+              source={{ html: page(call, micOn, viewOnly), baseUrl: apiBase() }}
               javaScriptEnabled
               allowsInlineMediaPlayback
               mediaPlaybackRequiresUserAction={false}

@@ -10,6 +10,7 @@ import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import type { ContentItem } from '@/types/content';
 import { readGuestWatched, type Watched } from '@/watch/local';
+import { tr } from '@/i18n/tr';
 
 interface Progress { content_id: string; progress_sec: number; duration_sec: number; updated_at: string }
 
@@ -28,7 +29,7 @@ export function ContinueWatching() {
   if (!rows.data?.length) return null;
   return (
     <View style={styles.block}>
-      <Text style={[styles.heading, side]}>CONTINUE WATCHING</Text>
+      <Text style={[styles.heading, side]}>{tr('CONTINUE WATCHING')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.row, side, large && { gap: spacing.xl }]}>
         {rows.data.map(({ contentId, moduleId, title, image, at, duration }) => (
           <Pressable

@@ -7,6 +7,7 @@ import { Chip, Heading, Muted, Problem, requireSignIn, Wrap } from '@/components
 import { useSession } from '@/state/session';
 import { spacing } from '@/theme/tokens';
 import type { CaptionTrack } from '@/types/content';
+import { tr } from '@/i18n/tr';
 
 export interface Caption { lang: string; url: string }
 
@@ -65,21 +66,21 @@ export function CaptionPicker({ contentId, listed, active, onChange, error }: {
   return (
     <View style={styles.box}>
       <Wrap>
-        <Chip label="CC OFF" on={!active} onPress={() => onChange(null)} />
+        <Chip label={tr('CC OFF')} on={!active} onPress={() => onChange(null)} />
         {tracks.map(t => (
           <Chip key={t.lang} label={nameOf(t.lang)} on={active?.lang === t.lang} onPress={() => onChange(t)} />
         ))}
-        <Chip label="More languages" on={more} onPress={() => requireSignIn(signedIn) && setMore(!more)} />
+        <Chip label={tr('More languages')} on={more} onPress={() => requireSignIn(signedIn) && setMore(!more)} />
       </Wrap>
       {more && signedIn ? (
         <>
-          <Heading>Translate captions to</Heading>
+          <Heading>{tr('Translate captions to')}</Heading>
           <Wrap>
             {others.map(l => (
               <Chip key={l} label={busy === l ? 'Translating…' : nameOf(l)} disabled={!!busy} onPress={() => translate(l)} />
             ))}
           </Wrap>
-          {languages.isLoading ? <Muted>Loading…</Muted> : null}
+          {languages.isLoading ? <Muted>{tr('Loading…')}</Muted> : null}
         </>
       ) : null}
       <Problem error={failed ?? languages.error ?? error} />

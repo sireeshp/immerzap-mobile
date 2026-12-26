@@ -5,6 +5,7 @@
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Windowed } from '@/components/ui';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 
 export const FLAT_PANELS = ['stats', 'timeline', 'lineup', 'predict', 'poll'];
@@ -36,13 +37,13 @@ export function FlatPanel({ type, data, accent }: { type: string; data: any; acc
   if (type === 'timeline') {
     return (
       <View style={styles.block}>
-        {(data.events ?? []).map((e: any) => (
+        <Windowed items={(data.events ?? []) as any[]} step={25} gap={0} noun="events" render={(e: any) => (
           <Text key={`${e.minute}-${e.detail}`} style={styles.line}>
             <Text style={{ color: accent }}>{e.minute}′  </Text>
             {e.detail}
             {e.team ? ` · ${e.team}` : ''}
           </Text>
-        ))}
+        )} />
       </View>
     );
   }
@@ -53,9 +54,9 @@ export function FlatPanel({ type, data, accent }: { type: string; data: any; acc
         {[data.home, data.away].filter(Boolean).map((team: any) => (
           <View key={team.teamName} style={{ flex: 1, gap: 4 }}>
             <Text style={[styles.team, { color: accent }]}>{team.teamName}</Text>
-            {(team.players ?? []).map((p: any) => (
+            <Windowed items={(team.players ?? []) as any[]} step={25} gap={4} noun="players" render={(p: any) => (
               <Text key={`${p.number}-${p.name}`} style={styles.line}>{p.number}  {p.name}</Text>
-            ))}
+            )} />
           </View>
         ))}
       </View>

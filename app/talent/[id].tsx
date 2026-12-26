@@ -8,6 +8,7 @@ import { Tip } from '@/components/Tip';
 import { useSession } from '@/state/session';
 import { Book } from '@/talent/Book';
 import { talentLine, type Talent } from '.';
+import { tr } from '@/i18n/tr';
 
 export default function TalentProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -28,13 +29,13 @@ export default function TalentProfileScreen() {
           <Muted>{talentLine(t)}</Muted>
           {t.bio ? <Body>{t.bio}</Body> : null}
           {t.sports?.length ? <Muted>{t.sports.join(', ')}</Muted> : null}
-          {t.talentId === user?.userId ? <Muted>This is you.</Muted> : <Book key={t.talentId} talent={t} />}
-          <Heading>Free times</Heading>
-          {!windows.length ? <Muted>None published.</Muted> : null}
-          {windows.map(w => <Muted key={w.start}>{when(w.start)} to {when(w.end)}</Muted>)}
+          {t.talentId === user?.userId ? <Muted>{tr('This is you.')}</Muted> : <Book key={t.talentId} talent={t} />}
+          <Heading>{tr('Free times')}</Heading>
+          {!windows.length ? <Muted>{tr('None published.')}</Muted> : null}
+          {windows.map(w => <Muted key={w.start}>{when(w.start)} {tr('to')} {when(w.end)}</Muted>)}
           {t.talentId === user?.userId ? null : <Tip recipientId={t.talentId} name={t.displayName} />}
-          <Button secondary label="VIEW PROFILE" onPress={() => go(`/people/${enc(t.talentId)}`)} />
-          {channel.data ? <Button secondary label="OPEN CHANNEL" onPress={() => go(`/talent/channel/${enc(t.talentId)}`)} /> : null}
+          <Button secondary label={tr('VIEW PROFILE')} onPress={() => go(`/people/${enc(t.talentId)}`)} />
+          {channel.data ? <Button secondary label={tr('OPEN CHANNEL')} onPress={() => go(`/talent/channel/${enc(t.talentId)}`)} /> : null}
         </>
       ) : null}
     </Screen>

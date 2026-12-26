@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '@/api/http';
 import { refreshAccount } from '@/auth/signIn';
 import { Body, Button, Field, Heading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 
 function Change({ kind, current, onDone }: { kind: 'email' | 'phone'; current?: string | null; onDone: () => void }) {
   const [value, setValue] = useState('');
@@ -37,11 +38,11 @@ function Change({ kind, current, onDone }: { kind: 'email' | 'phone'; current?: 
       {send.isSuccess ? (
         <>
           <Muted>{`Enter the code sent to ${value.trim()}.`}</Muted>
-          <Field label="Code" value={code} onChangeText={setCode} keyboardType="number-pad" />
-          <Button label="CONFIRM" disabled={code.trim().length < 4} busy={confirm.isPending} onPress={() => confirm.mutate()} />
+          <Field label={tr('Code')} value={code} onChangeText={setCode} keyboardType="number-pad" />
+          <Button label={tr('CONFIRM')} disabled={code.trim().length < 4} busy={confirm.isPending} onPress={() => confirm.mutate()} />
         </>
       ) : null}
-      {confirm.isSuccess ? <Muted>Saved.</Muted> : null}
+      {confirm.isSuccess ? <Muted>{tr('Saved.')}</Muted> : null}
       <Problem error={send.error ?? confirm.error} />
     </>
   );
@@ -60,8 +61,8 @@ function Details() {
 
 export default function DetailsScreen() {
   return (
-    <Screen title="Email and phone">
-      <SignedIn why="Sign in to change your details."><Details /></SignedIn>
+    <Screen title={tr('Email and phone')}>
+      <SignedIn why={tr('Sign in to change your details.')}><Details /></SignedIn>
     </Screen>
   );
 }

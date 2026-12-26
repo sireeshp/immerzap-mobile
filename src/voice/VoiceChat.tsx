@@ -7,6 +7,7 @@ import { api } from '@/api/http';
 import { Button, Muted, Problem } from '@/components/ui';
 import { colors, spacing } from '@/theme/tokens';
 import { voicePage } from '@/voice/page';
+import { tr } from '@/i18n/tr';
 
 // react-native-webview 14 types don't resolve against RN 0.88 JSX typings yet.
 const WebView = RNWebView as unknown as React.ComponentType<React.ComponentProps<typeof RNWebView> & { ref?: React.Ref<unknown> }>;
@@ -90,11 +91,11 @@ export function VoiceChat({ purpose, context, language, onTool, onClose }: {
 
   return (
     <View style={styles.root}>
-      <Muted>While you talk, your voice is sent to an AI service. It cannot buy, bet or delete anything.</Muted>
+      <Muted>{tr('While you talk, your voice is sent to an AI service. It cannot buy, bet or delete anything.')}</Muted>
       {allowed === false ? (
         <>
-          <Muted>Immerzap needs the microphone for this. Allow it in your phone's settings, then try again.</Muted>
-          <Button label="OPEN SETTINGS" onPress={() => Linking.openSettings()} />
+          <Muted>{tr('Immerzap needs the microphone for this. Allow it in your phone\'s settings, then try again.')}</Muted>
+          <Button label={tr('OPEN SETTINGS')} onPress={() => Linking.openSettings()} />
         </>
       ) : null}
       {error ? <Problem error={error} /> : null}
@@ -113,7 +114,7 @@ export function VoiceChat({ purpose, context, language, onTool, onClose }: {
           />
         </View>
       ) : <View style={{ flex: 1 }} />}
-      <Button secondary label="END CONVERSATION" onPress={onClose} />
+      <Button secondary label={tr('END CONVERSATION')} onPress={onClose} />
     </View>
   );
 }

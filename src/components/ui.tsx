@@ -1,3 +1,4 @@
+import { cash } from '@/play/cash';
 /** Shared building blocks for the account and play screens. */
 import { Image } from 'expo-image';
 import { WebFooter } from '@/web/nav';
@@ -5,10 +6,11 @@ import { Seo } from '@/web/Seo';
 import pages from '@/web/pages.json';
 import { MaterialIcons } from '@expo/vector-icons';
 import { usePathname, router, type Href } from 'expo-router';
+import { SheetContext } from '@/components/sheetContext';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text,
-  TextInput, View, type TextInputProps, } from 'react-native';
+  FlatList, TextInput, View, type TextInputProps, } from 'react-native';
 import { column, COLUMN, useRoomy } from '@/theme/roomy';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/http';
@@ -20,6 +22,7 @@ import { CHIPS_NOTICE, POINTS_NOTICE } from '@/play/chips';
 import { isPredict, useExperience } from '@/play/betMode';
 import { LockableScroll } from './layout';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 /** A screen can float something over its corner, such as a help button, from deep inside its own content. */
 const FloatingContext = createContext<(node: ReactNode) => void>(() => undefined);
@@ -44,8 +47,36 @@ export function useLeaveIfDisabled(...errors: unknown[]) {
   useEffect(() => { if (off) leave(); }, [off]);
 }
 
-export function Screen({ title, children, chips, screenId, fill, center, wide, backTo }: {
-  title: string; children: ReactNode;
+/** A long list on a screen: the rows are windowed (only those near the viewport are drawn) and more are asked for near the end. */
+export interface ScreenList<T = any> {
+  data: T[];
+  render: (item: T, index: number) => ReactNode;
+  key?: (item: T, index: number) => string;
+  /** Called when the end is near, for a list the server pages (cursor or next page). */
+  onEnd?: () => void;
+  /** Shown under the header when the list is empty. */
+  empty?: ReactNode;
+  /** Shown after the last row, such as a "loading more" line. */
+  footer?: ReactNode;
+}
+
+/** A long list that sits inside a block that already scrolls (a card, a tab, a column), where a FlatList cannot go: the first `step` rows are drawn and a button draws more.
+ *  A screen whose whole body is a list uses `Screen list={...}` instead, which windows by scroll position. */
+export function Windowed<T>({ items, render, step = 20, gap = spacing.s, noun = 'more' }: { items: T[]; render: (item: T, index: number) => ReactNode; step?: number; gap?: number; noun?: string }) {
+  const [shown, setShown] = useState(step);
+  const visible = items.slice(0, shown);
+  return (
+    <View style={{ gap }}>
+      {visible.map((it, i) => render(it, i))}
+      {items.length > shown ? <Button secondary label={`SHOW ${Math.min(step, items.length - shown)} ${noun.toUpperCase()}`} onPress={() => setShown(n => n + step)} /> : null}
+    </View>
+  );
+}
+
+export function Screen({ title, children, chips, screenId, fill, center, wide, backTo, list }: {
+  title: string; children?: ReactNode;
+  /** The body is one long list: draws only the rows near the viewport. `children` become the part above the list. */
+  list?: ScreenList;
   /** Play money is in use: say so. A string is the server's own wording. */
   chips?: boolean | string;
   /** The children lay out the whole body themselves, as a game board does. */
@@ -67,22 +98,61 @@ export function Screen({ title, children, chips, screenId, fill, center, wide, b
   // A website keeps its content under the top bar; only tablets and phones centre it from top to bottom.
   const [floating, setFloating] = useState<ReactNode>(null);
   const middle = center && large && Platform.OS !== 'web';
+  const sheet = useContext(SheetContext);
   const held = large && !fill ? column(center ? 560 : COLUMN) : undefined;
   const headHeld = held ?? (large && wide ? column(wide) : undefined);
+  // In a dialog over the match: a short heading with a close button, then the body.
+  if (sheet) {
+    return (
+      <View style={{ flex: 1 }}>
+        <View style={styles.header}>
+          <Text style={styles.title} numberOfLines={1}>{server?.title || title}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Close')} onPress={sheet.close} hitSlop={12}>
+            <MaterialIcons name="close" size={24} color={colors.text} />
+          </Pressable>
+        </View>
+        <LockableScroll contentStyle={styles.body}>
+          <View style={styles.stack}>{children}</View>
+        </LockableScroll>
+      </View>
+    );
+  }
   return (
     <FloatingContext.Provider value={setFloating}>
     <SafeAreaView style={styles.root}>
       {/* Only the pages listed for search engines are offered to them. */}
       <Seo title={pages[path as keyof typeof pages]?.[0] ?? title} description={pages[path as keyof typeof pages]?.[1]} index={path in pages} />
       <View style={[styles.header, headHeld]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={backTo ? () => router.replace(backTo) : leave} hitSlop={12}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} onPress={backTo ? () => router.replace(backTo) : leave} hitSlop={12}>
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Text style={styles.title} numberOfLines={1}>{server?.title || title}</Text>
       </View>
       {chips ? <Text style={styles.chips}>{isPredict(exp) && /^\/(betting|predict|match)(\/|$)/.test(path) ? POINTS_NOTICE : typeof chips === 'string' ? chips : CHIPS_NOTICE}</Text> : null}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {fill ? children : (
+        {fill ? children : list ? (
+          <FlatList
+            data={list.data}
+            keyExtractor={(it, i) => (list.key ? list.key(it, i) : String((it as { id?: unknown })?.id ?? i))}
+            renderItem={({ item, index }) => <View style={[styles.row, held]}>{list.render(item, index)}</View>}
+            contentContainerStyle={styles.body}
+            keyboardShouldPersistTaps="handled"
+            initialNumToRender={8}
+            maxToRenderPerBatch={8}
+            windowSize={5}
+            removeClippedSubviews={Platform.OS !== 'web'}
+            onEndReached={list.onEnd}
+            onEndReachedThreshold={1.5}
+            ListHeaderComponent={
+              <View style={[styles.stack, held, { marginBottom: spacing.m }]}>
+                {server?.description ? <Text style={styles.muted}>{server.description}</Text> : null}
+                {children}
+                {!list.data.length ? list.empty : null}
+              </View>
+            }
+            ListFooterComponent={<>{list.footer}<WebFooter /></>}
+          />
+        ) : (
           <LockableScroll contentStyle={middle ? { ...styles.body, ...styles.middle } : styles.body}>
             <View style={[styles.stack, held]}>
               {server?.description ? <Text style={styles.muted}>{server.description}</Text> : null}
@@ -107,7 +177,7 @@ export function SignedIn({ children, why }: { children: ReactNode; why: string }
   return (
     <>
       <Muted>{why}</Muted>
-      <Button label="SIGN IN" onPress={() => go(`/sign-in?next=${encodeURIComponent(path)}`)} />
+      <Button label={tr('SIGN IN')} onPress={() => go(`/sign-in?next=${encodeURIComponent(path)}`)} />
     </>
   );
 }
@@ -143,10 +213,12 @@ export function Chip({ label, on, onPress, disabled }: {
 
 export const Wrap = ({ children }: { children: ReactNode }) => <View style={styles.wrap}>{children}</View>;
 
-export function Card({ title, detail, onPress, children, icon, image }: {
+export function Card({ title, detail, onPress, children, icon, image, avatar }: {
   title: string; detail?: string | null; onPress?: () => void; children?: ReactNode; icon?: keyof typeof MaterialIcons.glyphMap;
   /** A picture across the top, when the server has one. */
   image?: string | null;
+  /** A small picture beside the title, such as a player. */
+  avatar?: ReactNode;
 }) {
   return (
     <Pressable style={styles.card} onPress={onPress} disabled={!onPress} // A browser does not allow a button inside a button.
@@ -154,6 +226,7 @@ export function Card({ title, detail, onPress, children, icon, image }: {
       {image ? <Image source={image} style={styles.cardImage} contentFit="cover" /> : null}
       <View style={styles.cardRow}>
         {icon ? <MaterialIcons name={icon} size={22} color={colors.brand} /> : null}
+        {avatar}
         <View style={{ flex: 1 }}>
           <Text style={styles.cardTitle}>{title}</Text>
           {detail ? <Text style={styles.muted}>{detail}</Text> : null}
@@ -210,14 +283,15 @@ function LocationRetry() {
 }
 
 export function Remedy({ reason }: { reason?: string | null }) {
-  if (reason === 'verify_age') return <Button secondary label="VERIFY MY AGE" onPress={() => go('/account/verify')} />;
-  if (reason === 'verify_identity') return <Button secondary label="VERIFY MY IDENTITY" onPress={() => go('/account/verify')} />;
-  if (reason === 'sign_in') return <Button secondary label="SIGN IN" onPress={() => go('/sign-in')} />;
+  if (reason === 'verify_age') return <Button secondary label={tr('VERIFY MY AGE')} onPress={() => go('/account/verify')} />;
+  if (reason === 'verify_identity') return <Button secondary label={tr('VERIFY MY IDENTITY')} onPress={() => go('/account/verify')} />;
+  if (reason === 'sign_in') return <Button secondary label={tr('SIGN IN')} onPress={() => go('/sign-in')} />;
   if (reason === 'location_unknown' || reason === 'location_conflict') return <LocationRetry />;
   return null;
 }
 
-export const money = (minor: number, currency = 'USD') => `${(minor / 100).toFixed(2)} ${currency.toUpperCase()}`;
+/** Whole units x100 in every currency (yen too); written in the viewer's locale. */
+export const money = (minor: number, currency = 'USD') => (currency ? cash(minor, currency) : (minor / 100).toFixed(2));
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.void },
@@ -226,6 +300,7 @@ const styles = StyleSheet.create({
   chips: { color: '#FFC857', textAlign: 'center', paddingVertical: 4, marginBottom: spacing.s, fontSize: sizes.s, fontWeight: '600' },
   body: { paddingHorizontal: spacing.l, paddingBottom: spacing.xxxl },
   stack: { gap: spacing.m },
+  row: { marginBottom: spacing.m },
   middle: { flexGrow: 1, justifyContent: 'center' },
   button: { backgroundColor: colors.brand, borderRadius: radius.pill, padding: spacing.m, alignItems: 'center' },
   buttonSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },

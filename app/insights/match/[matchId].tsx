@@ -4,12 +4,13 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { api } from '@/api/http';
-import { Body, Button, Card, go, Heading, Muted, Problem, requireSignIn, Screen } from '@/components/ui';
+import { Body, Button, Card, go, Heading, Muted, Problem, requireSignIn, Screen, Windowed } from '@/components/ui';
 import { Buddy } from '@/play/Buddy';
 import { Moment, type MomentClip } from '@/play/Moment';
 import { PlayerCard, type Player } from '@/play/PlayerCard';
 import { useSession } from '@/state/session';
 import { colors } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 interface Team { samples: number; thirds: { defensive: number; middle: number; attacking: number }; width: number }
 interface Heat { samples: number; intensity: number[][] }
@@ -29,32 +30,32 @@ export default function MatchInsightsScreen() {
   const teams = Object.entries(tactics.data?.teams ?? {});
 
   return (
-    <Screen title="Match insights">
+    <Screen title={tr('Match insights')}>
       <Problem error={moments.error ?? players.error ?? tactics.error ?? heat.error} />
-      <Button label="CATCH ME UP (1 AI CREDIT)" busy={recap.isPending} onPress={() => requireSignIn(signedIn) && recap.mutate()} />
+      <Button label={tr('CATCH ME UP (1 AI CREDIT)')} busy={recap.isPending} onPress={() => requireSignIn(signedIn) && recap.mutate()} />
       <Problem error={recap.error} />
-      {recap.error?.message === 'Not enough AI credits' ? <Button secondary label="SEE PLANS" onPress={() => go('/account/plans')} /> : null}
+      {recap.error?.message === 'Not enough AI credits' ? <Button secondary label={tr('SEE PLANS')} onPress={() => go('/account/plans')} /> : null}
       {recap.data ? <Body>{recap.data.recap}</Body> : null}
 
       <Buddy matchId={matchId} />
 
-      <Heading>Moments</Heading>
-      {moments.data && !moments.data.items.length ? <Muted>None yet.</Muted> : null}
-      {moments.data?.items.map(m => (
+      <Heading>{tr('Moments')}</Heading>
+      {moments.data && !moments.data.items.length ? <Muted>{tr('None yet.')}</Muted> : null}
+      {moments.data ? <Windowed items={moments.data.items} noun="moments" render={m => (
         <Card key={m.momentId} icon="play-circle-outline" title={m.title} detail={m.tags.join(', ')} onPress={() => setPlaying(playing === m.momentId ? '' : m.momentId)}>
           {playing === m.momentId && (m.clipUrl || m.videoUrl)?.startsWith('https://') ? <Moment clip={m} /> : null}
         </Card>
-      ))}
+      )} /> : null}
 
-      <Heading>Tactics</Heading>
-      {tactics.data && !teams.length ? <Muted>No tracking data for this match.</Muted> : null}
+      <Heading>{tr('Tactics')}</Heading>
+      {tactics.data && !teams.length ? <Muted>{tr('No tracking data for this match.')}</Muted> : null}
       {teams.map(([name, t]) => (
         <Card key={name} title={name} detail={`Defence ${percent(t.thirds.defensive)} · Middle ${percent(t.thirds.middle)} · Attack ${percent(t.thirds.attacking)} · Width ${percent(t.width)}`} />
       ))}
       {heat.data?.samples ? (
         <>
-          <Heading>Heatmap</Heading>
-          <View accessible accessibilityLabel="Heatmap of player positions" style={{ borderWidth: 1, borderColor: colors.border }}>
+          <Heading>{tr('Heatmap')}</Heading>
+          <View accessible accessibilityLabel={tr('Heatmap of player positions')} style={{ borderWidth: 1, borderColor: colors.border }}>
             {heat.data.intensity.map((row, r) => (
               <View key={r} style={{ flexDirection: 'row' }}>
                 {row.map((v, c) => (
@@ -65,12 +66,12 @@ export default function MatchInsightsScreen() {
               </View>
             ))}
           </View>
-          <Muted>Own goal on the left, opponent's goal on the right.</Muted>
+          <Muted>{tr('Own goal on the left, opponent\'s goal on the right.')}</Muted>
         </>
       ) : null}
 
-      <Heading>Players in focus</Heading>
-      {players.data && !players.data.items.length ? <Muted>None yet.</Muted> : null}
+      <Heading>{tr('Players in focus')}</Heading>
+      {players.data && !players.data.items.length ? <Muted>{tr('None yet.')}</Muted> : null}
       {players.data?.items.map(p => <PlayerCard key={p.playerId} player={p} />)}
     </Screen>
   );

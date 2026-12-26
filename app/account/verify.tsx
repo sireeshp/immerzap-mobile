@@ -10,6 +10,7 @@ import { api } from '@/api/http';
 import { refreshAccount } from '@/auth/signIn';
 import { openPayment } from '@/shop/api';
 import { Body, Button, Card, Chip, Loading, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Wrap } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 
 interface Session { status: string; uploads?: Record<string, string> | null; verificationUrl?: string | null }
 const SLOTS = [
@@ -25,7 +26,7 @@ const discard = (uri: string) => {
 function Verify() {
   const explainer = useQuery({ queryKey: ['kyc', 'explainer'], queryFn: () => api<{ body: string }>('/me/kyc/explainer') });
   const types = useQuery({ queryKey: ['kyc', 'types'], queryFn: () => api<{ items: { id: string; label: string }[] }>('/me/kyc/document-types') });
-  const status = useQuery({ queryKey: ['kyc', 'status'], queryFn: () => api<{ status: string; reason?: string | null }>('/me/kyc/status') });
+  const status = useQuery({ queryKey: ['kyc', 'status'], queryFn: () => api<{ status: string; reason?: string | null; created_at?: string | null; completed_at?: string | null }>('/me/kyc/status'), refetchInterval: q => (['pending', 'submitted'].includes(q.state.data?.status ?? '') ? 20000 : false) });
   const [type, setType] = useState('');
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -92,13 +93,15 @@ function Verify() {
 
   if (status.isLoading) return <Loading />;
   const state = status.data?.status;
-  if (state === 'approved') return <Body>Your identity is verified.</Body>;
-  if (state === 'submitted') return <Body>Your documents are with a reviewer. We will let you know.</Body>;
+  const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString() : '');
+  if (state === 'approved') return <><Chip label={tr('Approved')} on onPress={() => undefined} /><Body>{tr('Your identity is verified.')}{status.data?.completed_at ? ` Checked on ${when(status.data.completed_at)}.` : ''}</Body></>;
+  if (state === 'submitted') return <><Chip label={tr('With our team')} on onPress={() => undefined} /><Body>{tr('With our team, we\'ll tell you.')}{status.data?.created_at ? ` Sent on ${when(status.data.created_at)}.` : ''}</Body></>;
 
   return (
     <>
       <Muted>{explainer.data?.body ?? ''}</Muted>
-      {state === 'rejected' ? <Body>Last check was not accepted{status.data?.reason ? `: ${status.data.reason}` : '.'}</Body> : null}
+      {state === 'pending' ? <Body>{tr('Your check is started but not sent yet. Finish it below.')}</Body> : null}
+      {state === 'rejected' ? <Body>{tr('Last check was not accepted')}{status.data?.reason ? `: ${status.data.reason}` : '.'} {tr('Try again below.')}</Body> : null}
       <Wrap>
         {types.data?.items.map(t => <Chip key={t.id} label={t.label} on={type === t.id} onPress={() => { setType(t.id); setSession(undefined); }} />)}
       </Wrap>
@@ -108,13 +111,13 @@ function Verify() {
       <Problem error={error ?? status.error} />
       {hosted ? (
         <>
-          <Muted>Finish the check on the page that opened, then come back here.</Muted>
-          <Button label="OPEN THE CHECK AGAIN" onPress={() => run(() => openPayment(hosted))} />
+          <Muted>{tr('Finish the check on the page that opened, then come back here.')}</Muted>
+          <Button label={tr('OPEN THE CHECK AGAIN')} onPress={() => run(() => openPayment(hosted))} />
         </>
       ) : session ? (
-        <Button label="SEND FOR CHECKING" busy={busy} disabled={needed.some(s => !photos[s.id])} onPress={submit} />
+        <Button label={tr('SEND FOR CHECKING')} busy={busy} disabled={needed.some(s => !photos[s.id])} onPress={submit} />
       ) : (
-        <Button label="CONTINUE" busy={busy} disabled={!type} onPress={start} />
+        <Button label={state === 'rejected' ? 'TRY AGAIN' : 'CONTINUE'} busy={busy} disabled={!type} onPress={start} />
       )}
     </>
   );
@@ -122,8 +125,8 @@ function Verify() {
 
 export default function VerifyScreen() {
   return (
-    <Screen title="Identity check">
-      <SignedIn why="Sign in to verify your identity."><Verify /></SignedIn>
+    <Screen title={tr('Identity check')}>
+      <SignedIn why={tr('Sign in to verify your identity.')}><Verify /></SignedIn>
     </Screen>
   );
 }

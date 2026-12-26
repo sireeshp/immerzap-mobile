@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
 import { attachDialogHost, closeDialog, currentDialog, watchDialogs } from './alert';
+import { tr } from '@/i18n/tr';
 
 export function AlertHost() {
   useEffect(() => attachDialogHost(), []);
@@ -13,7 +14,7 @@ export function AlertHost() {
   const finish = (b?: (typeof d.buttons)[number]) => { closeDialog(d.id); b?.onPress?.(); };
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => finish(cancel)}>
-      <Pressable style={styles.scrim} accessibilityLabel="Close" onPress={() => finish(cancel)}>
+      <Pressable style={styles.scrim} accessibilityLabel={tr('Close')} onPress={() => finish(cancel)}>
         {/* A press inside the card must not reach the scrim. */}
         <Pressable testID="alert-dialog" accessibilityRole="alert" style={styles.card} onPress={() => undefined}>
           <Text style={styles.title}>{d.title}</Text>

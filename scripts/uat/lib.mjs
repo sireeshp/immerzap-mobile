@@ -86,6 +86,7 @@ export async function openBrowser({ web, api, size = [390, 844] }) {
     go: async path => { await send('Page.navigate', { url: web + path }); await sleep(2500); },
     path: () => js('location.pathname+location.search'),
     text: () => js('document.body.innerText'),
+    eval: js,
     /** Waits for the words to be on screen. */
     see: async (words, ms = 8000) => {
       const end = Date.now() + ms;

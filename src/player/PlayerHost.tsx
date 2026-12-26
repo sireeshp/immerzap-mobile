@@ -19,6 +19,7 @@ import { cueAt, useCues } from './captions';
 import { useTiles } from './tiles';
 import type { ContentInfo } from '@/types/content';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 interface Props {
   info: ContentInfo;
@@ -119,7 +120,7 @@ export function PlayerHost({ info, uri, accent = colors.brand, onEvent, startAt,
         ) : null}
       </View>
 
-      {flat ? <Text style={styles.note}>The 360° view can’t be shown in this browser yet, so the video is playing flat.</Text> : null}
+      {flat ? <Text style={styles.note}>{tr('The 360° view can’t be shown in this browser yet, so the video is playing flat.')}</Text> : null}
 
       {dubUrl && !isImmersive && !isAR ? <DubTrack url={dubUrl} time={time} playing={playing} /> : null}
 
@@ -162,7 +163,7 @@ function ARComingSoon({ mode, accent }: { mode: PlayerKind; accent: string }) {
       <MaterialIcons name="view-in-ar" size={36} color={accent} />
       <Text style={[styles.arTitle, { color: accent }]}>{label}</Text>
       <Text style={styles.arBody}>
-        Available in the next release. Tap a different mode below to watch now.
+        {tr('Available in the next release. Tap a different mode below to watch now.')}
       </Text>
     </View>
   );

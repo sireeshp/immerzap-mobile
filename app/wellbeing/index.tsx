@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Alert, Linking } from 'react-native';
 import { api } from '@/api/http';
 import { Button, Card, go, Heading, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 
 interface Option { id: string; label: string }
 interface Org { name: string; url: string; phone: string | null; regions: string[] }
@@ -19,10 +20,10 @@ function Exclude() {
 
   return (
     <>
-      <Muted>Take a break from betting and casino games. A new choice replaces your earlier one.</Muted>
+      <Muted>{tr('Take a break from betting and casino games. A new choice replaces your earlier one.')}</Muted>
       {options.isLoading ? <Loading /> : null}
       <Problem error={options.error ?? exclude.error} />
-      {exclude.isSuccess ? <Muted>Done. You are now blocked from betting and casino games.</Muted> : null}
+      {exclude.isSuccess ? <Muted>{tr('Done. You are now blocked from betting and casino games.')}</Muted> : null}
       {options.data?.options.map(o => <Button key={o.id} secondary label={o.label.toUpperCase()} busy={exclude.isPending} onPress={() => ask(o)} />)}
     </>
   );
@@ -31,12 +32,12 @@ function Exclude() {
 export default function WellbeingScreen() {
   const orgs = useQuery({ queryKey: ['support-orgs'], queryFn: () => api<{ items: Org[] }>('/compliance/support-orgs') });
   return (
-    <Screen title="Safer play">
-      <Heading>Self-exclusion</Heading>
-      <SignedIn why="Sign in to block yourself from betting and casino games."><Exclude /></SignedIn>
-      <Heading>Family</Heading>
-      <Card icon="family-restroom" title="Parental controls" detail="Limits protected by a PIN" onPress={() => go('/wellbeing/parental')} />
-      <Heading>Get support</Heading>
+    <Screen title={tr('Safer play')}>
+      <Heading>{tr('Self-exclusion')}</Heading>
+      <SignedIn why={tr('Sign in to block yourself from betting and casino games.')}><Exclude /></SignedIn>
+      <Heading>{tr('Family')}</Heading>
+      <Card icon="family-restroom" title={tr('Parental controls')} detail={tr('Limits protected by a PIN')} onPress={() => go('/wellbeing/parental')} />
+      <Heading>{tr('Get support')}</Heading>
       {orgs.isLoading ? <Loading /> : null}
       <Problem error={orgs.error} />
       {orgs.data?.items.map(o => (

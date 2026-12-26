@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { api } from '@/api/http';
 import { Button, Chip, Field, Heading, leave, Loading, Muted, Problem, Screen, SignedIn, Wrap } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 
 interface Form {
   title: string;
@@ -20,8 +21,8 @@ function ReportForm({ userId, name }: { userId: string; name: string }) {
   if (send.isSuccess) {
     return (
       <>
-        <Muted>Thank you. Your report about {name} was sent.</Muted>
-        <Button label="DONE" onPress={leave} />
+        <Muted>{tr('Thank you. Your report about')} {name} {tr('was sent.')}</Muted>
+        <Button label={tr('DONE')} onPress={leave} />
       </>
     );
   }
@@ -30,7 +31,7 @@ function ReportForm({ userId, name }: { userId: string; name: string }) {
 
   return (
     <>
-      <Muted>Reporting {name}</Muted>
+      <Muted>{tr('Reporting')} {name}</Muted>
       {form.data.fields.map(f => f.type === 'select' ? (
         <Fragment key={f.id}>
           <Heading>{f.label}</Heading>
@@ -50,8 +51,8 @@ function ReportForm({ userId, name }: { userId: string; name: string }) {
 export default function ReportScreen() {
   const { userId, name } = useLocalSearchParams<{ userId: string; name?: string }>();
   return (
-    <Screen title="Report">
-      <SignedIn why="Sign in to report someone."><ReportForm userId={userId} name={name || 'this player'} /></SignedIn>
+    <Screen title={tr('Report')}>
+      <SignedIn why={tr('Sign in to report someone.')}><ReportForm userId={userId} name={name || 'this player'} /></SignedIn>
     </Screen>
   );
 }

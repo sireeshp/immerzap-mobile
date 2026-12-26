@@ -1,49 +1,45 @@
-/** Fantasy: matches open for picking, and private leagues. */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+/** Fantasy: matches to pick a team for, your entries, and a private contest by code. */
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Share } from 'react-native';
 import { api } from '@/api/http';
 import { useScreenText } from '@/api/screenText';
-import { Body, Button, Card, Empty, Field, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled } from '@/components/ui';
-import { PlayerName } from '@/components/PlayerName';
+import { Button, Card, Empty, Field, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled, Windowed } from '@/components/ui';
+import { fixture, whenWords, type Contest, type FantasyMatch, type MyEntry } from '@/fantasy/api';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
-export interface MatchRow { matchId: string; sport: string; league: string; home: string; away: string; status: string; locksInSeconds: number; simulated: boolean }
-interface League { id: string; name: string; code: string }
-interface Standing { userId: string; name: string; points: number; matches: number }
+export const matchStatus = whenWords;
 
-export const matchStatus = (m: MatchRow) =>
-  m.status === 'open' ? `Locks in ${Math.ceil(m.locksInSeconds / 60)} min` : m.status === 'live' ? 'Live' : 'Finished';
-
-function Leagues() {
-  const client = useQueryClient();
-  const [name, setName] = useState('');
-  const [code, setCode] = useState('');
-  const [open, setOpen] = useState('');
-  const leagues = useQuery({ queryKey: ['leagues'], queryFn: () => api<{ items: League[] }>('/fantasy/leagues') });
-  const table = useQuery({ queryKey: ['league', open], queryFn: () => api<{ standings: Standing[] }>(`/fantasy/leagues/${open}`), enabled: !!open });
-  const add = useMutation({
-    mutationFn: (req: { path: string; body: object }) => api(req.path, { body: req.body }),
-    onSuccess: () => { setName(''); setCode(''); client.invalidateQueries({ queryKey: ['leagues'] }); },
-  });
-
+function Mine() {
+  const entries = useQuery({ queryKey: ['fantasy', 'entries'], queryFn: () => api<{ items: MyEntry[] }>('/fantasy/me/entries') });
+  const items = entries.data?.items ?? [];
   return (
     <>
-      <Problem error={leagues.error ?? table.error ?? add.error} />
-      {leagues.data?.items.map(l => (
-        <Card key={l.id} title={l.name} detail={`Join code ${l.code}`} onPress={() => setOpen(open === l.id ? '' : l.id)}>
-          {open === l.id ? (
-            <>
-              {table.data?.standings.map((s, i) => <PlayerName key={s.userId} userId={s.userId} name={s.name} before={`${i + 1}. `} after={`  ${s.points} pts (${s.matches} played)`} />)}
-              <Button secondary label="SHARE CODE" onPress={() => Share.share({ message: `Join my Immerzap fantasy league with code ${l.code}` })} />
-            </>
-          ) : null}
-        </Card>
-      ))}
-      <Field label="New league" value={name} onChangeText={setName} maxLength={80} placeholder="League name" />
-      <Button secondary label="CREATE LEAGUE" disabled={!name.trim()} busy={add.isPending} onPress={() => add.mutate({ path: '/fantasy/leagues', body: { name: name.trim() } })} />
-      <Field label="Join with a code" value={code} onChangeText={setCode} maxLength={16} autoCapitalize="characters" />
-      <Button secondary label="JOIN LEAGUE" disabled={!code.trim()} busy={add.isPending} onPress={() => add.mutate({ path: '/fantasy/leagues/join', body: { code: code.trim() } })} />
+      <Problem error={entries.error} />
+      {entries.data && !items.length ? <Muted>{tr('No entries yet. Pick a match above, build a team and join a contest.')}</Muted> : null}
+      <Windowed items={items} noun="entries" render={e => (
+        <Card key={e.entryId} title={e.contest} detail={[e.teamName, e.rank ? `Rank ${e.rank}` : null, e.points != null ? `${e.points} pts` : null, e.prize ? `Won ${e.prize}` : null, e.status].filter(Boolean).join(' · ')} onPress={() => go(`/fantasy/${encodeURIComponent(e.matchId)}`)} />
+      )} />
+    </>
+  );
+}
+
+function ByCode() {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  async function find() {
+    setBusy(true); setError(null);
+    try {
+      const c = await api<Contest>(`/fantasy/code/${encodeURIComponent(code.trim())}`);
+      go(`/fantasy/${encodeURIComponent(c.matchId)}?contest=${encodeURIComponent(c.contestId)}`);
+    } catch (e) { setError(e); } finally { setBusy(false); }
+  }
+  return (
+    <>
+      <Field label={tr('Join a private contest with a code')} value={code} onChangeText={setCode} maxLength={16} autoCapitalize="characters" />
+      <Button secondary label={tr('FIND CONTEST')} disabled={!code.trim()} busy={busy} onPress={find} />
+      <Problem error={error} />
     </>
   );
 }
@@ -51,20 +47,29 @@ function Leagues() {
 export default function FantasyScreen() {
   const server = useScreenText();
   const { signedIn } = useSession();
-  const matches = useQuery({ queryKey: ['fantasy'], queryFn: () => api<{ items: MatchRow[] }>('/fantasy/matches'), refetchInterval: 30_000 });
+  const matches = useQuery({ queryKey: ['fantasy'], queryFn: () => api<{ items: FantasyMatch[]; groups?: { sport: string; label: string; count: number; items: FantasyMatch[] }[] }>('/fantasy/matches'), refetchInterval: 30_000 });
   useLeaveIfDisabled(matches.error);
+  // One section per sport when the server groups them; a plain list otherwise.
+  type Row = { head: string } | FantasyMatch;
+  const rows: Row[] = matches.data?.groups?.length
+    ? matches.data.groups.flatMap(g => [{ head: g.sport === 'esports' && !g.label ? 'Esports' : g.label }, ...g.items])
+    : matches.data?.items ?? [];
 
   return (
-    <Screen title="Fantasy" chips={matches.data?.items.some(m => m.simulated)}>
-      {server?.description ? null : <Muted>Free to play. Pick eleven players before the match starts.</Muted>}
-      {matches.data && !matches.data.items.length ? <Empty>No matches open right now.</Empty> : null}
+    <Screen title={tr('Fantasy')} list={{
+      data: rows, key: m => ('head' in m ? `h:${m.head}` : m.matchId),
+      render: m => 'head' in m ? <Heading>{m.head}</Heading> : <Card title={fixture(m)} detail={[m.league, whenWords(m), m.contests ? `${m.contests} contests` : null].filter(Boolean).join(' · ')} onPress={() => go(`/fantasy/${encodeURIComponent(m.matchId)}`)} />,
+      footer: (
+        <>
+          <Heading>{tr('My entries')}</Heading>
+          {signedIn ? <><Mine /><ByCode /></> : <Button secondary label={tr('SIGN IN TO PLAY CONTESTS')} onPress={() => requireSignIn(false)} />}
+        </>
+      ),
+    }}>
+      {server?.description ? null : <Muted>{tr('Free to play. Pick eleven players before the match starts.')}</Muted>}
+      {matches.data && !rows.length ? <Empty>{tr('No matches open right now.')}</Empty> : null}
       {matches.isLoading ? <Loading /> : null}
       <Problem error={matches.error} />
-      {matches.data?.items.map(m => (
-        <Card key={m.matchId} title={`${m.home} v ${m.away}`} detail={`${m.league} · ${matchStatus(m)}`} onPress={() => go(`/fantasy/${encodeURIComponent(m.matchId)}`)} />
-      ))}
-      <Heading>My leagues</Heading>
-      {signedIn ? <Leagues /> : <Button secondary label="SIGN IN TO PLAY IN LEAGUES" onPress={() => requireSignIn(false)} />}
     </Screen>
   );
 }

@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { api } from '@/api/http';
 import { Button, Card, Field, Muted, Problem, Screen, SignedIn } from '@/components/ui';
 import { radius } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 interface Pending { deviceName?: string; platform?: string; region?: string }
 
@@ -50,10 +51,10 @@ function Approve() {
           icon="devices" title={found.device.deviceName || 'A device'}
           detail={[found.device.platform, found.device.region, `Code ${found.code}`].filter(Boolean).join(' · ')}
         />
-        <Muted>Approve only if this is your device and it is showing this code. It will be signed in to your account.</Muted>
+        <Muted>{tr('Approve only if this is your device and it is showing this code. It will be signed in to your account.')}</Muted>
         <Problem error={error} />
-        <Button label="APPROVE" busy={busy} onPress={() => decide(true)} />
-        <Button secondary label="DENY" busy={busy} onPress={() => decide(false)} />
+        <Button label={tr('APPROVE')} busy={busy} onPress={() => decide(true)} />
+        <Button secondary label={tr('DENY')} busy={busy} onPress={() => decide(false)} />
       </>
     );
   }
@@ -76,7 +77,7 @@ function Approve() {
         </View>
       ) : (
         <Button
-          secondary label="SCAN THE QR CODE"
+          secondary label={tr('SCAN THE QR CODE')}
           onPress={async () => {
             const result = permission?.granted ? permission : await askPermission();
             if (result.granted) setScanning(true);
@@ -84,17 +85,17 @@ function Approve() {
           }}
         />
       )}
-      <Field label="Or type the code on the screen" value={text} onChangeText={setText} autoCapitalize="characters" placeholder="BDKT-MRWX" maxLength={9} />
+      <Field label={tr('Or type the code on the screen')} value={text} onChangeText={setText} autoCapitalize="characters" placeholder={tr('BDKT-MRWX')} maxLength={9} />
       <Problem error={error} />
-      <Button label="CONTINUE" busy={busy} disabled={!userCode(text)} onPress={() => lookUp(userCode(text)!)} />
+      <Button label={tr('CONTINUE')} busy={busy} disabled={!userCode(text)} onPress={() => lookUp(userCode(text)!)} />
     </>
   );
 }
 
 export default function LinkScreen() {
   return (
-    <Screen title="Sign in a headset or TV">
-      <SignedIn why="Sign in here first, then approve your headset or TV."><Approve /></SignedIn>
+    <Screen title={tr('Sign in a headset or TV')}>
+      <SignedIn why={tr('Sign in here first, then approve your headset or TV.')}><Approve /></SignedIn>
     </Screen>
   );
 }

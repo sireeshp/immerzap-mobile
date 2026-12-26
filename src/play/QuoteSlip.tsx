@@ -17,6 +17,7 @@ import { clearSlip, removeLeg, type Account, type Leg } from './betting';
 import { useExperience } from './betMode';
 import { cash, symbol } from './cash';
 import { confirmBet, newKey, refusal, requestQuote, showReceipt, useCountdown, useReceipt, type Quote, type Refusal } from './quote';
+import { tr } from '@/i18n/tr';
 
 type Step = 'stake' | 'price' | 'approve';
 
@@ -42,8 +43,8 @@ export function ReceiptCard() {
       {row(exp.labels.stake, receipt.stake.formatted ?? cash(receipt.stake.amountMinor, receipt.stake.currency))}
       {row('Odds', receipt.acceptedOdds)}
       {row(exp.labels.return, receipt.potentialReturn.formatted ?? cash(receipt.potentialReturn.amountMinor, receipt.potentialReturn.currency), true)}
-      <Pressable style={styles.ghost} onPress={() => go('/betting/bets')}><Text style={styles.ghostText}>View in {exp.labels.history}</Text></Pressable>
-      <Pressable style={styles.ghost} onPress={() => showReceipt(null)}><Text style={styles.ghostText}>Done</Text></Pressable>
+      <Pressable style={styles.ghost} onPress={() => go('/betting/bets')}><Text style={styles.ghostText}>{tr('View in')} {exp.labels.history}</Text></Pressable>
+      <Pressable style={styles.ghost} onPress={() => showReceipt(null)}><Text style={styles.ghostText}>{tr('Done')}</Text></Pressable>
     </View>
   );
 }
@@ -61,7 +62,7 @@ export function QuoteSlip({ leg }: { leg: Leg }) {
   const [busy, setBusy] = useState(false);
   // One key for as long as this quote is being confirmed: asking twice returns the same bet, never a second.
   const key = useRef('');
-  const limits = useQuery({ queryKey: ['betting', 'account'], queryFn: () => api<Account>('/betting/account'), enabled: signedIn }).data;
+  const limits = useQuery({ queryKey: ['betting', 'account'], queryFn: () => api<Account>('/betting/account'), enabled: signedIn && exp.mode === 'bet' && !exp.legacy, retry: false }).data;
   const currency = limits?.currency ?? (exp.wallet?.kind === 'cash' ? exp.wallet.currency : 'USD');
   const units = Math.round(Number(stake) * 100);
   const bad = !(units > 0) || units < (limits?.minStake ?? 1) || (!!limits?.maxStake && units > limits.maxStake) || unchecked || exp.state !== 'ok';
@@ -102,8 +103,8 @@ export function QuoteSlip({ leg }: { leg: Leg }) {
   );
   const links = (
     <View style={styles.links}>
-      <Pressable onPress={() => go('/betting/responsible')}><Text style={styles.link}>Responsible play</Text></Pressable>
-      <Pressable onPress={() => Linking.openURL('https://www.begambleaware.org').catch(() => undefined)}><Text style={styles.link}>Support line, 24 hours</Text></Pressable>
+      <Pressable onPress={() => go('/betting/responsible')}><Text style={styles.link}>{tr('Responsible play')}</Text></Pressable>
+      <Pressable onPress={() => Linking.openURL('https://www.begambleaware.org').catch(() => undefined)}><Text style={styles.link}>{tr('Support line, 24 hours')}</Text></Pressable>
     </View>
   );
 
@@ -120,7 +121,7 @@ export function QuoteSlip({ leg }: { leg: Leg }) {
     <View style={[styles.panel, { borderColor: tint }]}>
       <View style={styles.head}>
         <Text style={styles.title}>{exp.labels.slip}</Text>
-        <Text style={[styles.count, { color: tint, backgroundColor: `${tint}22` }]}>1 SELECTED</Text>
+        <Text style={[styles.count, { color: tint, backgroundColor: `${tint}22` }]}>{tr('1 SELECTED')}</Text>
       </View>
       <Pressable style={styles.leg} onPress={() => { removeLeg(leg.selectionId); }} accessibilityRole="button" accessibilityLabel={`Remove ${leg.label}`}>
         <MaterialIcons name="check-circle" size={22} color={tint} />
@@ -145,20 +146,20 @@ export function QuoteSlip({ leg }: { leg: Leg }) {
               </Pressable>
             ))}
           </View>
-          {limits?.minStake && limits.maxStake ? <Muted>{exp.labels.stake} {cash(limits.minStake, currency)} to {cash(limits.maxStake, currency)}.</Muted> : null}
+          {limits?.minStake && limits.maxStake ? <Muted>{exp.labels.stake} {cash(limits.minStake, currency)} {tr('to')} {cash(limits.maxStake, currency)}.</Muted> : null}
         </>
       ) : null}
 
       {step === 'price' && quote ? (
         <>
-          {moved ? <Text style={styles.warn}>The price moved from {moved.previousOdds} to {moved.currentOdds}. Check it, then confirm again.</Text> : null}
+          {moved ? <Text style={styles.warn}>{tr('The price moved from')} {moved.previousOdds} {tr('to')} {moved.currentOdds}{tr('. Check it, then confirm again.')}</Text> : null}
           {row(exp.labels.stake, quote.stake.formatted ?? cash(quote.stake.amountMinor, quote.stake.currency))}
           {row('Odds', Number(quote.decimalOdds).toFixed(2))}
           <Text style={styles.rowLabel}>{exp.labels.return}</Text>
           <Text style={[styles.big, { color: tint }]}>{quote.potentialReturn.formatted ?? cash(quote.potentialReturn.amountMinor, quote.potentialReturn.currency)}</Text>
-          {quote.maxLoss ? <Muted>You can lose at most {quote.maxLoss.formatted ?? cash(quote.maxLoss.amountMinor, quote.maxLoss.currency)}.</Muted> : null}
+          {quote.maxLoss ? <Muted>{tr('You can lose at most')} {quote.maxLoss.formatted ?? cash(quote.maxLoss.amountMinor, quote.maxLoss.currency)}.</Muted> : null}
           <Text style={[styles.timer, expired && { color: colors.warning }]}>{expired ? 'This price has expired' : `Price held for ${left}s`}</Text>
-          {quote.requiresPhoneApproval ? <Muted>You will confirm this on your phone.</Muted> : <Muted>Odds can change. Returns are not guaranteed.</Muted>}
+          {quote.requiresPhoneApproval ? <Muted>{tr('You will confirm this on your phone.')}</Muted> : <Muted>{tr('Odds can change. Returns are not guaranteed.')}</Muted>}
         </>
       ) : null}
 
@@ -166,7 +167,7 @@ export function QuoteSlip({ leg }: { leg: Leg }) {
         <>
           {exp.message ? <Muted>{exp.message}</Muted> : null}
           <Remedy reason={exp.needs} />
-          <Button secondary label="CHECK MY ACCOUNT" onPress={() => go('/betting/eligibility')} />
+          <Button secondary label={tr('CHECK MY ACCOUNT')} onPress={() => go('/betting/eligibility')} />
         </>
       ) : null}
       <Problem error={error} />
@@ -185,10 +186,10 @@ export function QuoteSlip({ leg }: { leg: Leg }) {
           >
             <Text style={styles.primaryText}>{busy ? '…' : expired ? 'Get a new price' : quote?.requiresPhoneApproval ? 'Confirm on my phone' : exp.labels.place}</Text>
           </Pressable>
-          <Pressable style={styles.ghost} onPress={() => { setStep('stake'); setQuote(undefined); setMoved(undefined); setError(undefined); }}><Text style={styles.ghostText}>Change stake</Text></Pressable>
+          <Pressable style={styles.ghost} onPress={() => { setStep('stake'); setQuote(undefined); setMoved(undefined); setError(undefined); }}><Text style={styles.ghostText}>{tr('Change stake')}</Text></Pressable>
         </>
       ) : null}
-      <Pressable style={styles.ghost} onPress={() => clearSlip()}><Text style={styles.ghostText}>Clear selection</Text></Pressable>
+      <Pressable style={styles.ghost} onPress={() => clearSlip()}><Text style={styles.ghostText}>{tr('Clear selection')}</Text></Pressable>
       {exp.disclosure ? <Muted>{exp.disclosure.text}</Muted> : null}
       {links}
     </View>

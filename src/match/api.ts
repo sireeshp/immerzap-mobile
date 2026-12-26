@@ -1,3 +1,4 @@
+import type { ContentItem } from '@/types/content';
 /** One match as the sports engine describes it (`GET /sports/matches/{id}/experience`) and the pieces behind its sections. */
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/http';
@@ -5,7 +6,7 @@ import { enc } from '@/social/api';
 import type { Experience } from '@/play/betMode';
 import { streamState } from './stream';
 
-export interface Team { teamId: string; side: 'home' | 'away'; name: string; shortName: string; color?: string }
+export interface Team { teamId: string; side: 'home' | 'away'; name: string; shortName: string; color?: string; logoUrl?: string | null; flagUrl?: string | null }
 export interface Innings { runs: number; wickets: number; legalBalls: number }
 export interface Scoreboard {
   innings?: number; battingTeamId?: string; runs?: number; wickets?: number; oversDisplay?: string; target?: number;
@@ -13,7 +14,7 @@ export interface Scoreboard {
   lastSixBalls?: string[]; firstInnings?: Innings; partnership?: { runs: number; balls: number };
 }
 export interface Player {
-  playerId: string; displayName: string; teamId: string; role?: string; isActive?: boolean; isStriker?: boolean;
+  playerId: string; displayName: string; teamId: string; imageUrl?: string | null; profileId?: string; avatar?: { initials?: string; color?: string }; role?: string; isActive?: boolean; isStriker?: boolean;
   currentMatch?: { runs?: number; balls?: number; fours?: number; sixes?: number; strikeRate?: number; status?: string; dismissal?: string | null; maidens?: number; battingOrder?: number; bowlingOrder?: number; oversDisplay?: string; runsConceded?: number; wickets?: number };
   /** at_crease | yet_to_bat | out | done: the server also sends players in batting order. */
   battingStatus?: string; canPredictRuns?: boolean; isCaptain?: boolean;
@@ -24,16 +25,38 @@ export interface LockOption { text: string; at: string; available: boolean }
 export const isOver = (status?: string) => ['finished', 'completed', 'result_pending', 'settled', 'corrected', 'abandoned', 'cancelled'].includes(status ?? '');
 export const isInPlay = (status?: string) => ['live', 'paused', 'innings_break', 'rain_delay', 'interrupted'].includes(status ?? '');
 
-export interface Market { marketKey: string; name: string; event?: string; suspended: boolean; kind?: string; flash?: boolean; selections: Selection[]; lockOptions: LockOption[] }
+export interface Market { marketKey: string; name: string; event?: string; suspended: boolean; kind?: string; flash?: boolean; group?: string | { id?: string; label?: string }; groupLabel?: string; selections: Selection[]; lockOptions: LockOption[] }
+/** The server's per-sport screen: which tabs this match has, in order, and the words for its periods and score. */
+export interface MatchLayout {
+  sport?: string; family?: 'cricket' | 'football' | 'basketball' | 'tennis' | 'esports' | 'other';
+  tabs: { id: string; label: string; kind?: string; resource?: string | null; order?: number }[];
+  vocabulary?: { clockLabel?: string; momentumUnit?: string; periodName?: string; periodPlural?: string; scoreLabel?: string; playerOfMatch?: string; leaderLabel?: string; game?: string };
+  flash?: { enabled?: boolean; title?: string }; matchup?: { enabled?: boolean; primaryRole?: string; secondaryRole?: string }; breaks?: { lifecycles?: string[]; bannerTitle?: string };
+  headline?: { kind?: 'ball_strip' | 'score_clock' | 'set_score' | 'series_score'; source?: string; note?: string };
+}
+export interface MatchStream {
+  kind: 'immerzap' | 'embed'; id: string; title?: string; language?: string; attribution?: string;
+  by?: { name?: string; platform?: string; official?: boolean };
+  embed?: { type?: 'twitch' | 'youtube'; playerUrl?: string; pageUrl?: string; needsParent?: boolean };
+  watch?: { tokenUrl?: string; detailUrl?: string };
+}
 export interface MatchExperience {
   matchId: string; revision: number;
-  experience: Experience;
-  match: { sport: string; title: string; competition?: string; status: string; startsInSeconds?: number; venue?: { name?: string }; teams: Team[]; conditions?: { pitch?: string; weather?: string; temperatureC?: number }; viewers?: number };
+  experience: Experience & { layout?: MatchLayout; esports?: MatchExperience['esports'] };
+  /** Open picks on this match; 0 means no Flash Predict or momentum. */
+  openSelectionCount?: number;
+  ads?: { rotateSec?: number; slots?: { slot: 'below_scoreboard' | 'below_picks' | string; card: ContentItem }[] };
+  streams?: { items?: MatchStream[]; url?: string };
+  esports?: { bestOf?: number; score?: { home?: number; away?: number }; rescheduled?: boolean; games?: { position: number; label: string; status?: string; winner?: 'home' | 'away' | null; winnerName?: string | null; lengthSec?: number | null; beginAt?: string | null }[] };
+  match: { sport: string; startTime?: string; lifecycle?: string; overdueSec?: number; title: string; competition?: string; status: string; startsInSeconds?: number; venue?: { name?: string }; teams: Team[]; conditions?: { pitch?: string; weather?: string; temperatureC?: number }; viewers?: number };
   scoreboard?: Scoreboard;
   currentPlayers?: { strikerId?: string; nonStrikerId?: string; bowlerId?: string; players: Player[] };
-  video?: { available: boolean; status?: string; playbackUrl?: string; canFullscreen?: boolean; latencyMs?: number };
+  video?: { companion?: { enabled?: boolean; label?: string; note?: string; delay?: { min?: number; max?: number; currentSec?: number } }; available: boolean; status?: string; playbackUrl?: string; canFullscreen?: boolean; latencyMs?: number };
   sections: { id: string; label: string; enabled: boolean }[];
   aiSummary?: { title: string; summary: string };
+  /** Live feed health: `message` says how old the last update is; picks are paused while `predictionsPaused`. */
+  feed?: { status: 'ok' | 'delayed' | 'stalled' | string; ageSec?: number | null; lastUpdateAt?: string | null; message?: string | null; reason?: string | null; predictionsPaused?: boolean };
+  phase?: { label?: string };
   freshness?: { label: string; source: string; stale: boolean; feedAgeSec?: number | null; quickMarketsPaused?: boolean };
   markets: Market[];
   resources: Record<string, string>;
@@ -43,7 +66,13 @@ export interface MatchExperience {
 export function useMatchExperience(matchId: string) {
   return useQuery({
     queryKey: ['match', matchId, 'experience'],
-    queryFn: () => api<MatchExperience>(`/sports/matches/${enc(matchId)}/experience`),
+    queryFn: async () => {
+      const d = await api<MatchExperience & { layout?: MatchLayout }>(`/sports/matches/${enc(matchId)}/experience`);
+      // The server puts the layout (and esports block) beside `experience`; the screen reads it from inside.
+      if (d.experience && !d.experience.layout && d.layout) d.experience = { ...d.experience, layout: d.layout };
+      if (d.experience && !d.experience.esports && d.esports) d.experience = { ...d.experience, esports: d.esports };
+      return d;
+    },
     // The server's own fallback rhythm; a finished match stops asking.
     // While the stream is up it says when to look again; the timer is only a net under it.
     refetchInterval: q => (isOver(q.state.data?.match.status) ? false : ((q.state.data?.realtime?.fallbackRefreshSec ?? 5) * (streamState(matchId) === 'live' ? 6 : 1)) * 1000),

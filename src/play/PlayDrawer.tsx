@@ -16,6 +16,7 @@ import { enc, useAct } from '@/social/api';
 import { flatCatalog, pathFor, startingBots, type Catalog, type Room } from '@/shows/api';
 import { RoomPlay } from '@/shows/RoomPlay';
 import { playSections, type Manifest, type PlaySection } from './experience';
+import { tr } from '@/i18n/tr';
 
 type Open = { kind: 'room'; code: string } | { kind: 'host'; id?: string } | null;
 
@@ -30,12 +31,12 @@ export function PlayDrawer({ contentId, startOpen = false }: { contentId: string
   if (!manifest.data || !sections) return null;
 
   return (
-    <Sheet title="Play" startOpen={startOpen} share={0.55}>
-      {open ? <Button secondary label="ALL GAMES" onPress={() => setOpen(null)} /> : null}
+    <Sheet title={tr('Play')} startOpen={startOpen} share={0.55}>
+      {open ? <Button secondary label={tr('ALL GAMES')} onPress={() => setOpen(null)} /> : null}
       {!signedIn ? (
         <>
-          <Muted>Sign in to play along.</Muted>
-          <Button label="SIGN IN" onPress={() => go('/sign-in')} />
+          <Muted>{tr('Sign in to play along.')}</Muted>
+          <Button label={tr('SIGN IN')} onPress={() => go('/sign-in')} />
         </>
       ) : open?.kind === 'room' ? <RoomPlay key={open.code} code={open.code} embedded />
         : open?.kind === 'host' ? (
@@ -44,7 +45,7 @@ export function PlayDrawer({ contentId, startOpen = false }: { contentId: string
         ) : (
           <>
             {gate('match_host') && manifest.data.kind === 'sports_match'
-              ? <Card icon="sports" title="Match host" detail="Predictions and quizzes through the match" onPress={() => setOpen({ kind: 'host' })} /> : null}
+              ? <Card icon="sports" title={tr('Match host')} detail={tr('Predictions and quizzes through the match')} onPress={() => setOpen({ kind: 'host' })} /> : null}
             {menu.isLoading ? <Loading /> : null}
             <Games sections={sections} onRoom={code => setOpen({ kind: 'room', code })} />
           </>
@@ -73,7 +74,7 @@ function Games({ sections, onRoom }: { sections: PlaySection[]; onRoom: (code: s
           ))}
         </Card>
       ))}
-      {!sections.length ? <Heading>No games right now</Heading> : null}
+      {!sections.length ? <Heading>{tr('No games right now')}</Heading> : null}
     </>
   );
 }

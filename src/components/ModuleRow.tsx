@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useRoomy } from '@/theme/roomy';
 import { colors, sizes, spacing, typography } from '@/theme/tokens';
 import type { ContainerModule, ContentItem } from '@/types/content';
@@ -6,15 +6,47 @@ import { BettingCard } from './BettingCard';
 import { ContentCard } from './ContentCard';
 import { BANNER_HEIGHT, gridCard, lookFor, ROW_CARD, THUMB } from './shelf';
 
+export interface ModulePart { first: boolean; total: number }
 interface ModuleRowProps {
   module: ContainerModule;
+  /** One slice of a long shelf: only the first slice carries the heading and the space above. */
+  part?: ModulePart;
+}
+
+type Roomy = ReturnType<typeof useRoomy>;
+
+/** How many cards go in one slice of a wrapping shelf: a whole number of rows, so each slice ends on a full row. */
+function perSlice(module: ContainerModule, r: Roomy): number {
+  const { style, cardSize } = lookFor(module);
+  const gap = r.large ? spacing.xl : spacing.m;
+  const inside = Math.min(r.width, 1400) - r.gutter * 2;
+  if (style === 'list') return (r.large ? r.columns : 1) * 4;
+  if (style === 'grid') {
+    const card = gridCard(cardSize, inside, gap, r.large ? 1.7 : 1);
+    return Math.max(1, Math.floor((inside + gap) / (card.width + gap))) * 4;
+  }
+  return Infinity;
+}
+
+/** A shelf cut into slices of whole rows, so a screen made of a list draws only the slices near the viewport (a row or banner shelf scrolls sideways and is windowed by its own list). */
+export function moduleParts(module: ContainerModule, r: Roomy): { key: string; module: ContainerModule; part: ModulePart }[] {
+  const items = module.items ?? [];
+  if (!items.length) return [];
+  const per = perSlice(module, r);
+  const out: { key: string; module: ContainerModule; part: ModulePart }[] = [];
+  for (let at = 0; at < items.length; at += per) {
+    out.push({ key: `${module.moduleId}-${module.title ?? ''}-${at}`, module: { ...module, items: items.slice(at, at + per) }, part: { first: at === 0, total: items.length } });
+    if (per === Infinity) break;
+  }
+  return out;
 }
 
 /**
  * One shelf, drawn as the server's `display` says: banner, row, grid or list.
- * No FlatList (it would nest inside the screen's ScrollView); shelves are short.
+ * A shelf that scrolls sideways is a horizontal FlatList, so only the cards near the edge are drawn.
+ * A tall shelf is cut into slices by `moduleParts`, which the screen's own list windows.
  */
-export function ModuleRow({ module }: ModuleRowProps) {
+export function ModuleRow({ module, part }: ModuleRowProps) {
   const { large, width: screen, columns, gutter, scale } = useRoomy();
   const gap = large ? spacing.xl : spacing.m;
   const side = { paddingHorizontal: gutter };
@@ -44,7 +76,12 @@ export function ModuleRow({ module }: ModuleRowProps) {
     const card = gridCard(cardSize, inside, gap, large ? 1.7 : 1);
     body = (
       <View style={[styles.columns, side, { gap }]}>
-        {items.map((item, i) => <ContentCard key={key(item, i)} item={item} {...card} flush />)}
+        {items.map((item, i) => (
+          // A match to bet or predict on keeps its teams, status and answer buttons; a thumbnail would drop them.
+          item.contentType === 'betting.event'
+            ? <View key={key(item, i)} style={{ flexGrow: 1, flexBasis: 300, maxWidth: large ? 520 : undefined }}><BettingCard item={item} /></View>
+            : <ContentCard key={key(item, i)} item={item} {...card} flush />
+        ))}
       </View>
     );
   } else {
@@ -53,25 +90,31 @@ export function ModuleRow({ module }: ModuleRowProps) {
       ? { width: items.length > 1 ? inside - spacing.xl : inside, height: Math.round(BANNER_HEIGHT[cardSize] * (large ? 1.6 : 1)) }
       : bigger(ROW_CARD[cardSize]);
     body = (
-      <ScrollView
+      <FlatList
         horizontal
+        data={items}
+        keyExtractor={key}
+        renderItem={({ item }) => (item.contentType === 'betting.event'
+          ? <View style={{ width: Math.max(card.width, 300) }}><BettingCard item={item} /></View>
+          : <ContentCard item={item} {...card} />)}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={[side, { gap: gap - spacing.m }]}
         snapToInterval={style === 'banner' ? card.width + gap : undefined}
         decelerationRate={style === 'banner' ? 'fast' : 'normal'}
-      >
-        {items.map((item, i) => <ContentCard key={key(item, i)} item={item} {...card} />)}
-      </ScrollView>
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+      />
     );
   }
 
   return (
-    <View style={[styles.section, large && styles.sectionLarge]}>
+    <View style={[part?.first === false ? undefined : styles.section, part?.first === false ? undefined : large && styles.sectionLarge, part?.first === false && { marginTop: gap }]}>
       {/* An empty title is a panel's cards that sit under no sub-heading. */}
-      {module.title === '' ? null : (
+      {module.title === '' || part?.first === false ? null : (
         <View style={[styles.header, side, large && { marginBottom: spacing.l }]}>
           <Text style={styles.title}>{module.title ?? module.moduleId}</Text>
-          <Text style={styles.count}>{items.length}</Text>
+          <Text style={styles.count}>{part?.total ?? items.length}</Text>
         </View>
       )}
       {body}

@@ -8,6 +8,7 @@ import { leave } from '@/components/ui';
 import { watch } from '@/watch/watchApi';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 export default function JoinScreen() {
   const [code, setCode] = useState('');
@@ -31,8 +32,8 @@ export default function JoinScreen() {
 
   return (
     <SafeAreaView style={styles.root}>
-      <Text style={styles.title}>Watch together</Text>
-      <Text style={styles.body}>Enter the code shown on your friend's headset or phone.</Text>
+      <Text style={styles.title}>{tr('Watch together')}</Text>
+      <Text style={styles.body}>{tr('Enter the code shown on your friend\'s headset or phone.')}</Text>
       <TextInput
         style={[styles.input, styles.code]}
         value={code}
@@ -46,7 +47,7 @@ export default function JoinScreen() {
         value={name}
         onChangeText={setName}
         maxLength={40}
-        placeholder="Your name"
+        placeholder={tr('Your name')}
         placeholderTextColor={colors.textDim}
       />
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -54,7 +55,7 @@ export default function JoinScreen() {
         <Text style={styles.buttonText}>{busy ? 'JOINING…' : 'JOIN'}</Text>
       </Pressable>
       <Pressable onPress={leave}>
-        <Text style={styles.body}>Cancel</Text>
+        <Text style={styles.body}>{tr('Cancel')}</Text>
       </Pressable>
     </SafeAreaView>
   );

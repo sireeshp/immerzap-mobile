@@ -20,7 +20,7 @@ import type { MatchExperience } from '@/match/api';
 jest.mock('expo-router', () => require('../routerMock'));
 let mockExp: Experience;
 jest.mock('@/play/betMode', () => ({ ...jest.requireActual('@/play/betMode'), useExperience: () => mockExp }));
-jest.mock('@/state/session', () => ({ ...jest.requireActual('@/state/session'), useSession: () => ({ signedIn: true, user: { userId: 'u1' } }) }));
+jest.mock('@/state/session', () => ({ ...jest.requireActual('@/state/session'), getSession: () => ({ token: 't' }), useSession: () => ({ signedIn: true, user: { userId: 'u1' } }) }));
 const mockApi = jest.fn();
 jest.mock('@/api/http', () => ({ ...jest.requireActual('@/api/http'), api: (...a: unknown[]) => mockApi(...a) }));
 

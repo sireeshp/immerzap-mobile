@@ -7,6 +7,7 @@ import { Button, Chip, Field, Heading, Loading, money, Muted, Problem, requireSi
 import { Leaderboard } from '@/play/Leaderboard';
 import { useSession } from '@/state/session';
 import { useEngines, type Engine } from '../index';
+import { tr } from '@/i18n/tr';
 
 interface Entry { engine_id: string; round_id: string; answers: Record<string, string>; status: string; points?: number; payout_minor?: number }
 
@@ -26,10 +27,10 @@ function Contest({ engine, mine }: { engine: Engine; mine?: Entry }) {
   const set = (id: string, value: string) => setAnswers(a => ({ ...a, [id]: value }));
 
   if (mine?.status === 'settled') {
-    return <Muted>You scored {mine.points ?? 0}{mine.payout_minor ? ` and won ${money(mine.payout_minor, engine.currency)}` : ''}.</Muted>;
+    return <Muted>{tr('You scored')} {mine.points ?? 0}{mine.payout_minor ? ` and won ${money(mine.payout_minor, engine.currency)}` : ''}.</Muted>;
   }
-  if (closed) return <Muted>Entries are closed.</Muted>;
-  if (paid) return <Muted>Entry costs {money(engine.entry_fee_minor!, engine.currency)}. Not sold in the app yet.</Muted>;
+  if (closed) return <Muted>{tr('Entries are closed.')}</Muted>;
+  if (paid) return <Muted>{tr('Entry costs')} {money(engine.entry_fee_minor!, engine.currency)}{tr('. Not sold in the app yet.')}</Muted>;
   return (
     <>
       {fields.map(f => f.options ? (
@@ -40,7 +41,7 @@ function Contest({ engine, mine }: { engine: Engine; mine?: Entry }) {
       ) : (
         <Field key={f.id} label={f.label} placeholder={f.placeholder} value={answers[f.id]} onChangeText={t => set(f.id, t)} keyboardType={f.type === 'number' ? 'number-pad' : 'default'} />
       ))}
-      {mine ? <Muted>You are in. You can change your answers until entries close.</Muted> : null}
+      {mine ? <Muted>{tr('You are in. You can change your answers until entries close.')}</Muted> : null}
       <Problem error={enter.error} />
       <Button
         label={mine ? 'UPDATE ENTRY' : 'ENTER'} busy={enter.isPending}
@@ -71,11 +72,11 @@ export default function ContestScreen() {
       {engine && !(signedIn && entries.isLoading) ? (
         <>
           <Muted>{engine.description}</Muted>
-          {engine.prize_pool_minor ? <Muted>Prize pool {money(engine.prize_pool_minor, engine.currency)}</Muted> : null}
+          {engine.prize_pool_minor ? <Muted>{tr('Prize pool')} {money(engine.prize_pool_minor, engine.currency)}</Muted> : null}
           <Contest key={mine ? 'in' : 'new'} engine={engine} mine={mine} />
         </>
       ) : null}
-      <Heading>Leaderboard</Heading>
+      <Heading>{tr('Leaderboard')}</Heading>
       <Problem error={board.error} />
       {board.data ? <Leaderboard rows={board.data.items.map(r => ({ userId: r.userId, score: `${r.points} pts` }))} /> : null}
     </Screen>

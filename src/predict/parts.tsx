@@ -6,6 +6,7 @@ import { Button, go, Loading, Muted, Problem, requireSignIn } from '@/components
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { acceptChallenge, answerCommunity, declineChallenge, useSentiment, type Achievements, type Challenge, type Community, type Leader } from './api';
+import { tr } from '@/i18n/tr';
 
 const tint = colors.predict;
 
@@ -17,7 +18,7 @@ export function Box({ children, hot }: { children: ReactNode; hot?: boolean }) {
 export function SignedIn({ children, what }: { children: ReactNode; what: string }) {
   const { signedIn } = useSession();
   if (signedIn) return <>{children}</>;
-  return <Box><Text style={styles.h}>Sign in to see {what}</Text><Button label="SIGN IN" onPress={() => requireSignIn(false)} /></Box>;
+  return <Box><Text style={styles.h}>{tr('Sign in to see')} {what}</Text><Button label={tr('SIGN IN')} onPress={() => requireSignIn(false)} /></Box>;
 }
 
 const left = (iso?: string) => {
@@ -51,11 +52,11 @@ export function ChallengeCard({ c }: { c: Challenge }) {
       <Problem error={accept.error ?? decline.error} />
       {open ? (
         <View style={styles.actions}>
-          <View style={{ flex: 1 }}><Button label="ACCEPT" busy={accept.isPending} disabled={!pick} onPress={() => accept.mutate()} /></View>
-          <View style={{ flex: 1 }}><Button secondary label="DECLINE" busy={decline.isPending} onPress={() => decline.mutate()} /></View>
+          <View style={{ flex: 1 }}><Button label={tr('ACCEPT')} busy={accept.isPending} disabled={!pick} onPress={() => accept.mutate()} /></View>
+          <View style={{ flex: 1 }}><Button secondary label={tr('DECLINE')} busy={decline.isPending} onPress={() => decline.mutate()} /></View>
         </View>
       ) : null}
-      {c.participantCount ? <Text style={styles.small}>{c.participantCount} taking part</Text> : null}
+      {c.participantCount ? <Text style={styles.small}>{c.participantCount} {tr('taking part')}</Text> : null}
     </Box>
   );
 }
@@ -66,7 +67,7 @@ function Sentiment({ matchId, p, on }: { matchId: string; p: Community; on: bool
   if (!on) return null;
   if (s.isLoading) return <Loading />;
   const d = s.data;
-  if (!d?.revealed || !d.distribution?.length) return <Text style={styles.small}>{d?.totalParticipants ?? p.participantCount ?? 0} answered · results show after you answer</Text>;
+  if (!d?.revealed || !d.distribution?.length) return <Text style={styles.small}>{d?.totalParticipants ?? p.participantCount ?? 0} {tr('answered · results show after you answer')}</Text>;
   return (
     <View style={{ gap: 4 }}>
       {d.distribution.map(o => (
@@ -75,7 +76,7 @@ function Sentiment({ matchId, p, on }: { matchId: string; p: Community; on: bool
           <View style={styles.track}><View style={{ width: `${o.percentage ?? 0}%`, height: 6, borderRadius: 3, backgroundColor: tint }} /></View>
         </View>
       ))}
-      <Text style={styles.small}>How many people chose each. This is not a forecast.</Text>
+      <Text style={styles.small}>{tr('How many people chose each. This is not a forecast.')}</Text>
     </View>
   );
 }
@@ -117,7 +118,7 @@ export function LeaderRow({ l }: { l: Leader }) {
     <View style={[styles.leader, l.isCurrentUser && { borderColor: tint, backgroundColor: `${tint}18` }]}>
       <Text style={styles.rank}>{l.rank}</Text>
       <Text style={[styles.optText, { flex: 1 }]} numberOfLines={1}>{l.displayName}{l.streak ? `  ·  ${l.streak} in a row` : ''}</Text>
-      <Text style={styles.points}>{l.points.toLocaleString()} pts</Text>
+      <Text style={styles.points}>{l.points.toLocaleString()} {tr('pts')}</Text>
     </View>
   );
 }
@@ -129,12 +130,12 @@ export function BadgeTile({ b }: { b: Achievements['badges'][number] }) {
     <View style={[styles.badge, on && { borderColor: b.color ?? tint }, b.status === 'locked' && { opacity: 0.55 }]}>
       <Text style={styles.optText}>{b.name}</Text>
       {b.description ? <Text style={styles.small}>{b.description}</Text> : null}
-      {on ? <Text style={[styles.small, { color: b.color ?? tint }]}>Unlocked</Text> : b.progress ? (
+      {on ? <Text style={[styles.small, { color: b.color ?? tint }]}>{tr('Unlocked')}</Text> : b.progress ? (
         <>
           <View style={styles.track}><View style={{ width: `${pct}%`, height: 6, borderRadius: 3, backgroundColor: tint }} /></View>
-          <Text style={styles.small}>{b.progress.current} of {b.progress.target}</Text>
+          <Text style={styles.small}>{b.progress.current} {tr('of')} {b.progress.target}</Text>
         </>
-      ) : <Text style={styles.small}>Locked</Text>}
+      ) : <Text style={styles.small}>{tr('Locked')}</Text>}
     </View>
   );
 }

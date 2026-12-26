@@ -3,6 +3,7 @@ import { StyleSheet, Switch, Text, View } from 'react-native';
 import { Button, Chip, Field as Input, Muted, Wrap } from '@/components/ui';
 import { colors, sizes, spacing } from '@/theme/tokens';
 import type { Field, Values } from './builder';
+import { tr } from '@/i18n/tr';
 
 export function FieldInput({ field, values, fields, onChange, name }: {
   field: Field; values: Values; fields: Field[]; onChange: (value: unknown) => void;
@@ -23,7 +24,7 @@ export function FieldInput({ field, values, fields, onChange, name }: {
           <Input key={i} label={`${label}, choice ${i + 1}`} value={text} maxLength={field.maxLength}
             onChangeText={next => onChange(list.map((x, j) => (j === i ? next : x)))} />
         ))}
-        {list.length < (field.max ?? 4) ? <Button secondary label="ADD AN ANSWER" onPress={() => onChange([...list, ''])} /> : null}
+        {list.length < (field.max ?? 4) ? <Button secondary label={tr('ADD AN ANSWER')} onPress={() => onChange([...list, ''])} /> : null}
       </>
     );
   }

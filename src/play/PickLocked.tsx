@@ -7,6 +7,7 @@ import { useCan } from '@/predict/api';
 import { useExperience } from './betMode';
 import { dismissPicks, usePlacedPicks } from './pickReceipt';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 const at = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
 
@@ -30,15 +31,15 @@ export function PickLocked({ matchId }: { matchId?: string }) {
           </View>
           <View style={styles.row}>
             <Text style={styles.pending}>{exp.labels.pending.toUpperCase()}</Text>
-            <Text style={[styles.pts, { color: tint }]}>+{p.rewardPoints} pts</Text>
+            <Text style={[styles.pts, { color: tint }]}>+{p.rewardPoints} {tr('pts')}</Text>
           </View>
-          <View style={styles.row}><Text style={styles.label}>{exp.labels.return}</Text><Text style={styles.value}>+{p.rewardPoints} pts</Text></View>
+          <View style={styles.row}><Text style={styles.label}>{exp.labels.return}</Text><Text style={styles.value}>+{p.rewardPoints} {tr('pts')}</Text></View>
           {p.lockAt ? <View style={styles.row}><Text style={styles.label}>{open(p) ? 'Locks at' : 'Locked at'}</Text><Text style={styles.value}>{at(p.lockAt)}</Text></View> : null}
         </View>
       ))}
-      <Pressable accessibilityRole="button" style={[styles.primary, { backgroundColor: tint }]} onPress={() => go('/betting/bets')}><Text style={styles.primaryText}>View {exp.labels.history}</Text></Pressable>
-      <Pressable accessibilityRole="button" style={styles.ghost} onPress={() => dismissPicks(picks)}><Text style={styles.ghostText}>Make another pick</Text></Pressable>
-      {create ? <Pressable accessibilityRole="button" style={styles.ghost} onPress={() => go(`/predict/create?matchId=${encodeURIComponent(picks[0]!.matchId)}`)}><Text style={styles.ghostText}>Create a challenge</Text></Pressable> : null}
+      <Pressable accessibilityRole="button" style={[styles.primary, { backgroundColor: tint }]} onPress={() => go('/betting/bets')}><Text style={styles.primaryText}>{tr('View')} {exp.labels.history}</Text></Pressable>
+      <Pressable accessibilityRole="button" style={styles.ghost} onPress={() => dismissPicks(picks)}><Text style={styles.ghostText}>{tr('Make another pick')}</Text></Pressable>
+      {create ? <Pressable accessibilityRole="button" style={styles.ghost} onPress={() => go(`/predict/create?matchId=${encodeURIComponent(picks[0]!.matchId)}`)}><Text style={styles.ghostText}>{tr('Create a challenge')}</Text></Pressable> : null}
     </View>
   );
 }

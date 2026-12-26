@@ -1,6 +1,7 @@
 /** Sign up, sign in with email, Apple or Google, reset a password, and sign out. */
 import * as AppleAuthentication from 'expo-apple-authentication';
 import Constants from 'expo-constants';
+import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { api } from '@/api/http';
 import { queryClient } from '@/api/queryClient';
@@ -100,20 +101,36 @@ export async function signOut() {
   await endLocalSession();
 }
 
-let renewed = 0;
+const RENEWED_KEY = 'immerzap_renewed_at';
+let renewing: Promise<void> | null = null;
 
-/** Swaps the token for a fresh one, at most once a day, so a phone in use stays signed in. */
-export async function renewSignIn() {
-  const { token } = getSession();
-  if (!token || Date.now() - renewed < 24 * 60 * 60 * 1000) return;
-  const fresh = await api<{ token: string; userToken?: string }>('/auth/refresh', { method: 'POST' });
-  if (getSession().token !== token) return;
-  renewed = Date.now();
-  await updateTokens(fresh.token, fresh.userToken ?? null);
+/** Swaps the token for a fresh one, at most once a day (remembered across page loads), so a phone in use stays signed in. */
+export function renewSignIn(): Promise<void> {
+  renewing ??= (async () => {
+    const { token } = getSession();
+    if (!token) return;
+    const last = Number(await SecureStore.getItemAsync(RENEWED_KEY).catch(() => null)) || 0;
+    if (Date.now() - last < 24 * 60 * 60 * 1000) return;
+    const fresh = await api<{ token: string; userToken?: string }>('/auth/refresh', { method: 'POST' });
+    if (getSession().token !== token) return;
+    await SecureStore.setItemAsync(RENEWED_KEY, String(Date.now())).catch(() => undefined);
+    await updateTokens(fresh.token, fresh.userToken ?? null);
+  })().finally(() => { renewing = null; });
+  return renewing;
 }
 
 /** Re-reads the account (plan, age check). A signed-out device gets 401 here. */
-export async function refreshAccount() {
+let reading: Promise<void> | null = null;
+let readAt = 0;
+export function refreshAccount(maxAgeMs = 0): Promise<void> {
+  // Calls made together share one request; a caller that can live with a recent answer says how recent.
+  if (reading) return reading;
+  if (Date.now() - readAt < maxAgeMs) return Promise.resolve();
+  reading = readAccount().then(() => { readAt = Date.now(); }).finally(() => { reading = null; });
+  return reading;
+}
+
+async function readAccount() {
   const before = getSession();
   if (!before.token) return;
   const { user } = await api<{ user: User }>('/auth/me');

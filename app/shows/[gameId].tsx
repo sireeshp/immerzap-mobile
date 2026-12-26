@@ -10,6 +10,7 @@ import { useSession } from '@/state/session';
 import { enc, useAct } from '@/social/api';
 import { GuideCard } from '@/shows/Guide';
 import { flatCatalog, flatRules, startingBots, type Catalog, type Guide, type Room, type Tier } from '@/shows/api';
+import { tr } from '@/i18n/tr';
 
 const catalogTiers = (c?: Catalog): Tier[] => c?.entryTiers ?? [];
 
@@ -37,7 +38,7 @@ export default function ShowGameScreen() {
   const [open, setOpen] = useState(false);
   const act = useAct();
 
-  if (!game) return <Screen title="Game">{catalog.error ? <Problem error={catalog.error} /> : <Loading />}</Screen>;
+  if (!game) return <Screen title={tr('Game')}>{catalog.error ? <Problem error={catalog.error} /> : <Loading />}</Screen>;
   // Enough computer players to start alone, unless the person chooses otherwise.
   const fill = bots ?? startingBots(game);
   const create = () => requireSignIn(signedIn) && act.mutate(async () => {
@@ -56,36 +57,36 @@ export default function ShowGameScreen() {
       {game.imageUrl ? <Image source={{ uri: game.imageUrl }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md }} contentFit="cover" /> : null}
       <Body>{flatRules(gameId, language) ?? rules.data?.howToPlay ?? game.howToPlay}</Body>
       <GuideCard guide={rules.data?.guide ?? game.guide} />
-      <Muted>{game.minPlayers}-{game.maxPlayers} players · about {game.durationMinutes} min · {game.minimumAge}+ · free, no money</Muted>
-      {game.crossPlay === 'headset_to_play' ? <Muted>Playing this one needs a headset. On your phone you can host and watch.</Muted> : null}
-      {game.touchEdition ? <Heading>Touch Edition</Heading> : null}
+      <Muted>{game.minPlayers}-{game.maxPlayers} {tr('players · about')} {game.durationMinutes} {tr('min ·')} {game.minimumAge}{tr('+ · free, no money')}</Muted>
+      {game.crossPlay === 'headset_to_play' ? <Muted>{tr('Playing this one needs a headset. On your phone you can host and watch.')}</Muted> : null}
+      {game.touchEdition ? <Heading>{tr('Touch Edition')}</Heading> : null}
       {game.controls ? <Muted>{`On a phone: ${game.controls.touch}. Scores are also ranked separately for phones and headsets.`}</Muted> : null}
       {signedIn && all.some(locked) ? <Muted>{lockedWhy || 'Paid tables are for verified adults. Practice is free.'}</Muted> : null}
       {tiers.length > 1 ? (
         <>
-          <Heading>Table</Heading>
+          <Heading>{tr('Table')}</Heading>
           <Wrap>{tiers.map(t => <Chip key={t.points} label={t.points ? `${t.name} · ${t.points} points` : t.name} on={table === t.points} onPress={() => setTable(t.points)} />)}</Wrap>
           {tier?.blurb ? <Muted>{tier.blurb}</Muted> : null}
-          {tier?.adultsOnly ? <Muted>Paid tables are for verified adults. Play points have no cash value.</Muted> : null}
+          {tier?.adultsOnly ? <Muted>{tr('Paid tables are for verified adults. Play points have no cash value.')}</Muted> : null}
           {tier && tier.canAfford === false ? (
             <>
               <Muted>{`You need ${tier.points} points for this table.`}</Muted>
-              <Button secondary label="GET POINTS" onPress={() => go('/points')} />
+              <Button secondary label={tr('GET POINTS')} onPress={() => go('/points')} />
             </>
           ) : null}
         </>
       ) : null}
-      <Heading>Questions from</Heading>
+      <Heading>{tr('Questions from')}</Heading>
       <Wrap>{Object.entries(catalog.data!.regions).map(([id, name]) => <Chip key={id} label={name} on={region === id} onPress={() => setRegion(id)} />)}</Wrap>
-      <Heading>Language of the instructions</Heading>
+      <Heading>{tr('Language of the instructions')}</Heading>
       <Wrap>{Object.entries(catalog.data!.languages).map(([id, name]) => <Chip key={id} label={name} on={language === id} onPress={() => setLanguage(id)} />)}</Wrap>
       {packs.data?.items.length ? (
         <>
-          <Heading>Extra content</Heading>
+          <Heading>{tr('Extra content')}</Heading>
           <Wrap>{packs.data.items.map(p => <Chip key={p.packId} label={p.title} on={pack === p.packId} onPress={() => setPack(pack === p.packId ? '' : p.packId)} />)}</Wrap>
         </>
       ) : null}
-      <Heading>AI players</Heading>
+      <Heading>{tr('AI players')}</Heading>
       <Wrap>{[...new Set([0, fill, 1, 3, 5, 11])].filter(n => n < game.maxPlayers).sort((x, y) => x - y).map(n => <Chip key={n} label={String(n)} on={fill === n} onPress={() => setBots(n)} />)}</Wrap>
       {openField ? (
         <>
@@ -95,9 +96,9 @@ export default function ShowGameScreen() {
       ) : null}
       <Problem error={act.error} />
       {mine.data?.offer ? <Muted>{mine.data.offer.reason}</Muted> : null}
-      {needsAge ? <Button secondary label="VERIFY MY AGE" onPress={() => go('/account/verify')} /> : null}
-      {game.playNow && game.crossPlay !== 'headset_to_play' ? <Button label="PLAY NOW WITH AI PLAYERS" busy={act.isPending} disabled={tier?.canAfford === false} onPress={playNow} /> : null}
-      <Button secondary={!!game.playNow} label="CREATE A ROOM" busy={act.isPending} disabled={tier?.canAfford === false} onPress={create} />
+      {needsAge ? <Button secondary label={tr('VERIFY MY AGE')} onPress={() => go('/account/verify')} /> : null}
+      {game.playNow && game.crossPlay !== 'headset_to_play' ? <Button label={tr('PLAY NOW WITH AI PLAYERS')} busy={act.isPending} disabled={tier?.canAfford === false} onPress={playNow} /> : null}
+      <Button secondary={!!game.playNow} label={tr('CREATE A ROOM')} busy={act.isPending} disabled={tier?.canAfford === false} onPress={create} />
     </Screen>
   );
 }

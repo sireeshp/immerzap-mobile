@@ -6,6 +6,7 @@ import { Linking } from 'react-native';
 import { api } from '@/api/http';
 import { Body, Button, Card, Field, Heading, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
 import { confirm } from '@/shop/api';
+import { tr } from '@/i18n/tr';
 
 type Type = 'totp' | 'sms' | 'email';
 interface Security {
@@ -16,11 +17,11 @@ interface Security {
 
 function Codes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   return (
-    <Card title="Save your recovery codes">
-      <Muted>Each works once if you lose your phone. They are shown only now.</Muted>
+    <Card title={tr('Save your recovery codes')}>
+      <Muted>{tr('Each works once if you lose your phone. They are shown only now.')}</Muted>
       {codes.map(c => <Body key={c}>{c}</Body>)}
-      <Button secondary label="COPY" onPress={() => Clipboard.setStringAsync(codes.join('\n'))} />
-      <Button label="I HAVE SAVED THEM" onPress={onDone} />
+      <Button secondary label={tr('COPY')} onPress={() => Clipboard.setStringAsync(codes.join('\n'))} />
+      <Button label={tr('I HAVE SAVED THEM')} onPress={onDone} />
     </Card>
   );
 }
@@ -40,20 +41,20 @@ function Setup({ type, hasPhone, onDone }: { type: Type; hasPhone?: boolean; onD
     <Card title={type === 'totp' ? 'Authenticator app' : type === 'sms' ? 'Text message' : 'Email'}>
       {!started ? (
         <>
-          {type === 'sms' && !hasPhone ? <Field label="Phone, with country code" value={phone} onChangeText={setPhone} keyboardType="phone-pad" /> : null}
-          <Button label="CONTINUE" busy={start.isPending} disabled={type === 'sms' && !hasPhone && phone.trim().length < 8} onPress={() => start.mutate()} />
+          {type === 'sms' && !hasPhone ? <Field label={tr('Phone, with country code')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" /> : null}
+          <Button label={tr('CONTINUE')} busy={start.isPending} disabled={type === 'sms' && !hasPhone && phone.trim().length < 8} onPress={() => start.mutate()} />
         </>
       ) : (
         <>
           {type === 'totp' && start.data?.secret ? (
             <>
-              <Muted>Add this key to your authenticator app, then type the 6-digit code it shows.</Muted>
-              <Body>{start.data.secret}</Body><Button secondary label="COPY KEY" onPress={() => Clipboard.setStringAsync(start.data!.secret!)} />
-              {start.data.otpauthUri ? <Button secondary label="OPEN IN AUTHENTICATOR" onPress={() => Linking.openURL(start.data!.otpauthUri!).catch(() => undefined)} /> : null}
+              <Muted>{tr('Add this key to your authenticator app, then type the 6-digit code it shows.')}</Muted>
+              <Body>{start.data.secret}</Body><Button secondary label={tr('COPY KEY')} onPress={() => Clipboard.setStringAsync(start.data!.secret!)} />
+              {start.data.otpauthUri ? <Button secondary label={tr('OPEN IN AUTHENTICATOR')} onPress={() => Linking.openURL(start.data!.otpauthUri!).catch(() => undefined)} /> : null}
             </>
-          ) : <Muted>We sent you a code.</Muted>}
-          <Field label="6-digit code" value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" />
-          <Button label="TURN ON" busy={confirmIt.isPending} disabled={code.length !== 6} onPress={() => confirmIt.mutate()} />
+          ) : <Muted>{tr('We sent you a code.')}</Muted>}
+          <Field label={tr('6-digit code')} value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" />
+          <Button label={tr('TURN ON')} busy={confirmIt.isPending} disabled={code.length !== 6} onPress={() => confirmIt.mutate()} />
         </>
       )}
       <Problem error={start.error ?? confirmIt.error} />
@@ -95,26 +96,26 @@ function Body2() {
             return (
               <Card key={t} title={m?.title ?? (t === 'totp' ? 'Authenticator app' : t === 'sms' ? 'Text message' : 'Email')} detail={on(t) ? `On${m?.detail ? ` · ${m.detail}` : ''}` : 'Off'}>
                 {on(t) ? (
-                  <Button secondary label="TURN OFF" busy={off.isPending} disabled={offCode.trim().length < 6}
+                  <Button secondary label={tr('TURN OFF')} busy={off.isPending} disabled={offCode.trim().length < 6}
                     onPress={() => confirm('Turn this off?', 'You will need a code from a step that stays on.', () => off.mutate(t))} />
-                ) : <Button label="TURN ON" onPress={() => setSetup(t)} />}
+                ) : <Button label={tr('TURN ON')} onPress={() => setSetup(t)} />}
               </Card>
             );
           })}
           {anyOn ? (
             <>
-              <Heading>Recovery codes</Heading>
+              <Heading>{tr('Recovery codes')}</Heading>
               <Muted>{`${d.recoveryCodesLeft ?? 0} left. Type a code from one of your steps to turn a step off or to make new recovery codes.`}</Muted>
-              <Field label="A code from a step that is on" value={offCode} onChangeText={setOffCode} autoCapitalize="none" />
-              <Button secondary label="MAKE NEW RECOVERY CODES" busy={again.isPending} disabled={offCode.trim().length < 6} onPress={() => again.mutate()} />
+              <Field label={tr('A code from a step that is on')} value={offCode} onChangeText={setOffCode} autoCapitalize="none" />
+              <Button secondary label={tr('MAKE NEW RECOVERY CODES')} busy={again.isPending} disabled={offCode.trim().length < 6} onPress={() => again.mutate()} />
             </>
           ) : null}
           {d.passkeys?.length ? (
             <>
-              <Heading>Passkeys</Heading>
+              <Heading>{tr('Passkeys')}</Heading>
               {d.passkeys.map(p => (
                 <Card key={p.id} title={p.name || 'Passkey'}>
-                  <Button secondary label="REMOVE" busy={removePasskey.isPending} onPress={() => confirm('Remove this passkey?', p.name, () => removePasskey.mutate(p.id))} />
+                  <Button secondary label={tr('REMOVE')} busy={removePasskey.isPending} onPress={() => confirm('Remove this passkey?', p.name, () => removePasskey.mutate(p.id))} />
                 </Card>
               ))}
             </>
@@ -127,8 +128,8 @@ function Body2() {
 
 export default function SecurityScreen() {
   return (
-    <Screen title="Sign-in security">
-      <SignedIn why="Sign in to protect your account."><Body2 /></SignedIn>
+    <Screen title={tr('Sign-in security')}>
+      <SignedIn why={tr('Sign in to protect your account.')}><Body2 /></SignedIn>
     </Screen>
   );
 }

@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { api } from '@/api/http';
 import { Body, Button, Card, Field, Heading, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled } from '@/components/ui';
 import { type Cart, openPayment, useCart } from '@/shop/api';
+import { tr } from '@/i18n/tr';
 
 interface Address { id: string; name: string; line1: string; line2?: string; city: string; state?: string; postal_code: string; country: string }
 interface Shipping { id: string; label: string; price_minor: number; currency: string }
@@ -30,7 +31,7 @@ function AddressForm({ onSaved }: { onSaved: (id: string) => void }) {
         <Field key={key} label={label} value={form[key] ?? ''} onChangeText={v => setForm({ ...form, [key]: v })} autoCapitalize={key === 'country' ? 'characters' : 'words'} />
       ))}
       <Problem error={save.error} />
-      <Button secondary label="SAVE ADDRESS" disabled={!complete} busy={save.isPending} onPress={() => save.mutate()} />
+      <Button secondary label={tr('SAVE ADDRESS')} disabled={!complete} busy={save.isPending} onPress={() => save.mutate()} />
     </>
   );
 }
@@ -77,28 +78,28 @@ function Review() {
     <>
       {context.isLoading || cart.isLoading ? <Loading /> : null}
       <Problem error={cart.error ?? context.error ?? promo.error} />
-      <Heading>Deliver to</Heading>
+      <Heading>{tr('Deliver to')}</Heading>
       {addresses.map(a => (
         <Card key={a.id} icon={a.id === address ? 'radio-button-checked' : 'radio-button-unchecked'} title={a.name} detail={[a.line1, a.line2, a.city, a.state, a.postal_code, a.country].filter(Boolean).join(', ')} onPress={() => setAddressId(a.id)} />
       ))}
       {adding || (context.data && !addresses.length) ? (
         <AddressForm onSaved={id => { setAdding(false); setAddressId(id); client.invalidateQueries({ queryKey: ['checkout'] }); }} />
       ) : (
-        <Button secondary label="NEW ADDRESS" onPress={() => setAdding(true)} />
+        <Button secondary label={tr('NEW ADDRESS')} onPress={() => setAdding(true)} />
       )}
-      <Heading>Shipping</Heading>
+      <Heading>{tr('Shipping')}</Heading>
       {context.data?.shipping_options.map(o => (
         <Card key={o.id} icon={o.id === shippingId ? 'radio-button-checked' : 'radio-button-unchecked'} title={o.label} detail={money(o.price_minor, o.currency)} onPress={() => setShippingId(o.id)} />
       ))}
       {cart.data?.items.length && shipping ? (
         <>
-          <Heading>Total</Heading>
+          <Heading>{tr('Total')}</Heading>
           <Body>{`Items ${money(cart.data.subtotal_minor_units, cart.data.currency)}`}</Body>
           {discount ? <Body>{`Discount −${money(discount, cart.data.currency)}`}</Body> : null}
           <Body>{`Shipping ${money(shipping.price_minor, shipping.currency)}`}</Body>
           <Body>{money(cart.data.subtotal_minor_units - discount + shipping.price_minor, cart.data.currency)}</Body>
           <Problem error={pay.error} />
-          <Button label="PAY" busy={pay.isPending} disabled={!address} onPress={() => pay.mutate()} />
+          <Button label={tr('PAY')} busy={pay.isPending} disabled={!address} onPress={() => pay.mutate()} />
           <Muted>{address ? 'Payment opens in your browser.' : 'Add a delivery address to pay.'}</Muted>
         </>
       ) : null}
@@ -108,8 +109,8 @@ function Review() {
 
 export default function CheckoutScreen() {
   return (
-    <Screen title="Checkout">
-      <SignedIn why="Sign in to check out."><Review /></SignedIn>
+    <Screen title={tr('Checkout')}>
+      <SignedIn why={tr('Sign in to check out.')}><Review /></SignedIn>
     </Screen>
   );
 }

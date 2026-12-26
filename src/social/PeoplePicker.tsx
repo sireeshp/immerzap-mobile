@@ -5,6 +5,7 @@ import { api } from '@/api/http';
 import { Chip, Field, Muted, Problem, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { enc } from './api';
+import { tr } from '@/i18n/tr';
 
 export interface Person { userId: string; displayName?: string | null; handle?: string | null }
 
@@ -27,9 +28,9 @@ export function PeoplePicker({ label, picked = [], onPick }: {
   const found = useUserSearch(q);
   return (
     <>
-      <Field label={label} value={q} onChangeText={setQ} placeholder="Name or @handle" autoCapitalize="none" />
+      <Field label={label} value={q} onChangeText={setQ} placeholder={tr('Name or @handle')} autoCapitalize="none" />
       <Problem error={found.error} />
-      {found.data && !found.data.items.length ? <Muted>Nobody found.</Muted> : null}
+      {found.data && !found.data.items.length ? <Muted>{/@.+\.|^\+?[\d\s-]{7,}$/.test(q.trim()) && !q.trim().startsWith('@') ? 'Search is by name or @handle. To reach someone by email or number, use Invite by email or phone.' : 'Nobody found.'}</Muted> : null}
       <Wrap>
         {found.data?.items.map(p => (
           <Chip key={p.userId} label={p.handle ? `${personName(p)} @${p.handle}` : personName(p)} on={picked.includes(p.userId)} onPress={() => onPick(p)} />

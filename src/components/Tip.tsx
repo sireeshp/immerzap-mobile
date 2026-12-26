@@ -6,6 +6,7 @@ import { useGate } from '@/api/gate';
 import { api, ApiError } from '@/api/http';
 import { useSession } from '@/state/session';
 import { Button, Chip, go, money, Muted, Problem, requireSignIn, Wrap } from './ui';
+import { tr } from '@/i18n/tr';
 
 const AMOUNTS = [100, 200, 500, 1000];
 
@@ -27,11 +28,11 @@ export function Tip({ recipientId, name }: { recipientId: string; name: string }
 
   return (
     <>
-      <Button secondary label="SEND A TIP" busy={send.isPending} onPress={() => { send.reset(); if (requireSignIn(signedIn)) setOpen(!open); }} />
+      <Button secondary label={tr('SEND A TIP')} busy={send.isPending} onPress={() => { send.reset(); if (requireSignIn(signedIn)) setOpen(!open); }} />
       {open ? <Wrap>{AMOUNTS.map(a => <Chip key={a} label={money(a)} disabled={send.isPending} onPress={() => confirm(a)} />)}</Wrap> : null}
-      {send.isSuccess ? <Muted>Tip sent.</Muted> : null}
+      {send.isSuccess ? <Muted>{tr('Tip sent.')}</Muted> : null}
       <Problem error={send.error} />
-      {send.error instanceof ApiError && send.error.status === 402 ? <Button secondary label="OPEN WALLET" onPress={() => go('/people/wallet')} /> : null}
+      {send.error instanceof ApiError && send.error.status === 402 ? <Button secondary label={tr('OPEN WALLET')} onPress={() => go('/people/wallet')} /> : null}
     </>
   );
 }

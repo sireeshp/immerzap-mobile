@@ -6,6 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/api/http';
 import { Body, Button, Chip, Muted, Problem, Screen, SignedIn, Wrap } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 
 const TYPES: [string, string][] = [['utility_bill', 'Utility bill'], ['bank_statement', 'Bank statement'], ['government_letter', 'Government letter']];
 
@@ -39,24 +40,24 @@ function Address() {
     },
   });
 
-  if (send.isSuccess) return <Body>Sent. A reviewer will check it and we will let you know.</Body>;
+  if (send.isSuccess) return <Body>{tr('Sent. A reviewer will check it and we will let you know.')}</Body>;
   return (
     <>
-      <Muted>Send a photo of a document from the last three months that shows your name and address.</Muted>
+      <Muted>{tr('Send a photo of a document from the last three months that shows your name and address.')}</Muted>
       <Wrap>{TYPES.map(([id, label]) => <Chip key={id} label={label} on={type === id} onPress={() => setType(id)} />)}</Wrap>
-      <Button secondary label="TAKE A PHOTO" onPress={() => pick(true)} />
-      <Button secondary label="CHOOSE A PHOTO" onPress={() => pick(false)} />
-      {photo ? <Muted>Photo ready.</Muted> : null}
+      <Button secondary label={tr('TAKE A PHOTO')} onPress={() => pick(true)} />
+      <Button secondary label={tr('CHOOSE A PHOTO')} onPress={() => pick(false)} />
+      {photo ? <Muted>{tr('Photo ready.')}</Muted> : null}
       <Problem error={problem ?? send.error} />
-      <Button label="SEND FOR CHECKING" busy={send.isPending} disabled={!photo} onPress={() => send.mutate()} />
+      <Button label={tr('SEND FOR CHECKING')} busy={send.isPending} disabled={!photo} onPress={() => send.mutate()} />
     </>
   );
 }
 
 export default function AddressScreen() {
   return (
-    <Screen title="Proof of address">
-      <SignedIn why="Sign in to send your proof of address."><Address /></SignedIn>
+    <Screen title={tr('Proof of address')}>
+      <SignedIn why={tr('Sign in to send your proof of address.')}><Address /></SignedIn>
     </Screen>
   );
 }

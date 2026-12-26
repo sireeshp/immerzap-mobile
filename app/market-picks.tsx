@@ -2,8 +2,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '@/api/http';
-import { Empty, Heading, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
+import { Empty, Heading, Loading, Muted, Problem, Screen, SignedIn, Windowed } from '@/components/ui';
+import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 interface Offer { eventId: string; sport?: string; league?: string; home: string; away: string; startsAt?: string; stakePoints?: number; priced?: boolean; note?: string; choices: { side: string; label: string; rewardPoints: number }[]; yourPick?: { side: string; status: string } | null }
 interface Mine { pickId: string; eventId: string; sport?: string; home: string; away: string; startsAt?: string; side: string; label?: string; rewardPoints?: number; stakePoints?: number; status?: string; result?: string; outcome?: string }
@@ -21,12 +23,11 @@ function Body() {
   const o = list<Offer>(offers.data);
   const m = list<Mine>(mine.data);
   return (
-    <>
-      <Muted>Pick a side before kick-off. Points only: they are free and have no cash value.</Muted>
-      {offers.isLoading ? <Loading /> : null}
-      <Problem error={offers.error ?? pick.error} />
-      {o.map(x => (
-        <View key={x.eventId} style={styles.card}>
+    <Screen title={tr('Market picks')} wide={720} list={{
+      data: o,
+      key: x => x.eventId,
+      render: (x: Offer) => (
+        <View style={styles.card}>
           <Text style={styles.small}>{[x.league ?? x.sport, when(x.startsAt)].filter(Boolean).join(' · ')}</Text>
           <Text style={styles.t}>{x.home} v {x.away}</Text>
           <View style={styles.chips}>
@@ -39,24 +40,34 @@ function Body() {
               );
             })}
           </View>
-          {x.stakePoints ? <Text style={styles.small}>Stake {x.stakePoints} pts{x.yourPick ? ` · picked ${x.yourPick.side}, ${x.yourPick.status}` : ''}</Text> : null}
+          {x.stakePoints ? <Text style={styles.small}>{tr('Stake')} {x.stakePoints} {tr('pts')}{x.yourPick ? ` · picked ${x.yourPick.side}, ${x.yourPick.status}` : ''}</Text> : null}
           {x.note ? <Muted>{x.note}</Muted> : null}
         </View>
-      ))}
-      {offers.data && !o.length ? <Empty>No matches to pick right now.</Empty> : null}
-      {m.length ? <Heading>My market picks</Heading> : null}
-      {m.map(x => (
-        <View key={x.pickId} style={styles.card}>
-          <Text style={styles.t}>{x.home} v {x.away}</Text>
-          <Text style={styles.small}>{[x.label ?? x.side, x.result ?? x.status, x.outcome].filter(Boolean).join(' · ')}</Text>
+      ),
+      empty: offers.data ? <Empty>{tr('No matches to pick right now.')}</Empty> : null,
+      footer: (
+        <View style={{ gap: spacing.m }}>
+          {m.length ? <Heading>{tr('My market picks')}</Heading> : null}
+          <Windowed items={m} noun="picks" gap={spacing.m} render={x => (
+            <View key={x.pickId} style={styles.card}>
+              <Text style={styles.t}>{x.home} v {x.away}</Text>
+              <Text style={styles.small}>{[x.label ?? x.side, x.result ?? x.status, x.outcome].filter(Boolean).join(' · ')}</Text>
+            </View>
+          )} />
         </View>
-      ))}
-    </>
+      ),
+    }}>
+      <Muted>{tr('Pick a side before kick-off. Points only: they are free and have no cash value.')}</Muted>
+      {offers.isLoading ? <Loading /> : null}
+      <Problem error={offers.error ?? pick.error} />
+    </Screen>
   );
 }
 
 export default function MarketPicks() {
-  return <Screen title="Market picks" wide={720}><SignedIn why="Sign in to make market picks."><Body /></SignedIn></Screen>;
+  const { signedIn, ready } = useSession();
+  if (ready && signedIn) return <Body />;
+  return <Screen title={tr('Market picks')} wide={720}><SignedIn why={tr('Sign in to make market picks.')}><></></SignedIn></Screen>;
 }
 
 const styles = StyleSheet.create({

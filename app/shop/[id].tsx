@@ -1,16 +1,17 @@
 /** One product: pick a variant, add it to the cart or the wishlist. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { useLocalSearchParams } from 'expo-router';
+import { useRouteParams } from '@/components/sheetContext';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import { api } from '@/api/http';
 import { Body, Button, Chip, go, Heading, Loading, money, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled, Wrap } from '@/components/ui';
 import type { Product } from '@/shop/api';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
 export default function ProductScreen() {
-  const id = useLocalSearchParams<{ id: string }>().id.replace(/^printful_/, '');
+  const id = useRouteParams<{ id: string }>().id.replace(/^printful_/, '');
   const { signedIn } = useSession();
   const client = useQueryClient();
   const [picked, setPicked] = useState('');
@@ -49,7 +50,7 @@ export default function ProductScreen() {
             {info.commerce.imageUrls.map(url => <Image key={url} source={url} style={{ width: 280, height: 280 }} contentFit="contain" />)}
           </ScrollView>
           <Body>{price ? money(price, variant!.currency) : info.commerce.priceLabel}</Body>
-          {variants.length > 1 ? <Heading>Choose one</Heading> : null}
+          {variants.length > 1 ? <Heading>{tr('Choose one')}</Heading> : null}
           {variants.length > 1 ? (
             <Wrap>
               {variants.map(v => (
@@ -57,15 +58,15 @@ export default function ProductScreen() {
               ))}
             </Wrap>
           ) : null}
-          {!info.commerce.inStock ? <Muted>Out of stock.</Muted> : null}
+          {!info.commerce.inStock ? <Muted>{tr('Out of stock.')}</Muted> : null}
           <Wrap>
             <Chip label="−" disabled={qty <= 1} onPress={() => setQty(qty - 1)} />
             <Body>{qty}</Body>
             <Chip label="+" onPress={() => setQty(qty + 1)} />
           </Wrap>
-          {variants.length > 1 && !variant ? <Muted>Choose an option above to add this to your cart.</Muted> : null}
-          <Button label="ADD TO CART" disabled={!price} busy={add.isPending} onPress={() => requireSignIn(signedIn) && add.mutate()} />
-          {add.isSuccess ? <Button secondary label="ADDED · VIEW CART" onPress={() => go('/shop/cart')} /> : null}
+          {variants.length > 1 && !variant ? <Muted>{tr('Choose an option above to add this to your cart.')}</Muted> : null}
+          <Button label={tr('ADD TO CART')} disabled={!price} busy={add.isPending} onPress={() => requireSignIn(signedIn) && add.mutate()} />
+          {add.isSuccess ? <Button secondary label={tr('ADDED · VIEW CART')} onPress={() => go('/shop/cart')} /> : null}
           <Button secondary label={wished ? 'REMOVE FROM WISHLIST' : 'SAVE TO WISHLIST'} busy={wish.isPending} onPress={() => requireSignIn(signedIn) && wish.mutate()} />
         </>
       ) : null}

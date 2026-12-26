@@ -2,12 +2,13 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, go, Loading, Problem } from '@/components/ui';
+import { Button, go, Loading, Problem, Windowed } from '@/components/ui';
 import { makeReceipt, shareLink, shareTo } from '@/share/api';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { CelebrationCard } from './Celebration';
 import { useMatchState, useReport, useSeries, useWrapup, type Fixture, type LeaderRow, type MatchState, type WrapPick } from './finish';
 import type { MatchExperience } from './api';
+import { tr } from '@/i18n/tr';
 
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-IN')}`;
 const tone = (n: number) => (n > 0 ? '#2BD576' : n < 0 ? colors.live : colors.text);
@@ -23,35 +24,35 @@ export function MatchReport({ data }: { data: MatchExperience }) {
   const r = q.data;
   if (q.isLoading) return <Loading />;
   if (!r || q.error) return null;
-  if (r.status && r.status !== 'ready') return <View style={styles.card}><Eyebrow>MATCH REPORT</Eyebrow><Text style={styles.body}>The match report is being written. It will appear here in a moment.</Text></View>;
+  if (r.status && r.status !== 'ready') return <View style={styles.card}><Eyebrow>{tr('MATCH REPORT')}</Eyebrow><Text style={styles.body}>{tr('The match report is being written. It will appear here in a moment.')}</Text></View>;
   const best = (r.keyPerformers ?? []).slice(0, 5);
   return (
     <View style={styles.card}>
-      <Eyebrow>MATCH REPORT</Eyebrow>
+      <Eyebrow>{tr('MATCH REPORT')}</Eyebrow>
       {r.headline ? <Text style={styles.title}>{r.headline}</Text> : null}
       {r.summary ? <Text style={styles.body}>{r.summary}</Text> : null}
-      {r.turningPoints?.length ? <><Text style={styles.sub}>Turning points</Text>{r.turningPoints.map((t, i) => <View key={i} style={styles.bullet}><Text style={styles.dot}>●</Text><Text style={[styles.body, { flex: 1 }]}>{t}</Text></View>)}</> : null}
+      {r.turningPoints?.length ? <><Text style={styles.sub}>{tr('Turning points')}</Text>{r.turningPoints.map((t, i) => <View key={i} style={styles.bullet}><Text style={styles.dot}>●</Text><Text style={[styles.body, { flex: 1 }]}>{t}</Text></View>)}</> : null}
       {best.length ? (
         <>
-          <Text style={styles.sub}>Who mattered</Text>
+          <Text style={styles.sub}>{tr('Who mattered')}</Text>
           {best.map(p => <View key={p.name} style={styles.perf}><Text style={styles.perfName}>{p.name}{p.team ? <Text style={styles.muted}>  {p.team}</Text> : null}</Text>{p.note ? <Text style={styles.body}>{p.note}</Text> : null}</View>)}
         </>
       ) : null}
       {r.phases?.length ? (
         <>
-          <Text style={styles.sub}>Phase by phase</Text>
+          <Text style={styles.sub}>{tr('Phase by phase')}</Text>
           {r.phases.map(t => (
             <View key={t.team} style={styles.phaseTeam}>
               <Text style={styles.perfName}>{t.team}</Text>
-              <View style={styles.phaseRow}>{t.phases.map(p => <View key={p.phase} style={styles.phase}><Text style={styles.phaseName}>{p.phase}</Text><Text style={styles.phaseScore}>{p.runs}/{p.wickets}</Text>{p.runRate != null ? <Text style={styles.muted}>{p.runRate.toFixed(1)} rpo</Text> : null}</View>)}</View>
+              <View style={styles.phaseRow}>{t.phases.map(p => <View key={p.phase} style={styles.phase}><Text style={styles.phaseName}>{p.phase}</Text><Text style={styles.phaseScore}>{p.runs}/{p.wickets}</Text>{p.runRate != null ? <Text style={styles.muted}>{p.runRate.toFixed(1)} {tr('rpo')}</Text> : null}</View>)}</View>
             </View>
           ))}
         </>
       ) : null}
       {r.boundaries ? <View style={styles.phaseRow}>{Object.entries(r.boundaries).map(([team, b]) => <View key={team} style={styles.phase}><Text style={styles.phaseName}>{team}</Text><Text style={styles.phaseScore}>{b.fours} × 4  ·  {b.sixes} × 6</Text></View>)}</View> : null}
-      {r.battingReview ? <><Text style={styles.sub}>Batting</Text><Text style={styles.body}>{r.battingReview}</Text></> : null}
-      {r.bowlingReview ? <><Text style={styles.sub}>Bowling</Text><Text style={styles.body}>{r.bowlingReview}</Text></> : null}
-      {r.whatItMeans ? <><Text style={styles.sub}>What it means</Text><Text style={styles.body}>{r.whatItMeans}</Text></> : null}
+      {r.battingReview ? <><Text style={styles.sub}>{tr('Batting')}</Text><Text style={styles.body}>{r.battingReview}</Text></> : null}
+      {r.bowlingReview ? <><Text style={styles.sub}>{tr('Bowling')}</Text><Text style={styles.body}>{r.bowlingReview}</Text></> : null}
+      {r.whatItMeans ? <><Text style={styles.sub}>{tr('What it means')}</Text><Text style={styles.body}>{r.whatItMeans}</Text></> : null}
       <Text style={styles.fine}>{r.generatedBy === 'ai' ? 'Written by AI from the match record.' : 'Match report.'}</Text>
     </View>
   );
@@ -69,7 +70,7 @@ function FixtureRow({ f }: { f: Fixture }) {
         </View>
         <Text style={styles.muted}>{[f.title, when, f.venue].filter(Boolean).join(' · ')}</Text>
       </View>
-      <Text style={styles.link}>Open</Text>
+      <Text style={styles.link}>{tr('Open')}</Text>
     </Pressable>
   );
 }
@@ -85,7 +86,7 @@ export function SeriesCard({ state }: { state?: MatchState | null }) {
   const next = link.nextMatch ?? q.data?.fixtures?.upcoming?.[0];
   return (
     <View style={styles.card}>
-      <Eyebrow>{(link.name ?? 'SERIES').toUpperCase()}</Eyebrow>
+      <Pressable accessibilityRole="link" onPress={() => go(`/season/${link.seriesId}`)}><Eyebrow>{`${(link.name ?? 'SERIES').toUpperCase()}  ›`}</Eyebrow></Pressable>
       {headline ? <Text style={styles.title}>{headline}</Text> : null}
       {link.round || link.matchNumber ? <Text style={styles.muted}>{[link.round, link.matchNumber ? `Match ${link.matchNumber}` : ''].filter(Boolean).join(' · ')}</Text> : null}
       {table?.rows?.length && cols.length ? (
@@ -94,7 +95,7 @@ export function SeriesCard({ state }: { state?: MatchState | null }) {
           {table.rows.slice(0, 8).map((row, ri) => <View key={ri} style={styles.tr}>{cols.map((c, i) => <Text key={c.key} style={[styles.td, i === 0 && { flex: 2.4, textAlign: 'left', fontWeight: '700' }]} numberOfLines={1}>{String(row[c.key] ?? '')}</Text>)}</View>)}
         </View>
       ) : null}
-      {next ? <><Text style={styles.sub}>Next match</Text><FixtureRow f={next} /></> : null}
+      {next ? <><Text style={styles.sub}>{tr('Next match')}</Text><FixtureRow f={next} /></> : null}
     </View>
   );
 }
@@ -133,19 +134,19 @@ function ShareResult({ matchId, streak }: { matchId: string; streak: number }) {
   const r = make.data;
   return (
     <View style={styles.hi}>
-      <Text style={styles.chipLabel}>SHOW IT OFF</Text>
+      <Text style={styles.chipLabel}>{tr('SHOW IT OFF')}</Text>
       {r ? (
         <>
           <Image source={{ uri: r.images.story }} accessibilityLabel={r.headline} style={styles.receipt} resizeMode="contain" />
           <Text style={styles.perfName}>{r.headline}</Text>
           <View style={styles.chips}>
-            <Pressable accessibilityRole="button" style={styles.share} onPress={() => shareLink(r.link)}><Text style={styles.shareText}>Share</Text></Pressable>
+            <Pressable accessibilityRole="button" style={styles.share} onPress={() => shareLink(r.link)}><Text style={styles.shareText}>{tr('Share')}</Text></Pressable>
             {(['whatsapp', 'telegram', 'x'] as const).map(a => <Pressable key={a} accessibilityRole="button" style={styles.share} onPress={() => shareTo(r.link, a)}><Text style={styles.shareText}>{{ whatsapp: 'WhatsApp', telegram: 'Telegram', x: 'X' }[a]}</Text></Pressable>)}
           </View>
         </>
       ) : (
         <View style={{ gap: spacing.s }}>
-          <Button label="MAKE MY WIN CARD" busy={make.isPending} onPress={() => make.mutate('match')} />
+          <Button label={tr('MAKE MY WIN CARD')} busy={make.isPending} onPress={() => make.mutate('match')} />
           {streak >= 3 ? <Button secondary label={`SHARE MY ${streak}-WIN STREAK`} busy={make.isPending && kind === 'streak'} onPress={() => make.mutate('streak')} /> : null}
         </View>
       )}
@@ -162,7 +163,7 @@ export function MatchWrapup({ data }: { data: MatchExperience }) {
   const w = q.data;
   if (q.isLoading) return <Loading />;
   if (!w || q.error) return null;
-  if (!w.picks) return <View style={styles.card}><Eyebrow>YOUR MATCH</Eyebrow><Text style={styles.body}>You did not make a pick on this match. Next time, your points and rank will be here.</Text></View>;
+  if (!w.picks) return <View style={styles.card}><Eyebrow>{tr('YOUR MATCH')}</Eyebrow><Text style={styles.body}>{tr('You did not make a pick on this match. Next time, your points and rank will be here.')}</Text></View>;
   const lb = w.matchLeaderboard;
   const rows = (friends ? lb?.friends : lb?.items) ?? [];
   const decided = w.correct + w.missed;
@@ -170,31 +171,31 @@ export function MatchWrapup({ data }: { data: MatchExperience }) {
   const list = w.picksList ?? [];
   return (
     <View style={styles.card}>
-      <Eyebrow>YOUR MATCH</Eyebrow>
+      <Eyebrow>{tr('YOUR MATCH')}</Eyebrow>
       <View style={styles.netRow}>
         <Text style={[styles.net, { color: tone(w.pointsNet) }]}>{signed(w.pointsNet)}</Text>
-        <Text style={styles.netUnit}>points</Text>
-        {lb?.me ? <View style={styles.rankPill}><Text style={styles.rankPillText}>#{lb.me.rank} of {lb.players}</Text></View> : null}
+        <Text style={styles.netUnit}>{tr('points')}</Text>
+        {lb?.me ? <View style={styles.rankPill}><Text style={styles.rankPillText}>#{lb.me.rank} {tr('of')} {lb.players}</Text></View> : null}
       </View>
-      {!w.settled ? <Text style={styles.fine}>{w.open} {w.open === 1 ? 'pick is' : 'picks are'} still being decided.</Text> : null}
+      {!w.settled ? <Text style={styles.fine}>{w.open} {w.open === 1 ? 'pick is' : 'picks are'} {tr('still being decided.')}</Text> : null}
       <View style={styles.stats}>
-        <Stat label="Correct" value={w.correct} color="#2BD576" />
-        <Stat label="Missed" value={w.missed} color={w.missed ? colors.live : undefined} />
-        <Stat label="Accuracy" value={decided ? `${Math.round((100 * w.correct) / decided)}%` : '–'} />
-        <Stat label="Won" value={signed(w.pointsWon)} color="#2BD576" />
-        <Stat label="Lost" value={w.pointsLost ? signed(-w.pointsLost) : '0'} color={w.pointsLost ? colors.live : undefined} />
+        <Stat label={tr('Correct')} value={w.correct} color="#2BD576" />
+        <Stat label={tr('Missed')} value={w.missed} color={w.missed ? colors.live : undefined} />
+        <Stat label={tr('Accuracy')} value={decided ? `${Math.round((100 * w.correct) / decided)}%` : '–'} />
+        <Stat label={tr('Won')} value={signed(w.pointsWon)} color="#2BD576" />
+        <Stat label={tr('Lost')} value={w.pointsLost ? signed(-w.pointsLost) : '0'} color={w.pointsLost ? colors.live : undefined} />
       </View>
       {w.bestPick || w.hardestCorrectPick ? (
         <View style={{ gap: spacing.s }}>
-          {w.bestPick ? <View style={styles.hi}><Text style={styles.chipLabel}>BEST CALL</Text><Pickline p={w.bestPick} /></View> : null}
-          {w.hardestCorrectPick && w.hardestCorrectPick.pickId !== w.bestPick?.pickId ? <View style={styles.hi}><Text style={styles.chipLabel}>TOUGHEST CALL YOU GOT RIGHT</Text><Pickline p={w.hardestCorrectPick} /></View> : null}
+          {w.bestPick ? <View style={styles.hi}><Text style={styles.chipLabel}>{tr('BEST CALL')}</Text><Pickline p={w.bestPick} /></View> : null}
+          {w.hardestCorrectPick && w.hardestCorrectPick.pickId !== w.bestPick?.pickId ? <View style={styles.hi}><Text style={styles.chipLabel}>{tr('TOUGHEST CALL YOU GOT RIGHT')}</Text><Pickline p={w.hardestCorrectPick} /></View> : null}
         </View>
       ) : null}
       <View style={styles.stats}>
-        <Stat label="Streak" value={w.streak ?? 0} />
-        <Stat label="Best streak" value={w.bestStreak ?? 0} />
-        <Stat label="Shields" value={w.shields ?? 0} />
-        <Stat label="Total points" value={(w.totalPoints ?? 0).toLocaleString('en-IN')} />
+        <Stat label={tr('Streak')} value={w.streak ?? 0} />
+        <Stat label={tr('Best streak')} value={w.bestStreak ?? 0} />
+        <Stat label={tr('Shields')} value={w.shields ?? 0} />
+        <Stat label={tr('Total points')} value={(w.totalPoints ?? 0).toLocaleString('en-IN')} />
       </View>
       {badges.length ? <View style={styles.chips}>{badges.map(b => <View key={b} style={styles.badge}><Text style={styles.badgeText}>{b.replace(/_/g, ' ')}</Text></View>)}</View> : null}
       {lb ? (
@@ -208,12 +209,12 @@ export function MatchWrapup({ data }: { data: MatchExperience }) {
       ) : null}
       {list.length ? (
         <>
-          <Pressable accessibilityRole="button" onPress={() => setAll(v => !v)}><Text style={styles.link}>{all ? 'Hide' : 'Show'} all {list.length} of your picks</Text></Pressable>
-          {all ? list.map(p => <Pickline key={p.pickId} p={p} />) : null}
+          <Pressable accessibilityRole="button" onPress={() => setAll(v => !v)}><Text style={styles.link}>{all ? 'Hide' : 'Show'} {tr('all')} {list.length} {tr('of your picks')}</Text></Pressable>
+          {all ? <Windowed items={list} step={20} gap={0} noun="picks" render={p => <Pickline key={p.pickId} p={p} />} /> : null}
         </>
       ) : null}
       {w.settled && w.correct > 0 ? <ShareResult matchId={data.matchId} streak={w.streak ?? 0} /> : null}
-      <Pressable accessibilityRole="button" style={styles.btn} onPress={() => go('/betting/bets')}><Text style={styles.btnText}>View my picks</Text></Pressable>
+      <Pressable accessibilityRole="button" style={styles.btn} onPress={() => go('/betting/bets')}><Text style={styles.btnText}>{tr('View my picks')}</Text></Pressable>
     </View>
   );
 }

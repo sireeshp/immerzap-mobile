@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { iconFor } from '@/theme/icons';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import type { NavItem } from '@/types/content';
+import { tr } from '@/i18n/tr';
 
 export interface MoreEntry { item: NavItem; path: string }
 
@@ -14,10 +15,10 @@ export function MoreSheet({ open, entries, here, onClose, onPick }: {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('Close')} accessibilityRole="button" />
       <View style={[styles.sheet, { paddingBottom: spacing.l + insets.bottom }]} accessibilityViewIsModal>
         <View style={styles.grip} />
-        <Text style={styles.title}>More</Text>
+        <Text style={styles.title}>{tr('More')}</Text>
         <ScrollView>
           {entries.map(({ item, path }) => {
             const on = path === here;

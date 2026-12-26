@@ -2,6 +2,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 export interface ComparedTier { planId: string; name: string; features: string[]; monthlyCredits?: number }
 
@@ -32,9 +33,9 @@ export const ordered = (tiers: ComparedTier[], rows: Comparison[]) => rows.map(r
 export function PlanCompare({ tiers, current, rows }: { tiers: ComparedTier[]; current?: string; rows?: Comparison[] }) {
   const mine = (i: number) => (tiers[i]!.planId === current ? styles.mine : null);
   return (
-    <View style={styles.table} accessibilityLabel="Plan comparison">
+    <View style={styles.table} accessibilityLabel={tr('Plan comparison')}>
       <View style={styles.row}>
-        <Text style={styles.label}>Compare</Text>
+        <Text style={styles.label}>{tr('Compare')}</Text>
         {tiers.map((t, i) => <Text key={t.planId} style={[styles.cell, styles.head, mine(i)]} numberOfLines={1}>{t.name}</Text>)}
       </View>
       {(rows?.length ? ordered(tiers, rows) : compare(tiers)).map(row => (

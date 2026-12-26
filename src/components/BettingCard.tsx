@@ -9,6 +9,12 @@ import type { BettingMarket, ContentItem } from '@/types/content';
 import { CardActions } from './cardActions';
 import { openItem } from './openItem';
 import { go } from './ui';
+import { TeamCrest } from './TeamCrest';
+import { PickFooter } from './PickFooter';
+import { canPick } from './SignInPrompt';
+import { kickoff, lateBy } from '@/match/time';
+import { useT } from '@/i18n/t';
+import { tr } from '@/i18n/tr';
 
 /** "Starts in 5 min", "Starts in 2 h 10 min". */
 export function startsIn(seconds: number): string {
@@ -34,15 +40,15 @@ export function firstMarket(markets: BettingMarket[] = []): BettingMarket[] {
 
 /** The server's lifecycle words for the badge when it sent none. */
 const LIFECYCLE: Record<string, string> = {
-  starting_soon: 'STARTING SOON', toss: 'TOSS', lineup_confirmed: 'LINEUPS', paused: 'PAUSED', innings_break: 'INNINGS BREAK', rain_delay: 'RAIN DELAY',
+  starting_soon: 'STARTING SOON', delayed: 'DELAYED', toss: 'TOSS', lineup_confirmed: 'LINEUPS', paused: 'PAUSED', innings_break: 'INNINGS BREAK', rain_delay: 'RAIN DELAY',
   interrupted: 'INTERRUPTED', postponed: 'POSTPONED', abandoned: 'ABANDONED', cancelled: 'CANCELLED', completed: 'FT', result_pending: 'RESULT PENDING', settled: 'SETTLED', corrected: 'CORRECTED',
 };
 
-function Status({ status, label }: { status?: string; label?: string }) {
+function Status({ status, label, color }: { status?: string; label?: string; color?: string }) {
   if (status === 'live') {
     return <View style={styles.live}><View style={styles.dot} /><Text style={styles.liveText}>{label || 'LIVE'}</Text></View>;
   }
-  return <View style={styles.tag}><Text style={styles.tagText}>{label || (status === 'finished' ? 'FT' : 'UPCOMING')}</Text></View>;
+  return <View style={[styles.tag, color ? { borderColor: color } : null]}><Text style={[styles.tagText, color ? { color } : null]}>{label || (status === 'finished' ? 'FT' : 'UPCOMING')}</Text></View>;
 }
 
 /** "Starts in 5 min", counted down here from the seconds the server sent. */
@@ -63,6 +69,7 @@ export function BettingCard({ item }: { item: ContentItem }) {
   const betting = info.betting;
   const slip = useSlip();
   const exp = useExperience();
+  const t = useT();
   if (!betting) return null;
   const predict = isPredict(exp);
   const tint = predict ? colors.predict : colors.betting;
@@ -76,18 +83,26 @@ export function BettingCard({ item }: { item: ContentItem }) {
   const teams = betting.teams ?? [];
   const badge = info.badgeLabel === 'SOON' ? 'UPCOMING' : info.badgeLabel || (betting.lifecycle ? LIFECYCLE[betting.lifecycle] : undefined);
   const wait = useStartsIn(betting.startsInSeconds, betting.status !== 'live' && betting.status !== 'finished');
+  // The real date and time in the viewer's zone, next to the countdown.
+  const seriesId = (info as { seriesId?: string }).seriesId ?? (betting as { seriesId?: string }).seriesId;
+  const when = betting.status === 'finished' || live ? '' : kickoff(info.startUtc ?? info.scheduledStart ?? betting.startTime);
   return (
     <View style={styles.card}>
       <View style={styles.top}>
-        <Status status={betting.status} label={badge} />
-        <Text style={styles.league} numberOfLines={1}>{info.subtitle ?? betting.league}</Text>
-        {predict && choices.length ? <Text style={[styles.pts, { color: tint }]}>+{exp.rewardPoints} pts</Text> : null}
+        <Status status={betting.status} label={badge} color={betting.lifecycle === 'delayed' ? '#FB8C00' : undefined} />
+        {seriesId ? (
+          <Pressable accessibilityRole="link" accessibilityLabel={`${info.subtitle ?? betting.league}, open the season`} onPress={() => go(`/season/${seriesId}`)} style={{ flex: 1 }}>
+            <Text style={[styles.league, { textDecorationLine: 'underline' }]} numberOfLines={1}>{info.subtitle ?? betting.league}</Text>
+          </Pressable>
+        ) : <Text style={styles.league} numberOfLines={1}>{info.subtitle ?? betting.league}</Text>}
+        {predict && choices.length ? <Text style={[styles.pts, { color: tint }]}>+{exp.rewardPoints} {tr('pts')}</Text> : null}
       </View>
+      {info.featured?.reason ? <Text style={styles.why} numberOfLines={2}>{info.featured.reason}</Text> : null}
       <Pressable accessibilityRole="button" accessibilityLabel={`${info.title}, ${line}`} onPress={() => openItem(item)} style={{ gap: 4 }}>
         {teams.length >= 2 ? (
           teams.slice(0, 2).map(t => (
             <View key={t.teamId ?? t.name} style={styles.team}>
-              <View style={[styles.crest, { borderColor: t.color ?? colors.border }]}><Text style={[styles.crestText, { color: t.color ?? colors.text }]}>{t.shortName ?? t.name.slice(0, 3).toUpperCase()}</Text></View>
+              <TeamCrest name={t.name} shortName={t.shortName} color={t.color} url={t.flagUrl ?? t.logoUrl} />
               <Text style={[styles.teamName, t.isBatting && { fontWeight: '800' }]} numberOfLines={1}>{t.name}{t.isBatting ? '  ●' : ''}</Text>
               {t.score ? <Text style={styles.teamScore}>{t.score}{t.overs ? ` (${t.overs})` : ''}</Text> : null}
             </View>
@@ -95,9 +110,10 @@ export function BettingCard({ item }: { item: ContentItem }) {
         ) : <Text style={styles.title} numberOfLines={2}>{info.title}</Text>}
         {betting.summary ? <Text style={[styles.line, live && styles.lineLive]}>{betting.summary}</Text>
           : (live || betting.status === 'finished') ? (line ? <Text style={[styles.line, live && styles.lineLive]}>{line}</Text> : null)
-          : wait ? <Text style={styles.line}>{wait}</Text> : line ? <Text style={styles.line}>{line}</Text> : null}
+          : betting.lifecycle === 'delayed' ? <Text style={[styles.line, { color: '#FB8C00' }]}>{['Delayed', lateBy(betting.overdueSec), when].filter(Boolean).join(' · ')}</Text>
+          : wait || line ? <Text style={styles.line}>{[wait || line, when].filter(Boolean).join(' · ')}</Text> : when ? <Text style={styles.line}>{when}</Text> : null}
         {(betting.videoAvailable || betting.aiAvailable || betting.statisticsAvailable) ? (
-          <Text style={styles.extras}>{[betting.videoAvailable && 'Video', betting.statisticsAvailable && 'Stats', betting.aiAvailable && 'AI'].filter(Boolean).join(' · ')}</Text>
+          <Text style={styles.extras}>{[betting.videoAvailable && t('app.card.video', 'Video'), betting.statisticsAvailable && t('app.card.stats', 'Stats'), betting.aiAvailable && t('app.card.ai', 'AI')].filter(Boolean).join(' · ')}</Text>
         ) : null}
       </Pressable>
       {choices.length ? (
@@ -113,26 +129,32 @@ export function BettingCard({ item }: { item: ContentItem }) {
                   accessibilityRole="button" accessibilityState={{ selected: on, disabled: off }}
                   accessibilityLabel={`${m.label}${exp.showOdds ? `, odds ${m.odds}` : ''}${off ? ', unavailable' : ''}`}
                   style={[styles.tile, predict && styles.tilePick, on && { borderColor: tint, backgroundColor: `${tint}22`, borderWidth: 2 }]}
-                  onPress={() => toggleLeg({ selectionId: m.selectionId!, label: m.label ?? '', odds: m.decimalOdds!, matchId: betting.matchId ?? item.contentId ?? '', match: betting.match ?? info.title ?? '', market: m.marketType ?? '' })}
+                  onPress={() => canPick() && toggleLeg({ selectionId: m.selectionId!, label: m.label ?? '', odds: m.decimalOdds!, matchId: betting.matchId ?? item.contentId ?? '', match: betting.match ?? info.title ?? '', market: m.marketType ?? '' })}
                 >
                   <Text style={[styles.tileLabel, predict && styles.tileLabelPick]} numberOfLines={2}>{m.label}</Text>
-                  {off ? <Text style={styles.unavailable}>Unavailable</Text> : exp.showOdds ? <Text style={styles.odds}>{m.odds}</Text> : null}
+                  {off ? <Text style={styles.unavailable}>{tr('Unavailable')}</Text> : exp.showOdds ? <Text style={styles.odds}>{m.odds}</Text> : null}
                   {on ? <View style={[styles.check, { backgroundColor: tint }, predict && styles.checkPick]}><MaterialIcons name="check" size={12} color={predict ? colors.text : colors.textInverse} /></View> : null}
                 </Pressable>
               );
             })}
           </View>
+          <PickFooter />
         </>
       ) : null}
       <View style={styles.actions}>
         {main ? (
           <Pressable accessibilityRole="button" style={styles.ghost} onPress={() => openItem(item)}>
-            <Text style={styles.ghostText}>{predict && main.actionId === 'view_odds' ? 'Open match' : main.label}</Text>
+            <Text style={styles.ghostText}>{predict && main.actionId === 'view_odds' ? t('app.card.open_match', 'Open match') : main.label}</Text>
+          </Pressable>
+        ) : null}
+        {betting.together || betting.matchPlayUrl ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('app.card.play_together', 'Play together')} style={styles.ghost} onPress={() => openItem(item)}>
+            <Text style={styles.ghostText}>{betting.together?.aiRooms?.length ? t('app.card.play_together_ai', 'Play together · AI room') : t('app.card.play_together', 'Play together')}</Text>
           </Pressable>
         ) : null}
         {predict && betting.matchId && open ? (
           <Pressable accessibilityRole="button" style={styles.ghost} onPress={() => go(`/betting/predict/${encodeURIComponent(betting.matchId!)}`)}>
-            <Text style={[styles.ghostText, { color: tint }]}>More picks</Text>
+            <Text style={[styles.ghostText, { color: tint }]}>{t('app.card.more_picks', 'More picks')}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -149,6 +171,7 @@ const styles = StyleSheet.create({
   liveText: { color: colors.text, fontSize: sizes.xs, fontWeight: '800', letterSpacing: 0.6 },
   tag: { borderWidth: 1, borderColor: colors.borderHi, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 3 },
   tagText: { color: colors.textMuted, fontSize: sizes.xs, fontWeight: '700', letterSpacing: 0.6 },
+  why: { color: colors.textMuted, fontSize: sizes.xs, fontStyle: 'italic' },
   league: { color: colors.textMuted, fontSize: sizes.s, flex: 1 },
   pts: { fontSize: sizes.xs, ...typography.mono, backgroundColor: `${colors.predict}22`, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden' },
   title: { color: colors.text, fontSize: sizes.l, fontWeight: '700' },

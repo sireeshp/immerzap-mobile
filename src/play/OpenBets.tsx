@@ -2,24 +2,25 @@
 import { useQuery } from '@tanstack/react-query';
 import { StyleSheet, Text, View } from 'react-native';
 import { api } from '@/api/http';
-import { money } from '@/components/ui';
+import { money, Windowed } from '@/components/ui';
 import { isPredict, useExperience } from '@/play/betMode';
 import type { Bet } from '@/play/betting';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import type { MatchExperience } from '@/match/api';
+import { tr } from '@/i18n/tr';
 
 export function OpenBets({ data }: { data: MatchExperience }) {
   const exp = useExperience();
   const { signedIn } = useSession();
-  const q = useQuery({ queryKey: ['betting', 'bets'], queryFn: () => api<{ items: Bet[] }>('/betting/bets'), enabled: signedIn && !isPredict(exp) && exp.mode !== 'off', retry: false });
+  const q = useQuery({ queryKey: ['betting', 'bets'], queryFn: () => api<{ items: Bet[] }>('/betting/bets'), enabled: signedIn && !isPredict(exp) && !exp.legacy && exp.mode !== 'off', retry: false });
   const ids = new Set(data.markets.flatMap(m => m.selections.map(s => s.selectionId)));
   const mine = (q.data?.items ?? []).filter(b => b.status === 'open' && b.selections.some(s => ids.has(s.selectionId) || s.selectionId.startsWith(`${data.matchId}|`)));
   if (!mine.length) return null;
   return (
     <View style={styles.card}>
-      <Text style={styles.h}>Your open bets on this match</Text>
-      {mine.map(b => (
+      <Text style={styles.h}>{tr('Your open bets on this match')}</Text>
+      <Windowed items={mine} step={15} noun="bets" render={b => (
         <View key={b.betId} style={styles.row}>
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{b.selections.map(s => s.label).join(' + ')}</Text>
@@ -27,7 +28,7 @@ export function OpenBets({ data }: { data: MatchExperience }) {
           </View>
           <Text style={styles.ret}>{money(b.potentialReturnMinorUnits, b.currency)}</Text>
         </View>
-      ))}
+      )} />
     </View>
   );
 }

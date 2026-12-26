@@ -10,6 +10,7 @@ import { card, label, namer, type Room } from './api';
 import { ChaseBoard, Picture } from './Board';
 import { aimAt, waveDetector } from './gesture';
 import { DragAim, LookAround, SwipePad, Tiles, type Look } from './Touch';
+import { tr } from '@/i18n/tr';
 
 type Send = (move: Record<string, unknown>) => void;
 interface Props { room: Room; me: string; send: Send; busy: boolean }
@@ -64,7 +65,7 @@ function Turn({ kind, yaw, send, busy }: { kind: string; yaw: number; send: Send
   return (
     <>
       <Body>{kind === 'look' ? 'Turn to the light' : kind === 'lure' ? 'Something at the edge… stay where you are' : 'Stay where you are'}</Body>
-      <LookAround label="Room around you" view={view} onView={look} light={kind === 'look' ? yaw : undefined} />
+      <LookAround label={tr('Room around you')} view={view} onView={look} light={kind === 'look' ? yaw : undefined} />
       <Button label={kind === 'look' ? 'I AM LOOKING AT IT' : 'I AM STAYING'} busy={busy}
         onPress={() => send({ yaw: view.yaw, turned: Math.round(turned.current) })} />
     </>
@@ -77,9 +78,9 @@ function Hunt({ send, busy }: { send: Send; busy: boolean }) {
   const [at, setAt] = useState<Look>();
   return (
     <>
-      <LookAround label="Picture to search" view={view} onView={setView} onPick={setAt} picked={at} />
-      <Button secondary label="MARK THE CENTRE" onPress={() => setAt(view)} />
-      <Button label="SEND" busy={busy} disabled={!at} onPress={() => send({ ...at })} />
+      <LookAround label={tr('Picture to search')} view={view} onView={setView} onPick={setAt} picked={at} />
+      <Button secondary label={tr('MARK THE CENTRE')} onPress={() => setAt(view)} />
+      <Button label={tr('SEND')} busy={busy} disabled={!at} onPress={() => send({ ...at })} />
     </>
   );
 }
@@ -92,14 +93,14 @@ function Shoot({ sport, send, busy }: { sport: string; send: Send; busy: boolean
   return (
     <>
       <Muted>{sport === 'bowling' ? 'Tap left or right of the middle to aim.' : 'Tap the target to aim.'}</Muted>
-      <Pressable accessibilityLabel="Target" style={styles.target} onLayout={e => setSize(e.nativeEvent.layout.width || 1)}
+      <Pressable accessibilityLabel={tr('Target')} style={styles.target} onLayout={e => setSize(e.nativeEvent.layout.width || 1)}
         onPress={e => setAim(aimAt(e.nativeEvent.locationX, e.nativeEvent.locationY, size))}>
         <View pointerEvents="none" style={styles.cross} />
         {aim ? <View pointerEvents="none" style={[styles.dot, { left: `${(aim.x + 100) / 2}%`, top: `${(100 - aim.y) / 2}%` }]} /> : null}
       </Pressable>
-      <Muted>Power</Muted>
+      <Muted>{tr('Power')}</Muted>
       <Pick items={[40, 55, 70, 85, 100]} value={power} onPick={setPower} />
-      <Button label="SHOOT" busy={busy} disabled={!aim} onPress={() => send({ ...aim, power })} />
+      <Button label={tr('SHOOT')} busy={busy} disabled={!aim} onPress={() => send({ ...aim, power })} />
     </>
   );
 }
@@ -144,10 +145,10 @@ function Lightstick({ beats, send }: { beats: number[]; send: Send }) {
     return () => { gone = true; sub?.remove(); };
   }, [running]);
 
-  if (!running) return <><Muted>Tap, or wave the phone, on each flash.</Muted><Button label="START THE BEAT" onPress={start} /></>;
+  if (!running) return <><Muted>{tr('Tap, or wave the phone, on each flash.')}</Muted><Button label={tr('START THE BEAT')} onPress={start} /></>;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Wave" onPressIn={wave} style={[styles.pad, lit && styles.padLit]}>
-      <Body>WAVE</Body>
+    <Pressable accessibilityRole="button" accessibilityLabel={tr('Wave')} onPressIn={wave} style={[styles.pad, lit && styles.padLit]}>
+      <Body>{tr('WAVE')}</Body>
     </Pressable>
   );
 }
@@ -170,11 +171,11 @@ export function Moves({ room, me, send, busy }: Props) {
     return () => clearTimeout(timer);
   }, [p.hideAfterSeconds]);
   const toggle = (id: string) => setList(all => (all.includes(id) ? all.filter(x => x !== id) : [...all, id]));
-  const submit = (move: Record<string, unknown>, ready = true) => <Button label="SEND" busy={busy} disabled={!ready} onPress={() => send(move)} />;
+  const submit = (move: Record<string, unknown>, ready = true) => <Button label={tr('SEND')} busy={busy} disabled={!ready} onPress={() => send(move)} />;
 
   switch (room.gameId) {
     case 'secret_circle':
-      if (room.phase === 'talk') return <Button label="I HAVE FINISHED TALKING" busy={busy} onPress={() => send({ ready: true })} />;
+      if (room.phase === 'talk') return <Button label={tr('I HAVE FINISHED TALKING')} busy={busy} onPress={() => send({ ready: true })} />;
       return (
         <>
           <Muted>{room.phase === 'night' ? 'Everyone picks someone, so no one gives themselves away.' : 'Who do you vote out?'}</Muted>
@@ -186,7 +187,7 @@ export function Moves({ room, me, send, busy }: Props) {
         const offers = Object.entries<any>(p.offers ?? {}).filter(([, o]) => o.to === me);
         return (
           <>
-            {!offers.length ? <Muted>Nobody made you an offer.</Muted> : null}
+            {!offers.length ? <Muted>{tr('Nobody made you an offer.')}</Muted> : null}
             <Wrap>{offers.map(([from, o]) => <Chip key={from} label={`${name(from)} gives ${o.give} for ${o.want}`} on={list.includes(from)} onPress={() => toggle(from)} />)}</Wrap>
             {submit({ accept: list })}
           </>
@@ -194,23 +195,23 @@ export function Moves({ room, me, send, busy }: Props) {
       }
       return (
         <>
-          <Muted>Offer to</Muted>
+          <Muted>{tr('Offer to')}</Muted>
           <Pick items={others} value={a} onPick={setA} name={name} />
-          <Muted>You give</Muted>
+          <Muted>{tr('You give')}</Muted>
           <Pick items={p.goods ?? []} value={b} onPick={setB} />
-          <Muted>You want</Muted>
+          <Muted>{tr('You want')}</Muted>
           <Pick items={p.goods ?? []} value={c} onPick={setC} />
           {submit({ to: a, give: b, want: c }, !!(a && b && c))}
-          <Button secondary label="NO OFFER" disabled={busy} onPress={() => send({})} />
+          <Button secondary label={tr('NO OFFER')} disabled={busy} onPress={() => send({})} />
         </>
       );
     case 'majority_trap':
       return (
         <>
           <Body>{p.question}</Body>
-          <Muted>Your choice</Muted>
+          <Muted>{tr('Your choice')}</Muted>
           <Pick items={range(p.options.length)} value={a} onPick={setA} name={i => p.options[i]} />
-          <Muted>What will most people choose?</Muted>
+          <Muted>{tr('What will most people choose?')}</Muted>
           <Pick items={range(p.options.length)} value={b} onPick={setB} name={i => p.options[i]} />
           {submit({ option: a, guess: b }, a !== undefined && b !== undefined)}
         </>
@@ -219,7 +220,7 @@ export function Moves({ room, me, send, busy }: Props) {
       const shadow = mine.role === 'shadow';
       return (
         <>
-          <Muted>{shadow ? 'You are the shadow (●). Move one square at most.' : 'Search for the shadow. A number is how many steps away that search was.'} The left and right edges join.</Muted>
+          <Muted>{shadow ? 'You are the shadow (●). Move one square at most.' : 'Search for the shadow. A number is how many steps away that search was.'} {tr('The left and right edges join.')}</Muted>
           <ChaseBoard value={a} onPick={(column, row) => setA([column, row])}
             text={(column, row) => {
               if (shadow && mine.at[0] === column && mine.at[1] === row) return '●';
@@ -235,7 +236,7 @@ export function Moves({ room, me, send, busy }: Props) {
         <>
           <Body>{p.question}</Body>
           {p.show?.length && !hidden ? <Body>{p.show.join('  ')}</Body> : null}
-          <Field label="Your answer (a number)" value={text} onChangeText={setText} keyboardType="numbers-and-punctuation" />
+          <Field label={tr('Your answer (a number)')} value={text} onChangeText={setText} keyboardType="numbers-and-punctuation" />
           {submit({ value: Number(text) }, /^-?\d+$/.test(text.trim()))}
         </>
       );
@@ -243,7 +244,7 @@ export function Moves({ room, me, send, busy }: Props) {
     case 'last_light_standing':
       return (
         <>
-          <Muted>Floor {p.floor} · {p.standing} standing</Muted>
+          <Muted>{tr('Floor')} {p.floor} · {p.standing} {tr('standing')}</Muted>
           <Options options={p.options} values={p.options} send={send} busy={busy} />
         </>
       );
@@ -252,7 +253,7 @@ export function Moves({ room, me, send, busy }: Props) {
     case 'territory_clash':
       return (
         <>
-          <Muted>You are team {mine.team}. Answer, then pick a tile.</Muted>
+          <Muted>{tr('You are team')} {mine.team}{tr('. Answer, then pick a tile.')}</Muted>
           <Body>{p.question}</Body>
           <Pick items={range(p.options.length)} value={a} onPick={setA} name={i => p.options[i]} />
           <View style={styles.map}>
@@ -273,7 +274,7 @@ export function Moves({ room, me, send, busy }: Props) {
         <>
           {p.question ? <Body>{p.scene ? p.question : p.question.replace('Which way', 'Where')}</Body> : null}
           {p.scene ? <Picture text={things} /> : <Picture onPick={sector => { if (!busy) send({ sector }); }} />}
-          {room.phase === 'look' ? <Button label="I HAVE MEMORISED IT" busy={busy} onPress={() => send({ ready: true })} />
+          {room.phase === 'look' ? <Button label={tr('I HAVE MEMORISED IT')} busy={busy} onPress={() => send({ ready: true })} />
             : p.scene ? <Options options={p.scene.map((x: any) => x.object)} values={p.scene.map((x: any) => x.object)} field="object" send={send} busy={busy} /> : null}
         </>
       );
@@ -281,18 +282,18 @@ export function Moves({ room, me, send, busy }: Props) {
     case 'silent_mission':
       return (
         <>
-          <Muted>You signal for {name(mine.youSignalFor)}. Their symbol: {mine.theirSymbol}</Muted>
+          <Muted>{tr('You signal for')} {name(mine.youSignalFor)}{tr('. Their symbol:')} {mine.theirSymbol}</Muted>
           {room.phase === 'signal' ? (
             <>
               <Wrap>{(p.gestures ?? []).map((g: string) => <Chip key={g} label={label(g)} onPress={() => setList(all => [...all, g].slice(0, 5))} />)}</Wrap>
               <Body>{list.map(label).join(' · ') || 'Tap up to 5 gestures'}</Body>
-              <Button secondary label="CLEAR" disabled={!list.length} onPress={() => setList([])} />
+              <Button secondary label={tr('CLEAR')} disabled={!list.length} onPress={() => setList([])} />
               {submit({ gestures: list }, !!list.length)}
             </>
           ) : (
             <>
               {Object.entries<string[]>(p.signals ?? {}).map(([id, g]) => <Muted key={id}>{name(id)}: {g.map(label).join(', ')}</Muted>)}
-              <Muted>Which symbol is yours?</Muted>
+              <Muted>{tr('Which symbol is yours?')}</Muted>
               <Options options={p.symbols} values={p.symbols} field="symbol" send={send} busy={busy} />
             </>
           )}
@@ -305,16 +306,16 @@ export function Moves({ room, me, send, busy }: Props) {
           <Muted>{p.brief}</Muted>
           {Object.entries<string>(p.questionsAsked ?? {}).map(([i, line]) => <Muted key={i}>{p.suspects[Number(i)]}: “{line}”</Muted>)}
           <Pick items={range(p.suspects.length)} value={a} onPick={setA} name={i => p.suspects[i]} />
-          <Button label="QUESTION" busy={busy} disabled={a === undefined} onPress={() => send({ type: 'ask', suspect: a })} />
-          <Button secondary label="ACCUSE (ONE WRONG AND YOU ARE OUT)" disabled={a === undefined || busy} onPress={() => send({ type: 'accuse', suspect: a })} />
+          <Button label={tr('QUESTION')} busy={busy} disabled={a === undefined} onPress={() => send({ type: 'ask', suspect: a })} />
+          <Button secondary label={tr('ACCUSE (ONE WRONG AND YOU ARE OUT)')} disabled={a === undefined || busy} onPress={() => send({ type: 'accuse', suspect: a })} />
         </>
       );
     case 'chain_answer':
       return (
         <>
           <Body>{label(p.category)}{p.startsWith ? ` starting with “${p.startsWith.toUpperCase()}”` : ''}</Body>
-          {p.used?.length ? <Muted>Used: {p.used.join(', ')}</Muted> : null}
-          <Field label="Your word" value={text} onChangeText={setText} autoCapitalize="none" />
+          {p.used?.length ? <Muted>{tr('Used:')} {p.used.join(', ')}</Muted> : null}
+          <Field label={tr('Your word')} value={text} onChangeText={setText} autoCapitalize="none" />
           {submit({ word: text.trim() }, !!text.trim())}
         </>
       );
@@ -322,11 +323,11 @@ export function Moves({ room, me, send, busy }: Props) {
       if (room.phase === 'write') {
         return (
           <>
-            <Muted>Write two truths and one lie, then mark the lie.</Muted>
+            <Muted>{tr('Write two truths and one lie, then mark the lie.')}</Muted>
             {lines.map((line, i) => (
               <View key={i} style={{ gap: 4 }}>
                 <Field value={line} maxLength={140} onChangeText={t => setLines(all => all.map((x, n) => (n === i ? t : x)))} />
-                <Wrap><Chip label="This is the lie" on={a === i} onPress={() => setA(i)} /></Wrap>
+                <Wrap><Chip label={tr('This is the lie')} on={a === i} onPress={() => setA(i)} /></Wrap>
               </View>
             ))}
             {submit({ statements: lines, lie: a }, a !== undefined && lines.every(x => x.trim()))}
@@ -335,7 +336,7 @@ export function Moves({ room, me, send, busy }: Props) {
       }
       return (
         <>
-          <Muted>Which one of {name(p.teller)}’s is the lie?</Muted>
+          <Muted>{tr('Which one of')} {name(p.teller)}{tr('’s is the lie?')}</Muted>
           <Options options={p.statements} send={send} busy={busy} />
         </>
       );
@@ -350,7 +351,7 @@ export function Moves({ room, me, send, busy }: Props) {
       }
       return (
         <>
-          <Muted>Who had a secret mission?</Muted>
+          <Muted>{tr('Who had a secret mission?')}</Muted>
           <Options options={others.map(id => `${name(id)}: ${label(p.emotes?.[id] ?? 'nothing')}`)} values={others} field="target" send={send} busy={busy} />
         </>
       );
@@ -364,8 +365,8 @@ export function Moves({ room, me, send, busy }: Props) {
             ))}
           </View>
           {typeof mine.squaresToLine === 'number' ? <Muted>{mine.canClaim ? 'You have a line!' : `${mine.squaresToLine} to go for a line`}</Muted> : null}
-          {p.called?.length ? <Muted>Latest: {p.called[p.called.length - 1]}</Muted> : null}
-          <Button label="BINGO!" busy={busy} disabled={mine.canClaim === false} onPress={() => send({ claim: 'bingo' })} />
+          {p.called?.length ? <Muted>{tr('Latest:')} {p.called[p.called.length - 1]}</Muted> : null}
+          <Button label={tr('BINGO!')} busy={busy} disabled={mine.canClaim === false} onPress={() => send({ claim: 'bingo' })} />
         </>
       );
     case 'gaze_predict':
@@ -392,7 +393,7 @@ export function Moves({ room, me, send, busy }: Props) {
     case 'scavenger_hunt_360':
       return (
         <>
-          <Body>Find the {p.find}. {clueWords(p.clue)}.</Body>
+          <Body>{tr('Find the')} {p.find}. {clueWords(p.clue)}.</Body>
           <Hunt send={send} busy={busy} />
         </>
       );
@@ -404,20 +405,20 @@ export function Moves({ room, me, send, busy }: Props) {
         <>
           <Options options={['fold', toCall > 0 ? 'call' : 'check']} values={['fold', toCall > 0 ? 'call' : 'check']} field="action" send={send} busy={busy} />
           <Field label={`Raise to (at least ${p.minRaiseTo}, or all in)`} value={text} onChangeText={t => setText(t.replace(/\D/g, ''))} keyboardType="number-pad" />
-          <Button secondary label="RAISE" disabled={!text || busy} onPress={() => send({ action: 'raise', to: Number(text) })} />
+          <Button secondary label={tr('RAISE')} disabled={!text || busy} onPress={() => send({ action: 'raise', to: Number(text) })} />
         </>
       );
     }
     default:
       // Quizzes and crowd votes: a question with options. Confidence also asks how sure.
-      if (!p.options) return <Muted>Update the app to play this game.</Muted>;
+      if (!p.options) return <Muted>{tr('Update the app to play this game.')}</Muted>;
       return (
         <>
           <Body>{p.question}</Body>
-          {p.meter !== undefined ? <Muted>Meter: {p.meter} of 100</Muted> : null}
+          {p.meter !== undefined ? <Muted>{tr('Meter:')} {p.meter} {tr('of 100')}</Muted> : null}
           {p.confidence ? (
             <>
-              <Muted>How sure are you? A wrong answer costs what a right one wins.</Muted>
+              <Muted>{tr('How sure are you? A wrong answer costs what a right one wins.')}</Muted>
               <Pick items={[1, 2, 3]} value={a ?? 1} onPick={setA} name={n => ['Unsure', 'Fairly sure', 'Certain'][n - 1]} />
             </>
           ) : null}
@@ -434,9 +435,9 @@ export function Table({ room }: { room: Room }) {
   if (room.gameId !== 'private_texas_holdem') return null;
   return (
     <>
-      <Body>Board: {p.board?.length ? p.board.map(card).join(' ') : '—'}</Body>
-      <Body>Your cards: {room.you?.private.cards?.map(card).join(' ') || '—'}</Body>
-      <Muted>Pot {p.pot} · to call {room.you?.private.toCall ?? 0}</Muted>
+      <Body>{tr('Board:')} {p.board?.length ? p.board.map(card).join(' ') : '—'}</Body>
+      <Body>{tr('Your cards:')} {room.you?.private.cards?.map(card).join(' ') || '—'}</Body>
+      <Muted>{tr('Pot')} {p.pot} {tr('· to call')} {room.you?.private.toCall ?? 0}</Muted>
       {Object.entries<number>(p.stacks ?? {}).map(([id, chips]) => (
         <Muted key={id}>{name(id)}: {chips}{p.folded?.includes(id) ? ' · folded' : ''}{p.toAct === id ? ' · to act' : ''}</Muted>
       ))}

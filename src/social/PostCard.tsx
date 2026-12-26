@@ -7,6 +7,7 @@ import { Body, Card, Chip, go, Muted, Problem, requireSignIn, Wrap } from '@/com
 import { useSession } from '@/state/session';
 import { enc, useAct, when } from './api';
 import { Report } from './Report';
+import { tr } from '@/i18n/tr';
 
 export interface Post {
   id: string; user_id: string; display_name?: string; text?: string | null;
@@ -28,13 +29,13 @@ export function PostCard({ post, open }: { post: Post; open?: boolean }) {
     <Card title={when(post.created_at)}>
       <PlayerName userId={post.user_id} name={post.display_name || 'Fan'} />
       {post.text ? <Body>{post.text}</Body> : null}
-      {post.hidden ? <Muted>Waiting for review</Muted> : null}
+      {post.hidden ? <Muted>{tr('Waiting for review')}</Muted> : null}
       {post.media_url && post.media_type === 'image' ? (
         <Image source={post.media_url} style={{ width: '100%', aspectRatio: 16 / 9 }} contentFit="cover" />
       ) : null}
       <Wrap>
         <Chip label={liked ? 'Liked' : 'Like'} on={liked} disabled={liked} onPress={() => send('react', { reaction: 'like' }, () => setLiked(true))} />
-        {!open ? <Chip label="Comments" onPress={() => go(`/social/post/${enc(post.id)}`)} /> : null}
+        {!open ? <Chip label={tr('Comments')} onPress={() => go(`/social/post/${enc(post.id)}`)} /> : null}
         <Chip label={saved ? 'Saved' : 'Save'} on={saved} onPress={() => send(saved ? 'unsave' : 'save', undefined, () => setSaved(!saved))} />
       </Wrap>
       <Report what="post" path={`/posts/${enc(post.id)}/report`} />

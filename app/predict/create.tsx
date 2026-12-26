@@ -1,6 +1,8 @@
 /** Make a question about a match from the server's templates (or a free-text poll), choose who sees it, and send it. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, type Href } from 'expo-router';
+import { type Href } from 'expo-router';
+import { SheetContext, useRouteParams } from '@/components/sheetContext';
+import { useContext } from 'react';
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api } from '@/api/http';
@@ -12,11 +14,13 @@ import { Box, SignedIn } from '@/predict/parts';
 import { PeoplePicker, type Person } from '@/social/PeoplePicker';
 import { useRoomy } from '@/theme/roomy';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 const WHO: Record<string, string> = { friends: 'My friends', circle: 'A circle', private_invite: 'Only people I pick', public: 'Everyone' };
 
 export default function CreatePrediction() {
-  const { matchId = '' } = useLocalSearchParams<{ matchId?: string }>();
+  const sheet = useContext(SheetContext);
+  const { matchId = '', invite, inviteName } = useRouteParams<{ matchId?: string; invite?: string; inviteName?: string }>();
   const { gutter, width } = useRoomy();
   const client = useQueryClient();
   const match = useMatchExperience(matchId);
@@ -30,7 +34,8 @@ export default function CreatePrediction() {
   const [teamId, setTeamId] = useState<string>();
   const [threshold, setThreshold] = useState<number>();
   const [visibility, setVisibility] = useState('friends');
-  const [invited, setInvited] = useState<Person[]>([]);
+  // Coming from an invite that found this person already on Immerzap: they start out chosen.
+  const [invited, setInvited] = useState<Person[]>(() => (invite ? [{ userId: String(invite), displayName: inviteName ? String(inviteName) : 'Your friend' }] : []));
   const [made, setMade] = useState<Community>();
   const [step, setStep] = useState<1 | 2>(1);
   const social = useSocial(matchId, true);
@@ -72,49 +77,49 @@ export default function CreatePrediction() {
       {m?.scoreboard?.summary ? <Muted>{m.scoreboard.summary}</Muted> : null}
       {step === 2 ? (
         <>
-          <Text style={styles.row}>Visibility · {WHO[visibility] ?? visibility}</Text>
-          <Text style={styles.row}>Shared with · {invited.length ? invited.map(p => p.displayName).join(', ') : 'nobody yet'}</Text>
+          <Text style={styles.row}>{tr('Visibility ·')} {WHO[visibility] ?? visibility}</Text>
+          <Text style={styles.row}>{tr('Shared with ·')} {invited.length ? invited.map(p => p.displayName).join(', ') : 'nobody yet'}</Text>
         </>
       ) : null}
     </Box>
   );
   return (
-    <Screen title="Create a challenge" fill wide={1100} backTo={matchId ? (`/match/${encodeURIComponent(matchId)}` as Href) : undefined}>
+    <Screen title={tr('Create a challenge')} fill wide={1100} backTo={matchId ? (`/match/${encodeURIComponent(matchId)}` as Href) : undefined}>
       <ScrollView contentContainerStyle={{ padding: gutter, gap: 12, paddingBottom: 80, maxWidth: 1100, width: '100%', alignSelf: 'center' }}>
         <SignedIn what="this">
           {match.isLoading || templates.isLoading ? <Loading /> : null}
           <Problem error={match.error ?? templates.error} />
           {!matchId ? (
-            <Box><Text style={styles.h}>Pick a match first</Text><Muted>Predictions are made about a match. Open one, then choose Create a challenge.</Muted><Button label="CHOOSE A MATCH" onPress={() => go('/bet')} /></Box>
+            <Box><Text style={styles.h}>{tr('Pick a match first')}</Text><Muted>{tr('Predictions are made about a match. Open one, then choose Create a challenge.')}</Muted><Button label={tr('CHOOSE A MATCH')} onPress={() => go('/bet')} /></Box>
           ) : made ? (
             <Box hot>
               <Text style={{ color: colors.text, fontSize: sizes.l, fontWeight: '800' }}>{made.moderationStatus === 'pending' ? 'Sent for review' : 'Your prediction is live'}</Text>
               <Text style={{ color: colors.text, fontSize: sizes.m }}>{made.question}</Text>
-              {made.reward?.value ? <Muted>+{made.reward.value} pts for a correct answer.</Muted> : <Muted>A poll: no points, and it does not settle by itself.</Muted>}
-              {made.share?.deepLink ? <Button secondary label="SHARE" onPress={() => Share.share({ message: made.question, url: made.share!.deepLink }).catch(() => undefined)} /> : null}
-              <Button label="SEE COMMUNITY PREDICTIONS" onPress={() => go(`/predict/community?matchId=${encodeURIComponent(matchId)}`)} />
+              {made.reward?.value ? <Muted>+{made.reward.value} {tr('pts for a correct answer.')}</Muted> : <Muted>{tr('A poll: no points, and it does not settle by itself.')}</Muted>}
+              {made.share?.deepLink ? <Button secondary label={tr('SHARE')} onPress={() => Share.share({ message: made.question, url: made.share!.deepLink }).catch(() => undefined)} /> : null}
+              <Button label={tr('SEE COMMUNITY PREDICTIONS')} onPress={() => go(`/predict/community?matchId=${encodeURIComponent(matchId)}`)} />
             </Box>
           ) : (
             <View style={{ flexDirection: wide ? 'row' : 'column', gap: spacing.l, alignItems: 'flex-start' }}>
               <View style={{ flex: 1, gap: spacing.m, width: '100%' }}>
-                <Text style={styles.step}>Step {step} of 2 · {step === 1 ? 'Choose what to predict' : 'Invite and publish'}</Text>
+                <Text style={styles.step}>{tr('Step')} {step} {tr('of 2 ·')} {step === 1 ? 'Choose what to predict' : 'Invite and publish'}</Text>
                 {step === 1 ? (
                   <>
                     {templates.data?.freeTextEnabled ? (
                       <Wrap>
-                        <Chip label="From a template" on={!free} onPress={() => setFree(false)} />
-                        <Chip label="Ask my own question" on={free} onPress={() => setFree(true)} />
+                        <Chip label={tr('From a template')} on={!free} onPress={() => setFree(false)} />
+                        <Chip label={tr('Ask my own question')} on={free} onPress={() => setFree(true)} />
                       </Wrap>
                     ) : null}
                     {free ? (
                       <Box>
-                        <TextInput value={text} onChangeText={setText} multiline placeholder="Will it rain before the match ends?" placeholderTextColor={colors.textDim} style={{ color: colors.text, fontSize: sizes.m, minHeight: 80, backgroundColor: colors.void, borderRadius: radius.md, padding: spacing.m, borderWidth: 1, borderColor: colors.border }} accessibilityLabel="Your question" />
-                        <Muted>A poll: no points. {templates.data?.moderationRequired ? 'It is checked before others see it.' : ''}</Muted>
+                        <TextInput value={text} onChangeText={setText} multiline placeholder={tr('Will it rain before the match ends?')} placeholderTextColor={colors.textDim} style={{ color: colors.text, fontSize: sizes.m, minHeight: 80, backgroundColor: colors.void, borderRadius: radius.md, padding: spacing.m, borderWidth: 1, borderColor: colors.border }} accessibilityLabel={tr('Your question')} />
+                        <Muted>{tr('A poll: no points.')} {templates.data?.moderationRequired ? 'It is checked before others see it.' : ''}</Muted>
                       </Box>
                     ) : (
                       <>
                         <Box>
-                          <Text style={styles.h}>Choose a match event</Text>
+                          <Text style={styles.h}>{tr('Choose a match event')}</Text>
                           {templates.data?.templates.map(x => {
                             // A template with nothing to fill in can only run once per match.
                             const taken = !x.requiresPlayer && !x.requiresTeam && !x.requiresThreshold && !!dupOf(x.templateId, x.questionPattern, {});
@@ -127,32 +132,32 @@ export default function CreatePrediction() {
                           })}
                         </Box>
                         {t?.requiresPlayer ? (
-                          <Box><Text style={styles.h}>Which player?</Text><Wrap>{players.data?.players.map(p => <Chip key={p.playerId} label={p.displayName} on={playerId === p.playerId} onPress={() => setPlayerId(p.playerId)} />)}</Wrap></Box>
+                          <Box><Text style={styles.h}>{tr('Which player?')}</Text><Wrap>{players.data?.players.map(p => <Chip key={p.playerId} label={p.displayName} on={playerId === p.playerId} onPress={() => setPlayerId(p.playerId)} />)}</Wrap></Box>
                         ) : null}
                         {t?.requiresTeam ? (
-                          <Box><Text style={styles.h}>Which team?</Text><Wrap>{m?.match.teams.map(x => <Chip key={x.teamId} label={x.name} on={teamId === x.teamId} onPress={() => setTeamId(x.teamId)} />)}</Wrap></Box>
+                          <Box><Text style={styles.h}>{tr('Which team?')}</Text><Wrap>{m?.match.teams.map(x => <Chip key={x.teamId} label={x.name} on={teamId === x.teamId} onPress={() => setTeamId(x.teamId)} />)}</Wrap></Box>
                         ) : null}
                         {t?.requiresThreshold ? (
-                          <Box><Text style={styles.h}>How many?</Text><Wrap>{(((t.requiresTeam && t.thresholdChoicesBySide && m?.match.teams.find(x => x.teamId === teamId)?.side === 'away') ? t.thresholdChoicesBySide.away : (t.requiresTeam && t.thresholdChoicesBySide && teamId) ? t.thresholdChoicesBySide.home : undefined) ?? t.thresholdChoices ?? []).map(n => <Chip key={n} label={String(n)} on={threshold === n} onPress={() => setThreshold(n)} />)}</Wrap></Box>
+                          <Box><Text style={styles.h}>{tr('How many?')}</Text><Wrap>{(((t.requiresTeam && t.thresholdChoicesBySide && m?.match.teams.find(x => x.teamId === teamId)?.side === 'away') ? t.thresholdChoicesBySide.away : (t.requiresTeam && t.thresholdChoicesBySide && teamId) ? t.thresholdChoicesBySide.home : undefined) ?? t.thresholdChoices ?? []).map(n => <Chip key={n} label={String(n)} on={threshold === n} onPress={() => setThreshold(n)} />)}</Wrap></Box>
                         ) : null}
                       </>
                     )}
-                    {duplicate ? <Text style={styles.dup}>A challenge like this is already running on this match, so another is not needed. Answer the one that is open, or change this one.</Text> : null}
+                    {duplicate ? <Text style={styles.dup}>{tr('A challenge like this is already running on this match, so another is not needed. Answer the one that is open, or change this one.')}</Text> : null}
                     <View style={styles.actions}>
-                      <Button secondary label="CANCEL" onPress={() => go(`/match/${encodeURIComponent(matchId)}`)} />
-                      <Button label="CONTINUE TO INVITE FRIENDS" disabled={!ready || !!duplicate} onPress={() => setStep(2)} />
+                      <Button secondary label={tr('CANCEL')} onPress={() => (sheet ? sheet.close() : go(`/match/${encodeURIComponent(matchId)}`))} />
+                      <Button label={tr('CONTINUE TO INVITE FRIENDS')} disabled={!ready || !!duplicate} onPress={() => setStep(2)} />
                     </View>
                   </>
                 ) : (
                   <>
                     <Box>
-                      <Text style={styles.h}>Who can answer</Text>
+                      <Text style={styles.h}>{tr('Who can answer')}</Text>
                       <Wrap>{(templates.data?.visibilityOptions ?? ['friends', 'public']).map(v => <Chip key={v} label={WHO[v] ?? v} on={visibility === v} onPress={() => setVisibility(v)} />)}</Wrap>
                     </Box>
                     {needsPeople ? (
                       <Box>
-                        <View style={styles.between}><Text style={styles.h}>Friends</Text><Text style={styles.optSub}>{invited.length} selected</Text></View>
-                        {!friends.length ? <Muted>No friends to invite yet. Invite friends to see their picks beside yours.</Muted> : null}
+                        <View style={styles.between}><Text style={styles.h}>{tr('Friends')}</Text><Text style={styles.optSub}>{invited.length} {tr('selected')}</Text></View>
+                        {!friends.length ? <Muted>{tr('No friends to invite yet. Invite friends to see their picks beside yours.')}</Muted> : null}
                         {friends.map(f => {
                           const on = invited.some(p => p.userId === f.userId);
                           return (
@@ -162,15 +167,15 @@ export default function CreatePrediction() {
                             </Pressable>
                           );
                         })}
-                        <PeoplePicker label="Find someone else" picked={invited.map(p => p.userId)} onPick={toggle} />
+                        <PeoplePicker label={tr('Find someone else')} picked={invited.map(p => p.userId)} onPick={toggle} />
                         {/* A friend who has no account yet: invite them to Immerzap and the match. */}
-                        <Button secondary label="INVITE BY EMAIL OR PHONE" onPress={() => go(`/invite?kind=match&target=${encodeURIComponent(matchId ?? '')}`)} />
+                        <Button secondary label={tr('INVITE BY EMAIL OR PHONE')} onPress={() => go(`/invite?kind=match&target=${encodeURIComponent(matchId ?? '')}`)} />
                       </Box>
                     ) : null}
                     <Problem error={send.error} />
                     <View style={styles.actions}>
-                      <Button secondary label="BACK" onPress={() => setStep(1)} />
-                      <Button label="PUBLISH PREDICTION" busy={send.isPending} disabled={!ready || !!duplicate} onPress={() => send.mutate()} />
+                      <Button secondary label={tr('BACK')} onPress={() => setStep(1)} />
+                      <Button label={tr('PUBLISH PREDICTION')} busy={send.isPending} disabled={!ready || !!duplicate} onPress={() => send.mutate()} />
                     </View>
                   </>
                 )}

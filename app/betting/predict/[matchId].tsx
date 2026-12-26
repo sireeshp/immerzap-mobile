@@ -3,11 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { api } from '@/api/http';
-import { Body, Button, Card, Chip, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled, Wrap } from '@/components/ui';
+import { Body, Button, Card, Chip, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled, Windowed, Wrap } from '@/components/ui';
 import { useExperience, usePredictSummary, type Pick } from '@/play/betMode';
 import { PeoplePicker, personName, type Person } from '@/social/PeoplePicker';
 import { enc } from '@/social/api';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
 interface Options {
   matchId: string; status: string; home: string; away: string; score: { home: number; away: number }; clock?: string;
@@ -19,14 +20,14 @@ function Friends({ matchId }: { matchId: string }) {
   const friends = useQuery({ queryKey: ['predictions', 'friends', matchId], queryFn: () => api<{ items: Friend[] }>(`/predictions/matches/${enc(matchId)}/friends`), refetchInterval: 20_000 });
   return (
     <>
-      <Heading>Friend activity</Heading>
+      <Heading>{tr('Friend activity')}</Heading>
       <Problem error={friends.error} />
-      {friends.data && !friends.data.items.length ? <Muted>No friend activity yet. Picks from friends appear here once they lock in.</Muted> : null}
-      {friends.data?.items.map(f => (
+      {friends.data && !friends.data.items.length ? <Muted>{tr('No friend activity yet. Picks from friends appear here once they lock in.')}</Muted> : null}
+      {friends.data ? <Windowed items={friends.data.items} noun="friends" render={f => (
         <Card key={`${f.userId}-${f.market}`} title={f.name} detail={`Picked ${f.label}${f.market ? ` · ${f.market}` : ''}`}>
           <Muted>{f.sameAsMine ? 'Same pick' : 'Other side'}</Muted>
         </Card>
-      ))}
+      )} /> : null}
     </>
   );
 }
@@ -59,33 +60,33 @@ export default function PredictScreen() {
       {done ? (
         <>
           <Heading>{exp.labels.receiptTitle}: {done.label}</Heading>
-          <Muted>{done.market} · {exp.labels.pending} · +{done.rewardPoints} pts if correct{done.changed ? ' · Pick changed' : ''}{done.early ? ' · Early caller' : ''}</Muted>
+          <Muted>{done.market} · {exp.labels.pending} · +{done.rewardPoints} {tr('pts if correct')}{done.changed ? ' · Pick changed' : ''}{done.early ? ' · Early caller' : ''}</Muted>
           <Friends matchId={matchId} />
-          <Button label="VIEW MY PICKS" onPress={() => go('/betting/bets')} />
-          <Button secondary label="PICK ANOTHER" onPress={() => { lock.reset(); setSelectionId(undefined); setEventId(undefined); }} />
+          <Button label={tr('VIEW MY PICKS')} onPress={() => go('/betting/bets')} />
+          <Button secondary label={tr('PICK ANOTHER')} onPress={() => { lock.reset(); setSelectionId(undefined); setEventId(undefined); }} />
         </>
       ) : (
         <>
-          <Heading>1. Match event</Heading>
-          {o && !o.events.length ? <Muted>No events open for this match.</Muted> : null}
+          <Heading>{tr('1. Match event')}</Heading>
+          {o && !o.events.length ? <Muted>{tr('No events open for this match.')}</Muted> : null}
           {o?.events.map(e => (
             <Card key={e.eventId} title={e.name} detail={`${e.suspended ? 'Closed' : `Locks ${e.lock}`} · +${e.rewardPoints} pts`}
               onPress={e.suspended ? undefined : () => { setEventId(e.eventId); setSelectionId(undefined); }}>
-              {e.eventId === eventId ? <Body>Selected</Body> : null}
+              {e.eventId === eventId ? <Body>{tr('Selected')}</Body> : null}
             </Card>
           ))}
           {event ? (
             <>
-              <Heading>2. Your pick</Heading>
-              <Muted>Locks {event.lock}.</Muted>
+              <Heading>{tr('2. Your pick')}</Heading>
+              <Muted>{tr('Locks')} {event.lock}.</Muted>
               <Wrap>{event.picks.map(p => <Chip key={p.selectionId} label={p.label} on={p.selectionId === selectionId} onPress={() => setSelectionId(p.selectionId)} />)}</Wrap>
             </>
           ) : null}
           {selectionId ? (
             <>
-              <Heading>3. Share (optional)</Heading>
-              <PeoplePicker label="Friends who can see this pick" picked={shared.map(p => p.userId)} onPick={p => setShared(s => s.some(x => x.userId === p.userId) ? s.filter(x => x.userId !== p.userId) : [...s, p])} />
-              {shared.length ? <Muted>Sharing with {shared.map(personName).join(', ')}</Muted> : null}
+              <Heading>{tr('3. Share (optional)')}</Heading>
+              <PeoplePicker label={tr('Friends who can see this pick')} picked={shared.map(p => p.userId)} onPick={p => setShared(s => s.some(x => x.userId === p.userId) ? s.filter(x => x.userId !== p.userId) : [...s, p])} />
+              {shared.length ? <Muted>{tr('Sharing with')} {shared.map(personName).join(', ')}</Muted> : null}
               {summary.data?.shields ? <Chip label={`Use a shield (${summary.data.shields} left)`} on={shield} onPress={() => setShield(v => !v)} /> : null}
               <Problem error={lock.error} />
               <Button label={exp.labels.place.toUpperCase()} busy={lock.isPending} onPress={() => requireSignIn(signedIn) && lock.mutate()} />

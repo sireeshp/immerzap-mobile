@@ -6,6 +6,7 @@ import { api } from '@/api/http';
 import type { HandoffState } from '@/components/Handoff';
 import { Button, Field, Muted, Problem, Screen, SignedIn } from '@/components/ui';
 import { enc } from '@/social/api';
+import { tr } from '@/i18n/tr';
 
 function Claim() {
   const [code, setCode] = useState('');
@@ -25,18 +26,18 @@ function Claim() {
   });
   return (
     <>
-      <Muted>In the headset, choose to continue on your phone, then type the code exactly as it shows.</Muted>
-      <Field label="Headset code" value={code} onChangeText={t => { setCode(t); claim.reset(); }} autoCapitalize="none" autoCorrect={false} />
+      <Muted>{tr('In the headset, choose to continue on your phone, then type the code exactly as it shows.')}</Muted>
+      <Field label={tr('Headset code')} value={code} onChangeText={t => { setCode(t); claim.reset(); }} autoCapitalize="none" autoCorrect={false} />
       <Problem error={claim.error} />
-      <Button label="CONTINUE HERE" busy={claim.isPending} disabled={!code.trim()} onPress={() => claim.mutate()} />
+      <Button label={tr('CONTINUE HERE')} busy={claim.isPending} disabled={!code.trim()} onPress={() => claim.mutate()} />
     </>
   );
 }
 
 export default function HandoffScreen() {
   return (
-    <Screen title="Continue from headset">
-      <SignedIn why="Sign in with the same account as your headset."><Claim /></SignedIn>
+    <Screen title={tr('Continue from headset')}>
+      <SignedIn why={tr('Sign in with the same account as your headset.')}><Claim /></SignedIn>
     </Screen>
   );
 }

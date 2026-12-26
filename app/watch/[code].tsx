@@ -3,7 +3,7 @@
 import { column, WIDE_COLUMN } from '@/theme/roomy';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput,
+  Animated, KeyboardAvoidingView, Platform, FlatList, Pressable, Share, StyleSheet, Text, TextInput,
   View, useWindowDimensions,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -26,6 +26,7 @@ import { InvitePeople } from '@/watch/InvitePeople';
 import { BoardEditor, SHARE_KINDS, SharedScreen, type Line, type Marker } from '@/watch/SharedScreen';
 import { VideoDrawing } from '@/watch/VideoDrawing';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 const REACTIONS = [
   { kind: 'goal', label: 'GOAL', color: '#59FF80' },
@@ -169,32 +170,32 @@ export default function PartyScreen() {
       <KeyboardAvoidingView style={[{ flex: 1 }, column(WIDE_COLUMN)]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.code}>CODE {code}</Text>
+            <Text style={styles.code}>{tr('CODE')} {code}</Text>
             <Text style={styles.muted} numberOfLines={1}>{party?.title || info?.title || ''}</Text>
             {party?.startsAt && party.startsAt * 1000 > Date.now() ? (
-              <Text style={styles.muted}>Starts {new Date(party.startsAt * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
+              <Text style={styles.muted}>{tr('Starts')} {new Date(party.startsAt * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
             ) : null}
           </View>
           <Pressable style={styles.chip} onPress={() => Share.share({ message: `Watch with me on Immerzap. Code: ${code}` })}>
-            <Text style={styles.chipText}>SHARE</Text>
+            <Text style={styles.chipText}>{tr('SHARE')}</Text>
           </Pressable>
           {signedIn ? (
             <Pressable style={styles.chip} onPress={() => setInviting(true)}>
-              <Text style={styles.chipText}>INVITE</Text>
+              <Text style={styles.chipText}>{tr('INVITE')}</Text>
             </Pressable>
           ) : null}
           {hostOn ? (
             <Pressable style={styles.chip} onPress={() => go(`/host?watchCode=${encodeURIComponent(code)}`)}>
-              <Text style={styles.chipText}>HOST</Text>
+              <Text style={styles.chipText}>{tr('HOST')}</Text>
             </Pressable>
           ) : null}
           <Pressable style={styles.chip} onPress={leave}>
-            <Text style={styles.chipText}>LEAVE</Text>
+            <Text style={styles.chipText}>{tr('LEAVE')}</Text>
           </Pressable>
         </View>
 
         {timeUp ? (
-          <Text style={[styles.muted, styles.pad]}>Today’s watch time is used up.</Text>
+          <Text style={[styles.muted, styles.pad]}>{tr('Today’s watch time is used up.')}</Text>
         ) : refusal ? (
           <View style={styles.pad}>
             <Text style={styles.muted}>{refusal.message}</Text>
@@ -216,17 +217,17 @@ export default function PartyScreen() {
               overlay={drawing || onStroke ? <VideoDrawing lines={drawing?.lines} markers={strokes ? undefined : visible?.markers} onStroke={onStroke} /> : null} />
           )
         ) : (
-          <Text style={[styles.muted, styles.pad]}>Loading the video…</Text>
+          <Text style={[styles.muted, styles.pad]}>{tr('Loading the video…')}</Text>
         )}
 
         {strokes && me && space ? (
           <View style={[styles.shareRow, styles.pad]}>
-            <Text style={styles.muted}>Draw on the video with your finger.</Text>
-            <Pressable style={styles.chip} onPress={() => setStrokes(strokes.slice(0, -1))}><Text style={styles.chipText}>UNDO</Text></Pressable>
-            <Pressable style={styles.chip} onPress={() => setStrokes(undefined)}><Text style={styles.chipText}>CANCEL</Text></Pressable>
+            <Text style={styles.muted}>{tr('Draw on the video with your finger.')}</Text>
+            <Pressable style={styles.chip} onPress={() => setStrokes(strokes.slice(0, -1))}><Text style={styles.chipText}>{tr('UNDO')}</Text></Pressable>
+            <Pressable style={styles.chip} onPress={() => setStrokes(undefined)}><Text style={styles.chipText}>{tr('CANCEL')}</Text></Pressable>
             <Pressable style={[styles.chip, !strokes.length && styles.off]} disabled={!strokes.length}
               onPress={() => act(() => watch.share(code, me, 'overlay', [], strokes, { videoSec: info?.isLive ? 0 : host.current.position, space }).then(() => setStrokes(undefined)))}>
-              <Text style={styles.chipText}>SHARE DRAWING</Text>
+              <Text style={styles.chipText}>{tr('SHARE DRAWING')}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -241,16 +242,16 @@ export default function PartyScreen() {
             {!party.round ? (
               party.isHost ? (
                 <Pressable style={styles.chip} onPress={() => me && act(() => watch.ask(code, me))}>
-                  <Text style={styles.chipText}>ASK THE ROOM</Text>
+                  <Text style={styles.chipText}>{tr('ASK THE ROOM')}</Text>
                 </Pressable>
               ) : (
-                <Text style={styles.muted}>The host can ask the room a question. Answer right to climb the leaderboard.</Text>
+                <Text style={styles.muted}>{tr('The host can ask the room a question. Answer right to climb the leaderboard.')}</Text>
               )
             ) : (
               <>
                 <Text style={styles.question}>{party.round.question}</Text>
                 {party.round.status === 'open' ? (
-                  <Text style={styles.muted}>Closes in {Math.max(0, Math.ceil((endsAt.current - Date.now()) / 1000))}s</Text>
+                  <Text style={styles.muted}>{tr('Closes in')} {Math.max(0, Math.ceil((endsAt.current - Date.now()) / 1000))}s</Text>
                 ) : party.round.status === 'locked' ? (
                   <Text style={styles.muted}>{party.isHost ? 'Voting closed. Tap the right answer to call it.' : 'Voting closed. Waiting for the host.'}</Text>
                 ) : null}
@@ -282,12 +283,12 @@ export default function PartyScreen() {
                 ) : null}
                 {party.isHost && party.round.status === 'locked' ? (
                   <Pressable style={styles.chip} onPress={() => me && act(() => watch.resolve(code, me, party.round!.n, -1))}>
-                    <Text style={styles.chipText}>NO WINNER</Text>
+                    <Text style={styles.chipText}>{tr('NO WINNER')}</Text>
                   </Pressable>
                 ) : null}
                 {party.isHost && party.round.status === 'resolved' ? (
                   <Pressable style={styles.chip} onPress={() => me && act(() => watch.ask(code, me))}>
-                    <Text style={styles.chipText}>ASK ANOTHER</Text>
+                    <Text style={styles.chipText}>{tr('ASK ANOTHER')}</Text>
                   </Pressable>
                 ) : null}
               </>
@@ -340,7 +341,17 @@ export default function PartyScreen() {
         </View>
         {error ? <Text style={[styles.error, styles.pad]}>{error}</Text> : null}
 
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.pad}>
+        <FlatList style={{ flex: 1 }} contentContainerStyle={styles.pad}
+          data={party?.messages ?? []}
+          keyExtractor={m => m.messageId}
+          renderItem={({ item: m }) => (
+            <Text style={styles.message}>
+              <Text style={styles.sender}>{m.name}  </Text>
+              {m.text}
+            </Text>
+          )}
+          ListHeaderComponent={(
+            <>
           {party ? (
             <Pressable style={styles.chip} onPress={() => setSharing(!sharing)}>
               <Text style={styles.chipText}>{sharing ? 'CLOSE SHARING' : 'SHARE A SCREEN'}</Text>
@@ -351,7 +362,7 @@ export default function PartyScreen() {
               <View style={styles.shareRow}>
                 {space && info?.primaryUrl ? (
                   <Pressable style={styles.chip} onPress={() => { if (requireSignIn(signedIn)) { setStrokes([]); setSharing(false); } }}>
-                    <Text style={styles.chipText}>Draw on the video</Text>
+                    <Text style={styles.chipText}>{tr('Draw on the video')}</Text>
                   </Pressable>
                 ) : null}
                 {SHARE_KINDS.map(([kind, label]) => (
@@ -368,18 +379,13 @@ export default function PartyScreen() {
               <SharedScreen key={party.sharedScreen.version} shared={party.sharedScreen} />
               {me && (party.isHost || party.sharedScreen.memberId === me.memberId) ? (
                 <Pressable style={styles.chip} onPress={() => act(() => watch.stopSharing(code, me))}>
-                  <Text style={styles.chipText}>STOP SHARING</Text>
+                  <Text style={styles.chipText}>{tr('STOP SHARING')}</Text>
                 </Pressable>
               ) : null}
             </>
           ) : null}
-          {party?.messages.map(m => (
-            <Text key={m.messageId} style={styles.message}>
-              <Text style={styles.sender}>{m.name}  </Text>
-              {m.text}
-            </Text>
-          ))}
-        </ScrollView>
+            </>
+          )} />
 
         <CreditsFor target={code} />
         {party?.contentId ? <PlayDrawer key={party.contentId} contentId={party.contentId} /> : null}
@@ -387,11 +393,11 @@ export default function PartyScreen() {
         <View style={styles.composer}>
           <TextInput
             style={styles.input} value={text} onChangeText={setText} onSubmitEditing={send}
-            placeholder="Say something" placeholderTextColor={colors.textDim} maxLength={300}
+            placeholder={tr('Say something')} placeholderTextColor={colors.textDim} maxLength={300}
             returnKeyType="send"
           />
           <Pressable style={styles.chip} onPress={send}>
-            <Text style={styles.chipText}>SEND</Text>
+            <Text style={styles.chipText}>{tr('SEND')}</Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>

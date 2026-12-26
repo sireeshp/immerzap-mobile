@@ -3,6 +3,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Loading, Muted, Problem, Screen } from '@/components/ui';
 import { landOn, resolveLink } from '@/share/api';
+import { tr } from '@/i18n/tr';
 
 export default function LinkScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
@@ -10,5 +11,5 @@ export default function LinkScreen() {
   useEffect(() => {
     resolveLink(String(code)).then(async l => router.replace((await landOn(l)) as Href)).catch(setError);
   }, [code]);
-  return <Screen title="Opening link">{error ? <><Problem error={error} /><Muted>This link may have expired.</Muted></> : <Loading />}</Screen>;
+  return <Screen title={tr('Opening link')}>{error ? <><Problem error={error} /><Muted>{tr('This link may have expired.')}</Muted></> : <Loading />}</Screen>;
 }

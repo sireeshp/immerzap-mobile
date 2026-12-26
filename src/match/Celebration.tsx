@@ -8,6 +8,7 @@ import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, T
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { awardTitle, type Award, type Celebration as Cele, type SeriesLink, type Winner } from './finish';
 import type { MatchExperience, Team } from './api';
+import { tr } from '@/i18n/tr';
 
 const NATIVE = Platform.OS !== 'web';
 const TOTAL = 7000;
@@ -150,7 +151,7 @@ export function CelebrationCard({ data, winner, celebration, awards, series, pot
           <Confetti t={t} w={box.w} h={box.h} tint={tint} />
         </View>
       ) : null}
-      <Text style={styles.eyebrow}>FULL TIME</Text>
+      <Text style={styles.eyebrow}>{tr('FULL TIME')}</Text>
       {won ? (
         <Animated.View style={[styles.flagWrap, { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }, { rotate: pop.interpolate({ inputRange: [0, 1], outputRange: ['-12deg', '0deg'] }) }] }]}>
           {tint ? <Animated.View style={[styles.ring, { borderColor: tint, opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.15, 0.7] }), transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] }) }] }]} /> : null}
@@ -164,7 +165,7 @@ export function CelebrationCard({ data, winner, celebration, awards, series, pot
           <View key={tm.teamId} style={[styles.side, won && tm.teamId === winner?.teamId && { borderColor: tint ?? colors.brand, backgroundColor: `${tint ?? colors.brand}22` }]}>
             <Text style={styles.sideName}>{tm.shortName || tm.name}</Text>
             <Text style={styles.sideScore}>{sideScore(data, tm) ?? '–'}</Text>
-            {won && tm.teamId === winner?.teamId ? <Text style={styles.winTag}>WON</Text> : null}
+            {won && tm.teamId === winner?.teamId ? <Text style={styles.winTag}>{tr('WON')}</Text> : null}
           </View>
         ) : null)}
       </View>

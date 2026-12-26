@@ -7,6 +7,7 @@ import { colors, radius, sizes, spacing } from '@/theme/tokens';
 import { ChartView } from './Charts';
 import { showTab } from './Tabs';
 import { useResource, type Chart, type Chat, type Insights, type MatchExperience } from './api';
+import { tr } from '@/i18n/tr';
 
 /** Other parts of the screen ("Ask AI about this matchup") hand a question to the conversation here. */
 let wanted: { text: string; n: number } | null = null;
@@ -17,6 +18,20 @@ export const askAbout = (text: string) => { wanted = { text, n: (wanted?.n ?? 0)
 const useWanted = () => useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l); }; }, () => wanted, () => wanted);
 
 type Turn = { id: number; q: string; a?: Chat; error?: string };
+
+/** What the analyst makes of the match so far, as cards; the Commentary tab opens with these. */
+export function AnalystCards({ data }: { data: MatchExperience }) {
+  const insights = useResource<Insights>(data.resources.ai, 'insights', data.revision);
+  const list = insights.data?.insights ?? [];
+  if (!insights.data?.summary && !list.length && !data.aiSummary) return null;
+  return (
+    <View style={styles.card}>
+      <Text style={styles.title}>{insights.data?.title ?? data.aiSummary?.title ?? 'Match analyst'}</Text>
+      {insights.data?.summary || data.aiSummary?.summary ? <Text style={styles.answer}>{insights.data?.summary ?? data.aiSummary?.summary}</Text> : null}
+      {list.map(i => <Text key={i.id} style={styles.muted}><Text style={styles.strong}>{i.title}. </Text>{i.description}</Text>)}
+    </View>
+  );
+}
 
 export function AskAi({ data }: { data: MatchExperience }) {
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -45,8 +60,8 @@ export function AskAi({ data }: { data: MatchExperience }) {
   return (
     <View style={styles.card}>
       <View style={styles.head}>
-        <Text style={styles.title}>Match analyst</Text>
-        <Text style={styles.badge}>GROUNDED</Text>
+        <Text style={styles.title}>{tr('Match analyst')}</Text>
+        <Text style={styles.badge}>{tr('GROUNDED')}</Text>
       </View>
       {!turns.length && insights.data?.insights?.length ? (
         <View style={{ gap: 6 }}>
@@ -58,12 +73,12 @@ export function AskAi({ data }: { data: MatchExperience }) {
         {turns.map(t => (
           <View key={t.id} style={{ gap: spacing.s }}>
             <View style={styles.you}><Text style={styles.youText}>{t.q}</Text></View>
-            {!t.a && !t.error ? <View style={styles.bubble}><Text style={styles.dots}>● ● ●</Text><Text style={styles.small}>Thinking</Text></View> : null}
+            {!t.a && !t.error ? <View style={styles.bubble}><Text style={styles.dots}>● ● ●</Text><Text style={styles.small}>{tr('Thinking')}</Text></View> : null}
             {t.error ? (
               <View style={[styles.bubble, { borderColor: colors.live }]}>
-                <Text style={styles.strong}>We couldn't get an answer</Text>
-                <Text style={styles.muted}>Your question is saved.</Text>
-                <Pressable accessibilityRole="button" style={styles.retry} onPress={() => { setTurns(x => x.map(y => (y.id === t.id ? { ...y, error: undefined } : y))); ask.mutate({ id: t.id, question: t.q }); }}><Text style={styles.retryText}>Retry</Text></Pressable>
+                <Text style={styles.strong}>{tr('We couldn\'t get an answer')}</Text>
+                <Text style={styles.muted}>{tr('Your question is saved.')}</Text>
+                <Pressable accessibilityRole="button" style={styles.retry} onPress={() => { setTurns(x => x.map(y => (y.id === t.id ? { ...y, error: undefined } : y))); ask.mutate({ id: t.id, question: t.q }); }}><Text style={styles.retryText}>{tr('Retry')}</Text></Pressable>
               </View>
             ) : null}
             {t.a ? (
@@ -83,8 +98,8 @@ export function AskAi({ data }: { data: MatchExperience }) {
       {chips.length ? <Text style={styles.label}>{turns.length ? 'FOLLOW-UPS' : 'TRY ASKING'}</Text> : null}
       <View style={styles.chips}>{chips.slice(0, 4).map(c => <Pressable key={c} style={styles.chip} onPress={() => send(c)} accessibilityRole="button"><Text style={styles.chipText}>{c}</Text></Pressable>)}</View>
       <View style={styles.inputRow}>
-        <TextInput value={q} onChangeText={setQ} placeholder="Ask about this match" placeholderTextColor={colors.textDim} style={styles.input} onSubmitEditing={() => send(q)} accessibilityLabel="Ask about this match" />
-        <Pressable accessibilityRole="button" style={styles.send} onPress={() => send(q)}><Text style={styles.sendText}>Send</Text></Pressable>
+        <TextInput value={q} onChangeText={setQ} placeholder={tr('Ask about this match')} placeholderTextColor={colors.textDim} style={styles.input} onSubmitEditing={() => send(q)} accessibilityLabel={tr('Ask about this match')} />
+        <Pressable accessibilityRole="button" style={styles.send} onPress={() => send(q)}><Text style={styles.sendText}>{tr('Send')}</Text></Pressable>
       </View>
     </View>
   );

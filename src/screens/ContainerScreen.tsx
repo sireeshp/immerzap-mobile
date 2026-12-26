@@ -1,10 +1,11 @@
 import { useRoomy } from '@/theme/roomy';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 import {
   Pressable,
   RefreshControl,
   ScrollView,
+  FlatList,
   StyleSheet,
   Text,
   View,
@@ -16,12 +17,13 @@ import { FeaturedHero } from '@/components/FeaturedHero';
 import { Credits } from '@/components/Credits';
 import { useLayout } from '@/api/client';
 import { Image } from 'expo-image';
-import { ModuleRow } from '@/components/ModuleRow';
-import { isPanel, Panels } from '@/components/Panels';
+import { ModuleRow, moduleParts } from '@/components/ModuleRow';
+import { isPanel, panelParts } from '@/components/Panels';
 import { ConsentBanner } from '@/components/ConsentBanner';
 import { ContinueWatching } from '@/components/ContinueWatching';
+import { MyPlayShelf } from '@/match/Play';
 import { BetHub, hasBetting } from './BetHub';
-import { go } from '@/components/ui';
+import { Chip, go } from '@/components/ui';
 import { isWeb, WebFooter } from '@/web/nav';
 import { Seo } from '@/web/Seo';
 import pages from '@/web/pages.json';
@@ -33,6 +35,7 @@ import {
 import { colors, sizes, spacing, typography } from '@/theme/tokens';
 import { track } from '@/analytics/tracker';
 import type { ContainerModule, ContainerResponse } from '@/types/content';
+import { tr } from '@/i18n/tr';
 
 interface ContainerScreenProps {
   containerId: string;
@@ -58,7 +61,9 @@ export function centred(modules: ContainerModule[]): ContainerModule[] {
 }
 
 export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
-  const { gutter } = useRoomy();
+  const roomy = useRoomy();
+  const { gutter } = roomy;
+  const [openPanel, setOpenPanel] = useState<string>();
   const { data, isLoading, isError, error, refetch, isRefetching } =
     useContainer(containerId);
 
@@ -95,20 +100,28 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
     }
   }
 
-  function onScroll(e: any) {
-    const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
-    const distanceFromEnd =
-      contentSize.height - (layoutMeasurement.height + contentOffset.y);
-    if (distanceFromEnd < 600) loadMore();
-  }
-
   const { data: layout } = useLayout();
   const brand = layout?.branding?.branding;
+  // "Top matches" now arrives beside the modules; an older server still sends it as one of them.
+  const top = data?.featuredMatches?.items?.length && !data.modules?.some(m => m.moduleId === 'top_matches') ? [data.featuredMatches] : [];
   const combinedModules: ContainerModule[] =
-    centred(data?.modules ?? []).concat(paged);
+    top.concat(centred(data?.modules ?? []), paged);
+  const betting = hasBetting(combinedModules);
+  // Every module is a tab along the top; only the open one is listed below.
+  const tabs = betting ? [] : (data?.modules ?? []).concat(paged).filter(m => (m.items?.length ?? 0) > 0);
+  const current = tabs.find(m => m.moduleId === openPanel) ?? tabs[0];
+  const tabName = (m: ContainerModule) => m.title || m.moduleId || 'More';
+  // Each row is one slice of a shelf, so the list below can leave out the ones far from the screen.
+  const rows: { key: string; node: ReactNode }[] = betting
+    ? [{ key: 'bet', node: <BetHub modules={combinedModules} notice={combinedModules.flatMap(m => m.items ?? []).find(i => i.info?.betting?.simulated)?.info?.betting?.chipsNotice} panels={data?.panels} /> }]
+    : current
+      ? (isPanel(current) ? panelParts(current, roomy) : moduleParts(current, roomy)).map(x => ({ key: `${current.moduleId}-${x.key}`, node: <ModuleRow module={x.module} part={x.part} /> }))
+      : [];
   const layoutHint = (data?.containerScope ?? '').toLowerCase();
   // layoutHint controls whether featured tile renders. Schema "Grid" = no featured.
   const showFeatured = !!data?.featured && !layoutHint.includes('grid_only');
+  // With tabs, the featured item belongs to the tab that lists it (F1 under Motorsports), not to every tab.
+  const featuredHere = tabs.length <= 1 || !!current?.items?.some(i => i.contentId === data?.featured?.contentId);
 
   return (
     <SafeAreaView style={[styles.root, brand?.backgroundColorHex ? { backgroundColor: brand.backgroundColorHex } : null]} edges={['top']}>
@@ -129,26 +142,47 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
         {/* The website header has these. */}
         {isWeb ? null : (
           <>
-            <Pressable accessibilityRole="button" accessibilityLabel="Search" hitSlop={8} style={{ marginRight: spacing.m }} onPress={() => go('/search')}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Search')} hitSlop={8} style={{ marginRight: spacing.m }} onPress={() => go('/search')}>
               <MaterialIcons name="search" size={30} color={colors.text} />
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Account" hitSlop={8} onPress={() => go('/account')}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Account')} hitSlop={8} onPress={() => go('/account')}>
               <MaterialIcons name="account-circle" size={32} color={colors.text} />
             </Pressable>
           </>
         )}
       </View>
 
+      {containerId === 'container_home' ? <View style={isWeb && styles.page}><ConsentBanner /></View> : null}
+      {/* Everything you have going on, across sports, at the top of Play. */}
+      {containerId === 'container_play' ? <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><MyPlayShelf /></View> : null}
+
+      {tabs.length > 1 && current ? (
+        <View style={isWeb && styles.page}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.tabs, { paddingHorizontal: gutter }]}>
+            {tabs.map(m => <Chip key={m.moduleId} label={tabName(m)} on={m === current} onPress={() => setOpenPanel(m.moduleId)} />)}
+          </ScrollView>
+        </View>
+      ) : null}
+
       {isLoading ? (
         <ContainerSkeleton />
       ) : isError && !data ? (
         <ErrorState error={error} onRetry={refetch} />
       ) : (
-        <ScrollView
+        <FlatList
+          key={current?.moduleId}
+          data={rows}
+          keyExtractor={r => r.key}
+          renderItem={({ item }) => item.node}
           contentContainerStyle={[styles.scroll, isWeb && styles.page]}
           showsVerticalScrollIndicator={false}
-          onScroll={onScroll}
-          scrollEventThrottle={400}
+          // Only the rows near the screen are drawn; the rest are made as you scroll to them.
+          initialNumToRender={4}
+          maxToRenderPerBatch={4}
+          windowSize={3}
+          removeClippedSubviews={!isWeb}
+          onEndReached={loadMore}
+          onEndReachedThreshold={1.5}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
@@ -156,41 +190,32 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
               tintColor={colors.brand}
             />
           }
-        >
-          {containerId === 'container_home' ? <ConsentBanner /> : null}
-          {/* The server sends this row itself once it can; do not draw it twice. */}
-          {containerId === 'container_home' && !data?.modules?.some(m => m.moduleId === 'continue_watching')
-            ? <ContinueWatching /> : null}
-
-          {showFeatured && data?.featured && <FeaturedHero item={data.featured} size={data.featuredDisplay?.cardSize} />}
-
-          {combinedModules.length === 0 && (
-            <EmptyState
-              title={data?.emptyMessage ?? 'Nothing here yet'}
-              body="Pull down to refresh, or try another tab."
-            />
-          )}
-
-          {hasBetting(combinedModules) ? (
-            <BetHub modules={combinedModules} notice={combinedModules.flatMap(m => m.items ?? []).find(i => i.info?.betting?.simulated)?.info?.betting?.chipsNotice} panels={data?.panels} />
-          ) : (
+          ListHeaderComponent={
             <>
-              <Panels panels={combinedModules.filter(isPanel)} />
-              {combinedModules.filter(mod => !isPanel(mod)).map((mod, i) => (
-                <ModuleRow key={`${mod.moduleId}-${i}`} module={mod} />
-              ))}
+              {/* The server sends this row itself once it can; do not draw it twice. */}
+              {containerId === 'container_home' && !data?.modules?.some(m => m.moduleId === 'continue_watching')
+                ? <ContinueWatching /> : null}
+              {showFeatured && data?.featured && featuredHere && <FeaturedHero item={data.featured} size={data.featuredDisplay?.cardSize} />}
+              {combinedModules.length === 0 && (
+                <EmptyState
+                  title={data?.emptyMessage ?? 'Nothing here yet'}
+                  body="Pull down to refresh, or try another tab."
+                />
+              )}
             </>
-          )}
-
-          {loadingMore && (
-            <View style={styles.loadingMore}>
-              <Text style={styles.loadingMoreText}>Loading more…</Text>
-            </View>
-          )}
-
-          <View style={{ height: BOTTOM_INSET }} />
-          <WebFooter />
-        </ScrollView>
+          }
+          ListFooterComponent={
+            <>
+              {loadingMore && (
+                <View style={styles.loadingMore}>
+                  <Text style={styles.loadingMoreText}>{tr('Loading more…')}</Text>
+                </View>
+              )}
+              <View style={{ height: BOTTOM_INSET }} />
+              <WebFooter />
+            </>
+          }
+        />
       )}
     </SafeAreaView>
   );
@@ -216,6 +241,7 @@ const styles = StyleSheet.create({
     fontSize: sizes.display,
     ...typography.display,
   },
+  tabs: { gap: spacing.s, paddingBottom: spacing.s },
   scroll: { paddingBottom: spacing.xl },
   page: { width: '100%', maxWidth: 1400, alignSelf: 'center' },
   loadingMore: {

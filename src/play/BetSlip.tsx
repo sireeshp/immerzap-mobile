@@ -18,6 +18,7 @@ import { QuoteSlip, ReceiptCard } from './QuoteSlip';
 import { PickLocked } from './PickLocked';
 import { usePlacedPicks, showPicks } from './pickReceipt';
 import { useReceipt } from './quote';
+import { tr } from '@/i18n/tr';
 
 type Code = { code?: string; newOdds?: { selectionId: string; odds: number }[] };
 const codeOf = (e: unknown): Code => (e instanceof ApiError && e.detail && typeof e.detail === 'object' ? (e.detail as Code) : {});
@@ -50,7 +51,7 @@ function ClassicSlip({ simulated }: { simulated?: boolean }) {
   // A retry of the same bet reuses its key, so it cannot be placed twice.
   const key = useRef({ of: '', id: '' });
   const units = Math.round(Number(stake) * 100);
-  const limits = useQuery({ queryKey: ['betting', 'account'], queryFn: () => api<Account>('/betting/account'), enabled: signedIn && !predict }).data;
+  const limits = useQuery({ queryKey: ['betting', 'account'], queryFn: () => api<Account>('/betting/account'), enabled: signedIn && !predict && !exp.legacy, retry: false }).data;
   const summary = usePredictSummary(signedIn && predict).data;
   const limitsInfo = useQuery({ queryKey: ['betting', 'responsible'], queryFn: () => api<{ dailyDepositMinor: number | null; depositedTodayMinor: number }>('/betting/responsible'), enabled: signedIn && !predict && exp.money }).data;
   const tooFew = units < (limits?.minStake ?? 1);
@@ -93,8 +94,8 @@ function ClassicSlip({ simulated }: { simulated?: boolean }) {
   const currency = limits?.currency ?? (exp.wallet?.kind === 'cash' ? exp.wallet.currency : 'USD');
   const links = (
     <View style={styles.links}>
-      <Pressable onPress={() => go(predict ? '/wellbeing' : '/betting/responsible')}><Text style={styles.link}>Responsible play</Text></Pressable>
-      <Pressable onPress={() => Linking.openURL('https://www.begambleaware.org').catch(() => undefined)}><Text style={styles.link}>Support line, 24 hours</Text></Pressable>
+      <Pressable onPress={() => go(predict ? '/wellbeing' : '/betting/responsible')}><Text style={styles.link}>{tr('Responsible play')}</Text></Pressable>
+      <Pressable onPress={() => Linking.openURL('https://www.begambleaware.org').catch(() => undefined)}><Text style={styles.link}>{tr('Support line, 24 hours')}</Text></Pressable>
     </View>
   );
   const row = (label: string, value: string, big?: boolean) => (
@@ -106,8 +107,8 @@ function ClassicSlip({ simulated }: { simulated?: boolean }) {
       return (
         <View style={[styles.panel, { borderColor: tint }]}>
           <Text style={styles.title}>{exp.labels.receiptTitle}</Text>
-          {receipt.picks.map(p => <View key={p.pickId} style={styles.leg}><Text style={styles.legTitle}>{p.label}</Text><Text style={styles.legSub}>{p.market} · +{p.rewardPoints} pts if correct{p.early ? ' · Early caller' : ''}</Text></View>)}
-          <Pressable style={styles.ghost} onPress={() => go('/betting/bets')}><Text style={styles.ghostText}>View {exp.labels.history}</Text></Pressable>
+          {receipt.picks.map(p => <View key={p.pickId} style={styles.leg}><Text style={styles.legTitle}>{p.label}</Text><Text style={styles.legSub}>{p.market} · +{p.rewardPoints} {tr('pts if correct')}{p.early ? ' · Early caller' : ''}</Text></View>)}
+          <Pressable style={styles.ghost} onPress={() => go('/betting/bets')}><Text style={styles.ghostText}>{tr('View')} {exp.labels.history}</Text></Pressable>
         </View>
       );
     }
@@ -120,7 +121,7 @@ function ClassicSlip({ simulated }: { simulated?: boolean }) {
           {row(exp.labels.stake, cash(b.stakeMinorUnits, b.currency))}
           {row('Odds', Number(b.odds).toFixed(2))}
           {row(exp.labels.return, cash(b.potentialReturnMinorUnits, b.currency), true)}
-          <Pressable style={styles.ghost} onPress={() => go('/betting/bets')}><Text style={styles.ghostText}>View in {exp.labels.history}</Text></Pressable>
+          <Pressable style={styles.ghost} onPress={() => go('/betting/bets')}><Text style={styles.ghostText}>{tr('View in')} {exp.labels.history}</Text></Pressable>
         </View>
       );
     }
@@ -138,7 +139,7 @@ function ClassicSlip({ simulated }: { simulated?: boolean }) {
     <View style={[styles.panel, { borderColor: tint }]}>
       <View style={styles.head}>
         <Text style={styles.title}>{exp.labels.slip}</Text>
-        <Text style={[styles.count, { color: tint, backgroundColor: `${tint}22` }]}>{legs.length} SELECTED</Text>
+        <Text style={[styles.count, { color: tint, backgroundColor: `${tint}22` }]}>{legs.length} {tr('SELECTED')}</Text>
       </View>
       {legs.map(l => (
         <Pressable key={l.selectionId} style={styles.leg} onPress={() => removeLeg(l.selectionId)} accessibilityRole="button" accessibilityLabel={`Remove ${l.label}`}>
@@ -156,8 +157,8 @@ function ClassicSlip({ simulated }: { simulated?: boolean }) {
           {signedIn ? (
             <>
               <Chip label={sharing ? 'Hide sharing' : 'Share with friends'} on={sharing} onPress={() => setSharing(v => !v)} />
-              {sharing ? <PeoplePicker label="Friends who can see this pick" picked={shared.map(p => p.userId)} onPick={p => setShared(x => x.some(y => y.userId === p.userId) ? x.filter(y => y.userId !== p.userId) : [...x, p])} /> : null}
-              {shared.length ? <Muted>Sharing with {shared.map(personName).join(', ')}</Muted> : null}
+              {sharing ? <PeoplePicker label={tr('Friends who can see this pick')} picked={shared.map(p => p.userId)} onPick={p => setShared(x => x.some(y => y.userId === p.userId) ? x.filter(y => y.userId !== p.userId) : [...x, p])} /> : null}
+              {shared.length ? <Muted>{tr('Sharing with')} {shared.map(personName).join(', ')}</Muted> : null}
               {summary?.shields ? <Chip label={`Use a shield (${summary.shields} left)`} on={shield} onPress={() => setShield(v => !v)} /> : null}
             </>
           ) : null}
@@ -183,21 +184,21 @@ function ClassicSlip({ simulated }: { simulated?: boolean }) {
           {units > 0 ? row(exp.labels.stake, cash(units, currency)) : null}
           {exp.showOdds ? row('Odds', combined.toFixed(2)) : null}
           {units > 0 ? <><Text style={styles.rowLabel}>{exp.labels.return}</Text><Text style={[styles.big, { color: tint }]}>{cash(Math.round(units * combined), currency)}</Text></> : null}
-          {limits?.minStake && limits.maxStake ? <Muted>{exp.labels.stake} {cash(limits.minStake, currency)} to {cash(limits.maxStake, currency)}.</Muted> : null}
-          {tooLong ? <Muted>At most {limits!.maxSelections} selections in one bet.</Muted> : null}
-          {reviewing ? <Muted>Odds can change. Returns are not guaranteed.</Muted> : null}
+          {limits?.minStake && limits.maxStake ? <Muted>{exp.labels.stake} {cash(limits.minStake, currency)} {tr('to')} {cash(limits.maxStake, currency)}.</Muted> : null}
+          {tooLong ? <Muted>{tr('At most')} {limits!.maxSelections} {tr('selections in one bet.')}</Muted> : null}
+          {reviewing ? <Muted>{tr('Odds can change. Returns are not guaranteed.')}</Muted> : null}
         </>
       )}
       {blocked ? (
         <>
           {exp.message ? <Muted>{exp.message}</Muted> : null}
           <Remedy reason={exp.needs} />
-          <Button secondary label="CHECK MY ACCOUNT" onPress={() => go('/betting/eligibility')} />
+          <Button secondary label={tr('CHECK MY ACCOUNT')} onPress={() => go('/betting/eligibility')} />
         </>
       ) : null}
-      {predict && /changed/.test(err.code ?? '') ? <Muted>The points for this pick changed. Check them above, then lock again to accept.</Muted> : null}
-      {oddsMoved && !predict ? <Muted>The odds moved. Check the new odds above, then send again to accept them.</Muted> : null}
-      {err.code === 'suspended' ? <Muted>This market is suspended. Remove the selection or try later.</Muted> : null}
+      {predict && /changed/.test(err.code ?? '') ? <Muted>{tr('The points for this pick changed. Check them above, then lock again to accept.')}</Muted> : null}
+      {oddsMoved && !predict ? <Muted>{tr('The odds moved. Check the new odds above, then send again to accept them.')}</Muted> : null}
+      {err.code === 'suspended' ? <Muted>{tr('This market is suspended. Remove the selection or try later.')}</Muted> : null}
       <Problem error={place.error} />
       <Pressable
         accessibilityRole="button" disabled={blocked || (!predict && invalid) || place.isPending}
@@ -206,11 +207,11 @@ function ClassicSlip({ simulated }: { simulated?: boolean }) {
       >
         <Text style={[styles.primaryText, predict && { color: colors.text }]}>{place.isPending ? '…' : action}</Text>
       </Pressable>
-      {reviewing && !predict ? <Pressable style={styles.ghost} onPress={() => setReviewing(false)}><Text style={styles.ghostText}>Edit</Text></Pressable> : null}
-      <Pressable style={styles.ghost} onPress={() => { clearSlip(); setReviewing(false); }}><Text style={styles.ghostText}>Clear selection</Text></Pressable>
+      {reviewing && !predict ? <Pressable style={styles.ghost} onPress={() => setReviewing(false)}><Text style={styles.ghostText}>{tr('Edit')}</Text></Pressable> : null}
+      <Pressable style={styles.ghost} onPress={() => { clearSlip(); setReviewing(false); }}><Text style={styles.ghostText}>{tr('Clear selection')}</Text></Pressable>
       {limitsInfo?.dailyDepositMinor ? (
         <View style={styles.limit}>
-          <View style={styles.row}><Text style={styles.rowLabel}>Daily deposit limit</Text><Text style={styles.rowValue}>{cash(limitsInfo.depositedTodayMinor, currency)} of {cash(limitsInfo.dailyDepositMinor, currency)}</Text></View>
+          <View style={styles.row}><Text style={styles.rowLabel}>{tr('Daily deposit limit')}</Text><Text style={styles.rowValue}>{cash(limitsInfo.depositedTodayMinor, currency)} {tr('of')} {cash(limitsInfo.dailyDepositMinor, currency)}</Text></View>
           <View style={styles.bar}><View style={[styles.barFill, { width: `${Math.min(100, (limitsInfo.depositedTodayMinor / limitsInfo.dailyDepositMinor) * 100)}%` }]} /></View>
         </View>
       ) : null}

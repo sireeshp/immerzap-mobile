@@ -245,13 +245,17 @@ export interface BettingPayload {
   score?: string;
   clock?: string;
   startsInSeconds?: number;
+  startTime?: string;
+  overdueSec?: number;
   affiliateCode?: string;
   footer?: string;
   trackingId?: string;
   markets?: BettingMarket[];
   /** v2 universal match card. */
   lifecycle?: string;
-  teams?: { teamId?: string; name: string; shortName?: string; logoUrl?: string | null; color?: string; score?: string; overs?: string; isBatting?: boolean }[];
+  matchPlayUrl?: string;
+  together?: { aiRooms?: { roomId: string; name?: string; members?: number }[]; playUrl?: string };
+  teams?: { teamId?: string; name: string; shortName?: string; logoUrl?: string | null; flagUrl?: string | null; color?: string; score?: string; overs?: string; isBatting?: boolean }[];
   summary?: string;
   videoAvailable?: boolean;
   statisticsAvailable?: boolean;
@@ -316,7 +320,12 @@ export interface ContentInfo {
   thumbnailUrl?: string;
   posterUrl?: string;
   badgeLabel?: string;
+  /** Why the server put this match at the top for this viewer (AI-picked top matches). */
+  featured?: { rank?: number; countries?: string[]; reason?: string };
   badgeColor?: string;
+  /** The match start, ISO UTC; draw it in the viewer's zone. */
+  scheduledStart?: string;
+  startUtc?: string;
 
   detailId?: string;
   primaryUrl?: string;
@@ -387,7 +396,7 @@ export interface ContentItem {
   progressSec?: number;
   durationSec?: number;
   /** A sponsor's card: it opens their page, not a video. */
-  ad?: AdCreative & { imageUrl?: string };
+  ad?: AdCreative & { imageUrl?: string; rotation?: { rotateSec?: number; ads: AdRotationEntry[] } };
   actions?: CardAction[];
   audienceCount?: number;
   /** The count is made up for a demo, and must not pass as real. */
@@ -439,6 +448,8 @@ export interface ContainerResponse {
   modules?: ContainerModule[];
   featured?: ContentItem;
   featuredDisplay?: Display;
+  /** The whole top-matches shelf, beside `modules`; `featured` is its first card. */
+  featuredMatches?: ContainerModule;
   emptyMessage?: string;
   nextPageUrl?: string;
   /** A container that changes by the second (betting) says how often to look again. */
@@ -479,6 +490,12 @@ export interface ContextPanel {
   defaultSize?: string;
   headerButtons?: PanelHeaderButtons;
   preferredSide?: string;
+}
+
+export interface AdRotationEntry {
+  advertiserName?: string; title?: string; subtitle?: string; imageUrl?: string; ctaUrl?: string; ctaLabel?: string; trackingId?: string; sponsored?: boolean;
+  adType?: 'direct' | 'partner' | 'exchange' | 'house' | string;
+  placementHint?: { type?: string; paidBy?: string; style?: string; size?: string; gridAfterCard?: number; matchSlot?: string; rank?: number };
 }
 
 export interface AdCreative {

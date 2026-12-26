@@ -8,7 +8,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api, ApiError } from '@/api/http';
 import { useScreenText } from '@/api/screenText';
-import { go, leave, Loading, Problem, Screen, SignedIn, useLeaveIfDisabled } from '@/components/ui';
+import { go, leave, Loading, Windowed, Problem, Screen, SignedIn, useLeaveIfDisabled } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { FieldInput, Pill } from '@/studio/Fields';
 import { JobView } from '@/studio/JobView';
@@ -22,6 +22,7 @@ import {
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { Seo } from '@/web/Seo';
 import pages from '@/web/pages.json';
+import { tr } from '@/i18n/tr';
 
 /** Wide enough to keep the Library beside the work: desktop, and a tablet on its side. */
 const SIDE = 900;
@@ -31,8 +32,8 @@ export default function StudioScreen() {
   // Signed-in people only: nothing of the Studio is drawn or asked for otherwise.
   if (signedIn) return <Studio />;
   return (
-    <Screen title="AI Studio" center>
-      <SignedIn why="Sign in to make pictures, videos and stories with AI.">{null}</SignedIn>
+    <Screen title={tr('AI Studio')} center>
+      <SignedIn why={tr('Sign in to make pictures, videos and stories with AI.')}>{null}</SignedIn>
     </Screen>
   );
 }
@@ -140,19 +141,19 @@ function Studio() {
   const nameOf = (id: string) => tools.find(t => t.id === id)?.title ?? id;
   const list = (
     <>
-      {jobs.data && !recent.length ? <Text style={styles.muted}>Nothing made yet.</Text> : null}
-      {recent.map(j => (
+      {jobs.data && !recent.length ? <Text style={styles.muted}>{tr('Nothing made yet.')}</Text> : null}
+      <Windowed gap={0} items={recent} noun="more" render={j => (
         <Pressable key={j.id} accessibilityRole="button" onPress={() => open(j)} style={styles.recent}>
           <Text style={styles.recentTitle} numberOfLines={1}>{summaryOf(j) || nameOf(j.feature_id)}</Text>
           <Text style={styles.recentDetail} numberOfLines={1}>{nameOf(j.feature_id)}{j.status === 'completed' ? '' : ` · ${j.status}`}</Text>
         </Pressable>
-      ))}
+      )} />
     </>
   );
 
   const credits = balance === undefined ? null : (
     <Pressable accessibilityRole="button" accessibilityLabel={`${balance} AI credits. Get more`} onPress={() => go('/account/plans')}>
-      <Text style={styles.balance}>{balance.toLocaleString()} <Text style={styles.muted}>credits</Text></Text>
+      <Text style={styles.balance}>{balance.toLocaleString()} <Text style={styles.muted}>{tr('credits')}</Text></Text>
     </Pressable>
   );
 
@@ -163,9 +164,9 @@ function Studio() {
     <View style={styles.dock}>
       {short ? (
         <View style={styles.short} accessibilityLiveRegion="polite">
-          <Text style={styles.strong}>You need {short.required - short.balance} more credits.</Text>
-          <Text style={styles.muted}>Nothing was charged. You have {short.balance} of the {short.required} needed.</Text>
-          <View style={styles.pills}><Pill label="Get credits" on onPress={() => go('/account/plans')} /></View>
+          <Text style={styles.strong}>{tr('You need')} {short.required - short.balance} {tr('more credits.')}</Text>
+          <Text style={styles.muted}>{tr('Nothing was charged. You have')} {short.balance} {tr('of the')} {short.required} {tr('needed.')}</Text>
+          <View style={styles.pills}><Pill label={tr('Get credits')} on onPress={() => go('/account/plans')} /></View>
         </View>
       ) : null}
       <Problem error={error ?? schema.error} />
@@ -187,8 +188,8 @@ function Studio() {
           <View style={styles.file}>
             <MaterialIcons name={attached.kind === 'video' ? 'movie' : attached.kind === 'audio' ? 'graphic-eq' : 'image'} size={18} color={colors.brandHi} />
             <Text style={styles.fileName} numberOfLines={1}>{attached.name ?? attached.url.split(/[?#]/)[0].split('/').pop()}</Text>
-            {at.slot || !schema.data ? null : <Text style={styles.warn}>not used by this tool</Text>}
-            <Pressable accessibilityRole="button" accessibilityLabel="Remove file" hitSlop={10} onPress={() => setAttached(undefined)}>
+            {at.slot || !schema.data ? null : <Text style={styles.warn}>{tr('not used by this tool')}</Text>}
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Remove file')} hitSlop={10} onPress={() => setAttached(undefined)}>
               <MaterialIcons name="close" size={18} color={colors.textMuted} />
             </Pressable>
           </View>
@@ -198,17 +199,17 @@ function Studio() {
           <FieldInput key={i.id} input={i} value={values[i.id] ?? String(i.default ?? '')} onChange={v => change(i.id, v)} />
         ))}
         <View style={styles.bar}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Add a file" onPress={() => setPanel('file')} style={styles.round}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Add a file')} onPress={() => setPanel('file')} style={styles.round}>
             <MaterialIcons name="add" size={22} color={colors.text} />
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Choose a tool" onPress={() => setPanel('tools')} style={styles.chip}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Choose a tool')} onPress={() => setPanel('tools')} style={styles.chip}>
             {/* A phone has no room for the word, so a spark says the tool was picked for them. */}
             {!picked && width < 480 ? <MaterialIcons name="auto-awesome" size={14} color={colors.brandHi} style={{ marginRight: 4 }} /> : null}
             <Text style={styles.chipText} numberOfLines={1}>{picked || width < 480 ? '' : 'Auto: '}{tool?.title ?? '…'}</Text>
             <MaterialIcons name="arrow-drop-down" size={20} color={colors.textMuted} />
           </Pressable>
           {at.options.length ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Options" onPress={() => setPanel('options')} style={styles.round}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Options')} onPress={() => setPanel('options')} style={styles.round}>
               <MaterialIcons name="tune" size={20} color={colors.text} />
             </Pressable>
           ) : null}
@@ -222,9 +223,9 @@ function Studio() {
           </Pressable>
         </View>
       </View>
-      {tool && !tool.available ? <Text style={styles.warn}>{tool.title} is not available yet.</Text>
+      {tool && !tool.available ? <Text style={styles.warn}>{tool.title} {tr('is not available yet.')}</Text>
         : quote.error ? <Text style={styles.warn}>{(quote.error as Error).message}</Text>
-        : picked && lacking.length ? <Text style={styles.hint}>Still needed: {lacking.join(', ')}</Text> : null}
+        : picked && lacking.length ? <Text style={styles.hint}>{tr('Still needed:')} {lacking.join(', ')}</Text> : null}
     </View>
   );
 
@@ -236,14 +237,14 @@ function Studio() {
           <View style={styles.side}>
             <View style={styles.sideHead}>
               {Platform.OS === 'web' ? null : (
-                <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={leave} hitSlop={12}>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} onPress={leave} hitSlop={12}>
                   <MaterialIcons name="arrow-back" size={22} color={colors.text} />
                 </Pressable>
               )}
               <Text style={styles.sideTitle}>{title}</Text>
             </View>
-            <Pressable accessibilityRole="button" onPress={fresh} style={styles.newButton}><Text style={styles.strong}>+ New</Text></Pressable>
-            <Text style={styles.eyebrow}>LIBRARY</Text>
+            <Pressable accessibilityRole="button" onPress={fresh} style={styles.newButton}><Text style={styles.strong}>{tr('+ New')}</Text></Pressable>
+            <Text style={styles.eyebrow}>{tr('LIBRARY')}</Text>
             <ScrollView style={{ flex: 1 }}>{list}</ScrollView>
             <View style={styles.sideFoot}>{credits}</View>
           </View>
@@ -251,14 +252,14 @@ function Studio() {
         <KeyboardAvoidingView style={styles.main} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           {wide ? null : (
             <View style={styles.top}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={leave} hitSlop={12}>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} onPress={leave} hitSlop={12}>
                 <MaterialIcons name="arrow-back" size={24} color={colors.text} />
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => setPanel('library')} hitSlop={12}><Text style={styles.strong}>Library</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => setPanel('library')} hitSlop={12}><Text style={styles.strong}>{tr('Library')}</Text></Pressable>
               <Text style={styles.topTitle} numberOfLines={1}>{title}</Text>
               {credits}
               {shown.length ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="New" onPress={fresh} hitSlop={12}>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr('New')} onPress={fresh} hitSlop={12}>
                   <MaterialIcons name="add-circle-outline" size={24} color={colors.text} />
                 </Pressable>
               ) : null}
@@ -274,7 +275,7 @@ function Studio() {
               <Problem error={features.error ?? jobs.error} />
               {empty ? (
                 <>
-                  <Text style={styles.headline} accessibilityRole="header">What do you want to make?</Text>
+                  <Text style={styles.headline} accessibilityRole="header">{tr('What do you want to make?')}</Text>
                   <Text style={styles.sub}>{server?.description || 'Images, videos and stories. You see the price before you start.'}</Text>
                   {composer}
                   <View style={[styles.pills, { justifyContent: 'center' }]}>
@@ -297,7 +298,7 @@ function Studio() {
         </Sheet>
       ) : null}
       {panel === 'file' ? <FileSheet onClose={() => setPanel(undefined)} onAdd={file => { setAttached(file); setPanel(undefined); }} /> : null}
-      {panel === 'library' ? <Sheet title="Library" onClose={() => setPanel(undefined)}>{list}</Sheet> : null}
+      {panel === 'library' ? <Sheet title={tr('Library')} onClose={() => setPanel(undefined)}>{list}</Sheet> : null}
     </SafeAreaView>
   );
 }
@@ -307,19 +308,19 @@ function FileSheet({ onAdd, onClose }: { onAdd: (file: Attached) => void; onClos
   const ok = /^https:\/\/\S+\.\S+/.test(url.trim());
   const uploaded = (link: string, kind: Kind, name?: string) => onAdd({ kind, url: link, name });
   return (
-    <Sheet title="Add a file" onClose={onClose}>
+    <Sheet title={tr('Add a file')} onClose={onClose}>
       <View style={styles.pills}>
         <UploadButton kinds={['image', 'video']} onDone={uploaded} />
         <UploadButton kinds={['audio']} onDone={uploaded} />
       </View>
-      <Text style={styles.muted}>Pictures up to 10 MB, sound up to 25 MB, video up to 200 MB. Uploads are deleted after 7 days.</Text>
-      <Text style={styles.muted}>Or paste a link:</Text>
+      <Text style={styles.muted}>{tr('Pictures up to 10 MB, sound up to 25 MB, video up to 200 MB. Uploads are deleted after 7 days.')}</Text>
+      <Text style={styles.muted}>{tr('Or paste a link:')}</Text>
       <TextInput
-        accessibilityLabel="Link to a picture, video or sound" style={styles.link} value={url} onChangeText={setUrl}
-        placeholder="https://" placeholderTextColor={colors.textDim} autoCapitalize="none" autoCorrect={false} keyboardType="url"
+        accessibilityLabel={tr('Link to a picture, video or sound')} style={styles.link} value={url} onChangeText={setUrl}
+        placeholder={tr('https://')} placeholderTextColor={colors.textDim} autoCapitalize="none" autoCorrect={false} keyboardType="url"
       />
-      <View style={styles.pills}>{ok ? <Pill label="Add" on onPress={() => onAdd({ kind: kindOfLink(url.trim()), url: url.trim() })} /> : null}</View>
-      <Text style={styles.muted}>Anything in your Library can also be used: open it and choose what to do next.</Text>
+      <View style={styles.pills}>{ok ? <Pill label={tr('Add')} on onPress={() => onAdd({ kind: kindOfLink(url.trim()), url: url.trim() })} /> : null}</View>
+      <Text style={styles.muted}>{tr('Anything in your Library can also be used: open it and choose what to do next.')}</Text>
     </Sheet>
   );
 }

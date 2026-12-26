@@ -1,12 +1,13 @@
 /** The balance, in points or in money as the server says, and what moved it. */
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Empty, Loading, Problem, Screen } from '@/components/ui';
+import { Empty, Loading, Problem, Screen, Windowed } from '@/components/ui';
 import { useExperience } from '@/play/betMode';
 import { cash } from '@/play/cash';
 import { useWalletQuery, type Transaction } from '@/predict/api';
 import { Box, SignedIn } from '@/predict/parts';
 import { useRoomy } from '@/theme/roomy';
 import { colors, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 export default function WalletScreen() {
   const { gutter } = useRoomy();
@@ -22,13 +23,13 @@ export default function WalletScreen() {
           <Problem error={q.error} />
           {w ? (
             <Box hot>
-              <Text style={styles.small}>BALANCE</Text>
+              <Text style={styles.small}>{tr('BALANCE')}</Text>
               <Text style={styles.big}>{w.balance.formatted ?? (w.balance.amountMinor != null ? cash(w.balance.amountMinor, w.balance.currency ?? 'USD') : `${(w.balance.available ?? 0).toLocaleString()} ${w.balance.unit ?? 'pts'}`)}</Text>
-              {w.balance.pending ? <Text style={styles.small}>{w.balance.pending.toLocaleString()} pending</Text> : null}
+              {w.balance.pending ? <Text style={styles.small}>{w.balance.pending.toLocaleString()} {tr('pending')}</Text> : null}
             </Box>
           ) : null}
-          {w && !w.transactions.length ? <Empty>Nothing has moved yet.</Empty> : null}
-          {w?.transactions.map(t => (
+          {w && !w.transactions.length ? <Empty>{tr('Nothing has moved yet.')}</Empty> : null}
+          {w ? <Windowed items={w.transactions} noun="transactions" render={t => (
             <View key={t.transactionId} style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.text}>{t.description ?? t.type}</Text>
@@ -36,7 +37,7 @@ export default function WalletScreen() {
               </View>
               <Text style={[styles.amount, { color: t.direction === 'in' ? colors.betting : colors.text }]}>{t.direction === 'in' ? '+' : '−'}{amount(t)}</Text>
             </View>
-          ))}
+          )} /> : null}
         </SignedIn>
       </ScrollView>
     </Screen>

@@ -9,6 +9,7 @@ const LOOKS: Record<string, [ShelfStyle, CardSize]> = {
   AdBanner: ['banner', 'medium'],
   GameGrid: ['grid', 'small'],
   BettingGrid: ['list', 'medium'],
+  FeaturedLiveMatch: ['list', 'medium'],
   RoomGrid: ['list', 'medium'],
   AudioRoomGrid: ['list', 'medium'],
   ProductGrid: ['grid', 'medium'],

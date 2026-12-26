@@ -24,9 +24,11 @@ import type { ContentItem } from '@/types/content';
 import { useSession, tierMeets } from '@/state/session';
 import { track } from '@/analytics/tracker';
 import { useAdView } from '@/analytics/ads';
+import { AdBanner, isAdItem } from './AdBanner';
 import { Badge } from './Badge';
 import { CardActions } from './cardActions';
 import { Credits } from './Credits';
+import { tr } from '@/i18n/tr';
 
 interface ContentCardProps {
   item: ContentItem;
@@ -43,7 +45,7 @@ interface ContentCardProps {
 const BLUR_HASH = 'L6Pj0^jE.AyE_3t7t7R**0o#DgR4';
 const CONTENT_FIT: ImageContentFit = 'cover';
 
-export function ContentCard({
+function ContentCardBase({
   item,
   variant = 'tile',
   width,
@@ -104,7 +106,7 @@ export function ContentCard({
     : '';
   const extra = (
     <>
-      {item.ad ? <Text style={styles.subtitle}>Advertisement</Text> : null}
+      {item.ad ? <Text style={styles.subtitle}>{tr('Advertisement')}</Text> : null}
       {audience ? <Text style={styles.subtitle}>{audience}</Text> : null}
       <Credits list={item.collaborations} badge={item.sponsorBadge} />
     </>
@@ -224,7 +226,7 @@ export function ContentCard({
             />
           )}
           {info.canEnableAR && (
-            <Badge label="AR" color={colors.ar} variant="solid" />
+            <Badge label={tr('AR')} color={colors.ar} variant="solid" />
           )}
           {locked && (
             <Badge label="🔒" color={colors.locked} variant="solid" />
@@ -345,3 +347,8 @@ const styles = StyleSheet.create({
   listTitle: { color: colors.text, fontSize: sizes.m, ...typography.bodyStrong },
   listSubtitle: { color: colors.textMuted, fontSize: sizes.s, ...typography.body },
 });
+
+/** An advert card is drawn by its own component (it rotates and is laid out by who pays); anything else is a content card. */
+export function ContentCard(props: ContentCardProps) {
+  return isAdItem(props.item) ? <AdBanner item={props.item} /> : <ContentCardBase {...props} />;
+}

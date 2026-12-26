@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, ApiError } from '@/api/http';
 import { Button, Chip, Field, Heading, Loading, Muted, Problem, Screen, SignedIn, Wrap } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 
 interface Controls {
   blocked_categories: string[]; daily_time_limit_minutes: number | null;
@@ -45,24 +46,24 @@ function Form({ saved, categories, current, onPin }: {
 
   return (
     <>
-      <Heading>Block</Heading>
+      <Heading>{tr('Block')}</Heading>
       <Wrap>
         {categories.map(c => (
           <Chip key={c.id} label={c.label} on={blocked.includes(c.id)}
             onPress={() => setBlocked(blocked.includes(c.id) ? blocked.filter(x => x !== c.id) : [...blocked, c.id])} />
         ))}
       </Wrap>
-      <Field label="Minutes a day (blank for no limit)" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" />
-      <Field label="Spending a day (blank for no limit)" value={spend} onChangeText={setSpend} keyboardType="decimal-pad" />
-      <Field label="Currency" value={currency} onChangeText={setCurrency} maxLength={3} autoCapitalize="characters" />
+      <Field label={tr('Minutes a day (blank for no limit)')} value={minutes} onChangeText={setMinutes} keyboardType="number-pad" />
+      <Field label={tr('Spending a day (blank for no limit)')} value={spend} onChangeText={setSpend} keyboardType="decimal-pad" />
+      <Field label={tr('Currency')} value={currency} onChangeText={setCurrency} maxLength={3} autoCapitalize="characters" />
       <Problem error={save.error} />
-      {save.isSuccess ? <Muted>Saved.</Muted> : null}
-      <Button label="SAVE" busy={save.isPending} disabled={bad} onPress={() => save.mutate()} />
-      <Heading>PIN</Heading>
-      <Field label="New PIN (at least 4 digits)" value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={8} />
+      {save.isSuccess ? <Muted>{tr('Saved.')}</Muted> : null}
+      <Button label={tr('SAVE')} busy={save.isPending} disabled={bad} onPress={() => save.mutate()} />
+      <Heading>{tr('PIN')}</Heading>
+      <Field label={tr('New PIN (at least 4 digits)')} value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={8} />
       <Problem error={setNewPin.error} />
-      {setNewPin.isSuccess ? <Muted>PIN set.</Muted> : null}
-      <Button secondary label="SET PIN" busy={setNewPin.isPending} disabled={!/^\d{4,}$/.test(pin)} onPress={() => setNewPin.mutate()} />
+      {setNewPin.isSuccess ? <Muted>{tr('PIN set.')}</Muted> : null}
+      <Button secondary label={tr('SET PIN')} busy={setNewPin.isPending} disabled={!/^\d{4,}$/.test(pin)} onPress={() => setNewPin.mutate()} />
     </>
   );
 }
@@ -92,10 +93,10 @@ function Parental() {
   if (!show) {
     return (
       <>
-        <Field label="Parental PIN" value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={8} />
+        <Field label={tr('Parental PIN')} value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={8} />
         <Problem error={locked.error ?? unlock.error} />
-        {unlock.data?.valid === false ? <Muted>That PIN is not right.</Muted> : null}
-        <Button label="UNLOCK" busy={unlock.isPending} disabled={!pin} onPress={() => unlock.mutate()} />
+        {unlock.data?.valid === false ? <Muted>{tr('That PIN is not right.')}</Muted> : null}
+        <Button label={tr('UNLOCK')} busy={unlock.isPending} disabled={!pin} onPress={() => unlock.mutate()} />
       </>
     );
   }
@@ -109,9 +110,9 @@ function Parental() {
 
 export default function ParentalScreen() {
   return (
-    <Screen title="Parental controls">
-      <Muted>These settings are saved to your account. Immerzap does not block anything because of them yet, so also use your phone's screen time controls.</Muted>
-      <SignedIn why="Sign in to set parental controls."><Parental /></SignedIn>
+    <Screen title={tr('Parental controls')}>
+      <Muted>{tr('These settings are saved to your account. Immerzap does not block anything because of them yet, so also use your phone\'s screen time controls.')}</Muted>
+      <SignedIn why={tr('Sign in to set parental controls.')}><Parental /></SignedIn>
     </Screen>
   );
 }

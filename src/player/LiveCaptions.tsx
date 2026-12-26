@@ -10,6 +10,7 @@ import { useSession } from '@/state/session';
 import { spacing } from '@/theme/tokens';
 import { nameOf } from './CaptionPicker';
 import { useLanguages } from './Dubbing';
+import { tr } from '@/i18n/tr';
 
 export function LiveCaptions({ streamId, onDubbing }: {
   streamId: string;
@@ -72,16 +73,16 @@ export function LiveCaptions({ streamId, onDubbing }: {
     <View style={styles.box}>
       <Wrap>
         <Chip label={language ? `Live captions: ${nameOf(language)}` : 'Live captions'} on={!!language} onPress={() => requireSignIn(signedIn) && setOpen(!open)} />
-        {language ? <Chip label="Dubbed voice" on={dub} onPress={() => setDub(!dub)} /> : null}
+        {language ? <Chip label={tr('Dubbed voice')} on={dub} onPress={() => setDub(!dub)} /> : null}
       </Wrap>
       {open && signedIn ? (
         <Wrap>
-          <Chip label="Off" on={!language} onPress={() => { setLanguage(''); setLine(''); setDub(false); setOpen(false); }} />
+          <Chip label={tr('Off')} on={!language} onPress={() => { setLanguage(''); setLine(''); setDub(false); setOpen(false); }} />
           {languages.data?.items.map(l => <Chip key={l} label={nameOf(l)} on={language === l} onPress={() => { setLanguage(l); setLine(''); setOpen(false); }} />)}
         </Wrap>
       ) : null}
       <Problem error={languages.error ?? listen.error} />
-      {language && !listen.error ? (line ? <Body>{line}</Body> : <Muted>Waiting for the next words…</Muted>) : null}
+      {language && !listen.error ? (line ? <Body>{line}</Body> : <Muted>{tr('Waiting for the next words…')}</Muted>) : null}
     </View>
   );
 }

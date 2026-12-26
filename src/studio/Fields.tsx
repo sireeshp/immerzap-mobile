@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { fileKind, type Input } from './tools';
 import { UploadButton } from './UploadButtons';
+import { tr } from '@/i18n/tr';
 
 export function Pill({ label, on, price, onPress }: { label: string; on?: boolean; price?: number; onPress: () => void }) {
   return (
@@ -25,8 +26,8 @@ export function FieldInput({ input, value, onChange }: { input: Input; value: st
       <Text style={styles.label}>{label}</Text>
       {file && value.includes('/ai-uploads/') ? (
         <View style={styles.choices}>
-          <Pill label="File added" on onPress={() => undefined} />
-          <Pill label="Remove" onPress={() => onChange('')} />
+          <Pill label={tr('File added')} on onPress={() => undefined} />
+          <Pill label={tr('Remove')} onPress={() => onChange('')} />
         </View>
       ) : null}
       {file && !value.includes('/ai-uploads/') ? <UploadButton kinds={[fileKind(input)]} onDone={onChange} /> : null}

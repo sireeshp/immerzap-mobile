@@ -6,6 +6,7 @@ import { api } from '@/api/http';
 import { refreshAccount } from '@/auth/signIn';
 import { Empty, Loading, Muted, Problem, Screen, SignedIn, Wrap } from '@/components/ui';
 import { colors } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 interface Avatar { id: string; image_url?: string; name?: string }
 
@@ -24,7 +25,7 @@ function Avatars() {
     <>
       {avatars.isLoading ? <Loading /> : null}
       <Problem error={avatars.error ?? choose.error} />
-      {data && !data.items.length ? <Empty>No pictures to choose from yet.</Empty> : null}
+      {data && !data.items.length ? <Empty>{tr('No pictures to choose from yet.')}</Empty> : null}
       <Wrap>
         {data?.items.map((a, i) => (
           <Pressable
@@ -35,15 +36,15 @@ function Avatars() {
           </Pressable>
         ))}
       </Wrap>
-      {choose.isSuccess ? <Muted>Saved.</Muted> : null}
+      {choose.isSuccess ? <Muted>{tr('Saved.')}</Muted> : null}
     </>
   );
 }
 
 export default function AvatarScreen() {
   return (
-    <Screen title="Profile picture">
-      <SignedIn why="Sign in to choose a picture."><Avatars /></SignedIn>
+    <Screen title={tr('Profile picture')}>
+      <SignedIn why={tr('Sign in to choose a picture.')}><Avatars /></SignedIn>
     </Screen>
   );
 }

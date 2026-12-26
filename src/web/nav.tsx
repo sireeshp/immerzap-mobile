@@ -7,6 +7,7 @@ import { useLayout } from '@/api/client';
 import { BEFORE_LAYOUT, linksThatFit, tabsOf } from '@/api/nav';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 export const isWeb = Platform.OS === 'web';
 /** Narrower than this, the menu folds behind a button. */
@@ -51,10 +52,10 @@ export function TopNav() {
       {main.map(m => <Item key={m.id} path={m.path} label={m.label} on={path === m.path} />)}
       <View style={styles.moreWrap}>
         <Pressable
-          accessibilityRole="button" accessibilityLabel="More" accessibilityState={{ expanded: moreOpen }}
+          accessibilityRole="button" accessibilityLabel={tr('More')} accessibilityState={{ expanded: moreOpen }}
           style={[styles.moreButton, (moreOn || moreOpen) && styles.linkOn]} onPress={() => setMoreOpen(o => !o)}
         >
-          <Text style={[styles.moreText, (moreOn || moreOpen) && { color: colors.text }]}>More</Text>
+          <Text style={[styles.moreText, (moreOn || moreOpen) && { color: colors.text }]}>{tr('More')}</Text>
           <MaterialIcons name={moreOpen ? 'expand-less' : 'expand-more'} size={18} color={moreOn || moreOpen ? colors.text : colors.textMuted} />
         </Pressable>
         <View style={[styles.moreMenu, !moreOpen && styles.moreHidden]} role="menu">
@@ -67,17 +68,20 @@ export function TopNav() {
   return (
     <View style={styles.bar} role="banner">
       <View style={styles.inner}>
-        <Link href="/" accessibilityLabel="Immerzap home" style={styles.brand}>
+        <Link href="/" accessibilityLabel={tr('Immerzap home')} style={styles.brand}>
           <Image source={require('../../assets/favicon.png')} style={styles.logo} />
-          <Text style={styles.name}>IMMERZAP</Text>
+          <Text style={styles.name}>{tr('IMMERZAP')}</Text>
         </Link>
         {wide ? <View style={styles.links} role="navigation">{links}</View> : <View style={{ flex: 1 }} />}
-        <Link href="/search" accessibilityLabel="Search" style={styles.icon}>
+        <Link href={'/account/language' as Href} accessibilityLabel={tr('Language')} style={styles.icon}>
+          <MaterialIcons name="language" size={24} color={colors.text} />
+        </Link>
+        <Link href="/search" accessibilityLabel={tr('Search')} style={styles.icon}>
           <MaterialIcons name="search" size={24} color={colors.text} />
         </Link>
         <Link href={(signedIn ? '/account' : '/sign-in') as Href} style={styles.sign}>{signedIn ? 'Account' : 'Sign in'}</Link>
         {wide ? null : (
-          <Pressable accessibilityRole="button" accessibilityLabel="Menu" accessibilityState={{ expanded: open }} onPress={() => setOpen(o => !o)}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Menu')} accessibilityState={{ expanded: open }} onPress={() => setOpen(o => !o)}>
             <MaterialIcons name={open ? 'close' : 'menu'} size={28} color={colors.text} />
           </Pressable>
         )}
@@ -99,7 +103,7 @@ export function WebFooter() {
       <View style={styles.footerLinks}>
         {FOOTER.map(([path, label]) => <Link key={path} href={path as Href} style={styles.footerLink}>{label}</Link>)}
       </View>
-      <Text style={styles.small}>Immerzap — live sports, entertainment and immersive experiences.</Text>
+      <Text style={styles.small}>{tr('Immerzap — live sports, entertainment and immersive experiences.')}</Text>
     </View>
   );
 }

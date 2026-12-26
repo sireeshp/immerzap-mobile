@@ -5,6 +5,8 @@ import { Platform } from 'react-native';
 import { endLocalSession, getSession, hydrateSession } from '@/state/session';
 import { apiBase } from './config';
 import { geoHeaders } from './geo';
+import { chosenLanguage, hydrateLanguage } from '@/i18n/language';
+import { gateHeaders } from './sign';
 import { queryClient } from './queryClient';
 
 // Why the server refused (`reason`), in words. The first three mean the screen should not be there.
@@ -22,6 +24,7 @@ const REASONS: Record<string, string> = {
 };
 // Codes the server sends in place of a sentence.
 const CODES: Record<string, string> = {
+  client_not_allowed: 'This app could not be verified. Update the app or try again later.',
   access_blocked: 'Access from this account, device or network has been blocked. Contact support.',
   invite_required: 'This room is private. You need its invite code.',
   content_blocked: 'This breaks our community rules, so it was not sent. Change it and try again.',
@@ -71,6 +74,15 @@ function guestRegion(): string | undefined {
   }
 }
 
+/** The person's time zone and language, so the server can word and time things for them. */
+function localeHeaders(): Record<string, string> {
+  try {
+    const o = Intl.DateTimeFormat().resolvedOptions();
+    const lang = chosenLanguage() ?? o.locale;
+    return { ...(o.timeZone ? { 'X-Timezone': o.timeZone } : {}), ...(lang ? { 'Accept-Language': lang } : {}) };
+  } catch { return {}; }
+}
+
 export function clientHeaders(): Record<string, string> {
   const { deviceId, token, user } = getSession();
   const region = user?.region || guestRegion();
@@ -84,6 +96,7 @@ export function clientHeaders(): Record<string, string> {
     'X-App-Version': Constants.expoConfig?.version ?? '0.1.0',
     'X-User-Tier': user?.tier ?? 'free',
     ...(region ? { 'X-User-Region': region } : {}),
+    ...localeHeaders(),
     ...geoHeaders(),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
@@ -96,23 +109,27 @@ export interface Request {
   signal?: AbortSignal;
 }
 
-export async function api<T = unknown>(path: string, req: Request = {}): Promise<T> {
-  await hydrateSession();
+export async function api<T = unknown>(path: string, req: Request = {}, retried = false): Promise<T> {
+  await Promise.all([hydrateSession(), hydrateLanguage()]);
   const base = apiBase();
   const url = path.startsWith('http') ? path : `${base}${path}`;
   // Server payloads carry absolute URLs; our headers and token only go to our own API.
   const own = url === base || url.startsWith(`${base}/`);
   const { token } = getSession();
 
+  const method = req.method ?? (req.body === undefined ? 'GET' : 'POST');
+  const body = req.body === undefined ? undefined : JSON.stringify(req.body);
   const res = await fetch(url, {
-    method: req.method ?? (req.body === undefined ? 'GET' : 'POST'),
+    method,
     signal: req.signal,
     headers: {
       ...(own ? clientHeaders() : { Accept: 'application/json' }),
+      // The API's client gate: this app's key, and a signature of exactly what is sent.
+      ...(own ? await gateHeaders(method, url, body) : {}),
       ...(req.body === undefined ? {} : { 'Content-Type': 'application/json' }),
       ...req.headers,
     },
-    body: req.body === undefined ? undefined : JSON.stringify(req.body),
+    body,
   });
 
   const text = await res.text().catch(() => '');
@@ -124,6 +141,12 @@ export async function api<T = unknown>(path: string, req: Request = {}): Promise
   }
 
   if (!res.ok) {
+    // Briefly busy: the server says how long to wait. Reads try once more after that.
+    const wait = Number(res.headers?.get?.('Retry-After'));
+    if (res.status === 503 && !retried && method === 'GET' && wait > 0 && wait <= 15 && !req.signal?.aborted) {
+      await new Promise(r => setTimeout(r, wait * 1000));
+      return api<T>(path, req, true);
+    }
     const detail = data?.detail;
     // 401 on a call that carried our token: this device has been signed out.
     if (res.status === 401 && own && token && token === getSession().token && !path.startsWith('/auth/signin')) {

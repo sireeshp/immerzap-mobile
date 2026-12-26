@@ -13,6 +13,7 @@ import { getSession, useSession } from '@/state/session';
 import { interestsDue } from '@/state/welcome';
 import { radius } from '@/theme/tokens';
 import { dialFor, savedInvite, toE164, useInviter } from '@/auth/invite';
+import { tr } from '@/i18n/tr';
 
 export default function SignInScreen() {
   const { signedIn } = useSession();
@@ -91,22 +92,22 @@ export default function SignInScreen() {
   }
 
   const emailField = (
-    <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" textContentType="emailAddress" autoComplete="email" />
+    <Field label={tr('Email')} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" textContentType="emailAddress" autoComplete="email" />
   );
   const newPassword = (
-    <Field label="New password (at least 8 characters)" value={password} onChangeText={setPassword} secureTextEntry textContentType="newPassword" autoComplete="new-password" />
+    <Field label={tr('New password (at least 8 characters)')} value={password} onChangeText={setPassword} secureTextEntry textContentType="newPassword" autoComplete="new-password" />
   );
 
   if (mode === 'phone') {
     const again = () => run(async () => { setChallenge((await startCode(number!)).challengeId); setCode(''); });
     return (
-      <Screen title="Sign in or join" center>
+      <Screen title={tr('Sign in or join')} center>
         <AuthBox>
-          <Muted>Enter your mobile number. We text you a code. New here? That makes your account.</Muted>
+          <Muted>{tr('Enter your mobile number. We text you a code. New here? That makes your account.')}</Muted>
           {ref ? <Muted>{inviter?.inviterName ? `${inviter.inviterName} invited you.` : 'A friend invited you.'}{inviter?.welcomePoints ? ` Join now and you start with ${inviter.welcomePoints} points.` : ' You both earn points once you join.'}</Muted> : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ width: 92 }}><Field label="Code" value={dial} onChangeText={t => { setDial(`+${t.replace(/[^\d]/g, '').slice(0, 4)}`); setChallenge(''); }} keyboardType="phone-pad" autoComplete="tel-country-code" /></View>
-            <View style={{ flex: 1 }}><Field label="Mobile number" value={national} onChangeText={t => { setNational(t.replace(/[^\d\s-]/g, '').slice(0, 15)); setChallenge(''); }} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" /></View>
+            <View style={{ width: 92 }}><Field label={tr('Code')} value={dial} onChangeText={t => { setDial(`+${t.replace(/[^\d]/g, '').slice(0, 4)}`); setChallenge(''); }} keyboardType="phone-pad" autoComplete="tel-country-code" /></View>
+            <View style={{ flex: 1 }}><Field label={tr('Mobile number')} value={national} onChangeText={t => { setNational(t.replace(/[^\d\s-]/g, '').slice(0, 15)); setChallenge(''); }} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" /></View>
           </View>
           {challenge ? (
             <Field label={`6-digit code sent to ${dial} ${national}`} value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="sms-otp" autoFocus />
@@ -114,10 +115,10 @@ export default function SignInScreen() {
           <Problem error={error} />
           {challenge ? (
             <>
-              <Primary label="Continue" busy={busy} disabled={code.length !== 6} onPress={() => run(() => signInWithCode(challenge, code))} />
-              <TextLink label="Send a new code" onPress={again} />
+              <Primary label={tr('Continue')} busy={busy} disabled={code.length !== 6} onPress={() => run(() => signInWithCode(challenge, code))} />
+              <TextLink label={tr('Send a new code')} onPress={again} />
             </>
-          ) : <Primary label="Send me a code" busy={busy} disabled={!number} onPress={again} />}
+          ) : <Primary label={tr('Send me a code')} busy={busy} disabled={!number} onPress={again} />}
           <Divider label="or" />
           {apple ? (
             <AppleAuthentication.AppleAuthenticationButton
@@ -125,10 +126,10 @@ export default function SignInScreen() {
               buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
               cornerRadius={radius.md} style={{ height: 48 }} onPress={() => run(signInWithApple)} />
           ) : null}
-          {googleAvailable ? <Option icon="account-circle" label="Continue with Google" disabled={busy} onPress={() => run(signInWithGoogle)} /> : null}
+          {googleAvailable ? <Option icon="account-circle" label={tr('Continue with Google')} disabled={busy} onPress={() => run(signInWithGoogle)} /> : null}
           <Pair>
-            <Option icon="mail" label="Use email and password" onPress={() => switchTo('in')} />
-            <Option icon="link" label="Email me a link" onPress={() => switchTo('link')} />
+            <Option icon="mail" label={tr('Use email and password')} onPress={() => switchTo('in')} />
+            <Option icon="link" label={tr('Email me a link')} onPress={() => switchTo('link')} />
           </Pair>
         </AuthBox>
       </Screen>
@@ -137,16 +138,16 @@ export default function SignInScreen() {
 
   if (mode === 'up') {
     return (
-      <Screen title="Create account" center>
+      <Screen title={tr('Create account')} center>
         <AuthBox>
-          <Field label="Name" value={name} onChangeText={setName} maxLength={64} textContentType="name" autoComplete="name" />
+          <Field label={tr('Name')} value={name} onChangeText={setName} maxLength={64} textContentType="name" autoComplete="name" />
           {emailField}
           {newPassword}
-          <Field label="Date of birth (YYYY-MM-DD)" value={dob} onChangeText={setDob} keyboardType="numbers-and-punctuation" maxLength={10} />
+          <Field label={tr('Date of birth (YYYY-MM-DD)')} value={dob} onChangeText={setDob} keyboardType="numbers-and-punctuation" maxLength={10} />
           <Problem error={error} />
-          <Primary label="Create account" busy={busy} disabled={!name.trim() || !email || password.length < 8 || !/^\d{4}-\d{2}-\d{2}$/.test(dob)}
+          <Primary label={tr('Create account')} busy={busy} disabled={!name.trim() || !email || password.length < 8 || !/^\d{4}-\d{2}-\d{2}$/.test(dob)}
             onPress={() => run(() => signUp(name, email, password, dob))} />
-          <TextLink lead="Already have an account?" label="Sign in" onPress={() => switchTo('in')} />
+          <TextLink lead="Already have an account?" label={tr('Sign in')} onPress={() => switchTo('in')} />
         </AuthBox>
       </Screen>
     );
@@ -154,23 +155,23 @@ export default function SignInScreen() {
 
   if (mode === 'code') {
     return (
-      <Screen title="Sign in with a code" center>
+      <Screen title={tr('Sign in with a code')} center>
         <AuthBox>
-          <Field label="Email or phone (with country code)" value={target} onChangeText={t => { setTarget(t); setChallenge(''); }} autoCapitalize="none" keyboardType="email-address" />
+          <Field label={tr('Email or phone (with country code)')} value={target} onChangeText={t => { setTarget(t); setChallenge(''); }} autoCapitalize="none" keyboardType="email-address" />
           {challenge ? (
-            <Field label="6-digit code we sent you" value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" autoFocus />
+            <Field label={tr('6-digit code we sent you')} value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" autoFocus />
           ) : null}
           <Problem error={error} />
           {challenge ? (
-            <Primary label="Sign in" busy={busy} disabled={code.length !== 6} onPress={() => run(() => signInWithCode(challenge, code))} />
+            <Primary label={tr('Sign in')} busy={busy} disabled={code.length !== 6} onPress={() => run(() => signInWithCode(challenge, code))} />
           ) : null}
           {challenge ? (
-            <TextLink label="Send a new code" onPress={() => run(async () => { setChallenge((await startCode(target)).challengeId); setCode(''); })} />
+            <TextLink label={tr('Send a new code')} onPress={() => run(async () => { setChallenge((await startCode(target)).challengeId); setCode(''); })} />
           ) : (
-            <Primary label="Send me a code" busy={busy} disabled={!target.trim()}
+            <Primary label={tr('Send me a code')} busy={busy} disabled={!target.trim()}
               onPress={() => run(async () => { setChallenge((await startCode(target)).challengeId); setCode(''); })} />
           )}
-          <TextLink label="Back to sign in" onPress={() => switchTo('phone')} />
+          <TextLink label={tr('Back to sign in')} onPress={() => switchTo('phone')} />
         </AuthBox>
       </Screen>
     );
@@ -178,23 +179,23 @@ export default function SignInScreen() {
 
   if (mode === 'link') {
     return (
-      <Screen title="Sign in with a link" center>
+      <Screen title={tr('Sign in with a link')} center>
         <AuthBox>
           {emailField}
           {sent ? (
             <>
-              <Muted>If that address has an account, we emailed it a link. Copy the link and paste it here.</Muted>
-              <Field label="Link from the email" value={link} onChangeText={setLink} autoCapitalize="none" />
+              <Muted>{tr('If that address has an account, we emailed it a link. Copy the link and paste it here.')}</Muted>
+              <Field label={tr('Link from the email')} value={link} onChangeText={setLink} autoCapitalize="none" />
             </>
           ) : null}
           <Problem error={error} />
           {sent ? (
             <>
-              <Primary label="Sign in" busy={busy} disabled={!link.trim()} onPress={() => run(() => signInWithLink(link))} />
-              <TextLink label="Email me another link" onPress={() => run(async () => { await sendMagicLink(email); setSent(true); })} />
+              <Primary label={tr('Sign in')} busy={busy} disabled={!link.trim()} onPress={() => run(() => signInWithLink(link))} />
+              <TextLink label={tr('Email me another link')} onPress={() => run(async () => { await sendMagicLink(email); setSent(true); })} />
             </>
-          ) : <Primary label="Email me a link" busy={busy} disabled={!email} onPress={() => run(async () => { await sendMagicLink(email); setSent(true); })} />}
-          <TextLink label="Back to sign in" onPress={() => switchTo('phone')} />
+          ) : <Primary label={tr('Email me a link')} busy={busy} disabled={!email} onPress={() => run(async () => { await sendMagicLink(email); setSent(true); })} />}
+          <TextLink label={tr('Back to sign in')} onPress={() => switchTo('phone')} />
         </AuthBox>
       </Screen>
     );
@@ -202,40 +203,40 @@ export default function SignInScreen() {
 
   if (mode === 'forgot' || mode === 'reset') {
     return (
-      <Screen title="Reset password" center>
+      <Screen title={tr('Reset password')} center>
         <AuthBox>
           {mode === 'forgot' ? (
             <>
               {emailField}
               <Problem error={error} />
-              <Primary label="Email me a reset link" busy={busy} disabled={!email}
+              <Primary label={tr('Email me a reset link')} busy={busy} disabled={!email}
                 onPress={() => run(async () => { await startRecovery(email); switchTo('reset'); })} />
             </>
           ) : (
             <>
-              <Muted>If that address has an account, we emailed it a link. Copy the link and paste it here.</Muted>
-              <Field label="Link from the email" value={link} onChangeText={setLink} autoCapitalize="none" />
+              <Muted>{tr('If that address has an account, we emailed it a link. Copy the link and paste it here.')}</Muted>
+              <Field label={tr('Link from the email')} value={link} onChangeText={setLink} autoCapitalize="none" />
               {newPassword}
               <Problem error={error} />
-              <Primary label="Set new password" busy={busy} disabled={!link.trim() || password.length < 8}
+              <Primary label={tr('Set new password')} busy={busy} disabled={!link.trim() || password.length < 8}
                 onPress={() => run(() => resetPassword(link, password))} />
             </>
           )}
-          <TextLink label="Back to sign in" onPress={() => switchTo('phone')} />
+          <TextLink label={tr('Back to sign in')} onPress={() => switchTo('phone')} />
         </AuthBox>
       </Screen>
     );
   }
 
   return (
-    <Screen title="Sign in" center>
+    <Screen title={tr('Sign in')} center>
       <AuthBox>
-        <Muted>You can browse and watch without an account. Sign in to play, chat or buy.</Muted>
+        <Muted>{tr('You can browse and watch without an account. Sign in to play, chat or buy.')}</Muted>
         {note ? <Muted>{note}</Muted> : null}
         {emailField}
-        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry textContentType="password" autoComplete="password"
+        <Field label={tr('Password')} value={password} onChangeText={setPassword} secureTextEntry textContentType="password" autoComplete="password"
           onSubmitEditing={() => { if (email && password && !busy && !needsCode) run(() => signInWithPassword(email, password)); }} />
-        <TextLink end label="Forgot password?" onPress={() => switchTo('forgot')} />
+        <TextLink end label={tr('Forgot password?')} onPress={() => switchTo('forgot')} />
         {needsCode ? (
           <>
             {steps.length > 1 ? (
@@ -252,7 +253,7 @@ export default function SignInScreen() {
         ) : null}
         <Problem error={error} />
         <Primary
-          label="Sign in" busy={busy}
+          label={tr('Sign in')} busy={busy}
           disabled={!email || !password || (needsCode && (method === 'recovery' ? code.length < 8 : code.length !== 6))}
           onPress={() => run(() => signInWithPassword(email, password, needsCode ? code : undefined, needsCode ? method : undefined))}
         />
@@ -266,13 +267,13 @@ export default function SignInScreen() {
             onPress={() => run(signInWithApple)}
           />
         ) : null}
-        {googleAvailable ? <Option icon="account-circle" label="Continue with Google" disabled={busy} onPress={() => run(signInWithGoogle)} /> : null}
+        {googleAvailable ? <Option icon="account-circle" label={tr('Continue with Google')} disabled={busy} onPress={() => run(signInWithGoogle)} /> : null}
         <Pair>
-          <Option icon="pin" label="Get a code" onPress={() => switchTo('code')} />
-          <Option icon="link" label="Email me a link" onPress={() => switchTo('link')} />
+          <Option icon="pin" label={tr('Get a code')} onPress={() => switchTo('code')} />
+          <Option icon="link" label={tr('Email me a link')} onPress={() => switchTo('link')} />
         </Pair>
-        <TextLink lead="New to Immerzap?" label="Create an account" onPress={() => switchTo('up')} />
-        <TextLink label="Use my mobile number instead" onPress={() => switchTo('phone')} />
+        <TextLink lead="New to Immerzap?" label={tr('Create an account')} onPress={() => switchTo('up')} />
+        <TextLink label={tr('Use my mobile number instead')} onPress={() => switchTo('phone')} />
       </AuthBox>
     </Screen>
   );

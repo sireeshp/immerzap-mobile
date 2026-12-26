@@ -1,0 +1,8 @@
+{
+  "routes": [
+    { "route": "/l/*", "rewrite": "/api/link" },
+    { "route": "/match/*", "rewrite": "/api/seo" }
+  ],
+  "navigationFallback": { "rewrite": "/index.html", "exclude": ["/assets/*", "/_expo/*", "/api/*", "*.{png,jpg,svg,ico,webmanifest,js,css,txt,xml}"] },
+  "responseOverrides": { "404": { "rewrite": "/index.html" } }
+}

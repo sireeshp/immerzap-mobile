@@ -12,6 +12,7 @@ import { GameBoard, Tabs, useLandscape } from '@/components/layout';
 import { Paytable } from '@/play/Paytable';
 import { PlaySafe } from '@/play/PlaySafe';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
 interface Round {
   placedAt?: string; roundId: string; status: string; stakeMinorUnits: number; returnMinorUnits: number; simulated?: boolean;
@@ -112,9 +113,9 @@ function Play({ game, simulated }: { game: CasinoGame; simulated: boolean }) {
               {(result.bets as (SpinBet & { returnMinorUnits: number })[] | undefined)?.map((b, i) => (
                 <Muted key={i}>{words(b.bet)}{b.number === undefined || b.number === null ? '' : ` ${b.number}`}: {b.returnMinorUnits ? `returned ${money(b.returnMinorUnits, unit)}` : 'no win'}</Muted>
               ))}
-              {round.balanceMinorUnits != null ? <Muted>Balance {money(round.balanceMinorUnits, unit)}</Muted> : null}
+              {round.balanceMinorUnits != null ? <Muted>{tr('Balance')} {money(round.balanceMinorUnits, unit)}</Muted> : null}
             </Card>
-          ) : <Card title="Ready" detail="Set your bet below and play." />}
+          ) : <Card title={tr('Ready')} detail={tr('Set your bet below and play.')} />}
 
           {opened ? (
             <Wrap>
@@ -127,7 +128,7 @@ function Play({ game, simulated }: { game: CasinoGame; simulated: boolean }) {
 
           {hand ? (
             <>
-              <Muted>Tap the cards to hold, then draw.</Muted>
+              <Muted>{tr('Tap the cards to hold, then draw.')}</Muted>
               <Wrap>{hand.map((c, i) => <Chip key={i} label={c} on={hold.includes(i)} onPress={() => setHold(hold.includes(i) ? hold.filter(x => x !== i) : [...hold, i])} />)}</Wrap>
             </>
           ) : null}
@@ -138,18 +139,18 @@ function Play({ game, simulated }: { game: CasinoGame; simulated: boolean }) {
               id: 'history', title: 'History', content: rounds.length ? rounds.slice(0, 20).map(r => (
                 <Muted key={r.roundId}>
                   {r.placedAt ? `${new Date(r.placedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ` : ''}
-                  stake {money(r.stakeMinorUnits, unit)} · {r.status === 'open' ? 'in play' : r.returnMinorUnits ? `returned ${money(r.returnMinorUnits, unit)}` : 'no win'}
+                  {tr('stake')} {money(r.stakeMinorUnits, unit)} · {r.status === 'open' ? 'in play' : r.returnMinorUnits ? `returned ${money(r.returnMinorUnits, unit)}` : 'no win'}
                 </Muted>
-              )) : <Muted>No rounds yet.</Muted>,
+              )) : <Muted>{tr('No rounds yet.')}</Muted>,
             },
             {
               id: 'stats', title: 'Analytics', content: (
                 <>
-                  <Body>Rounds: {stats.rounds} · won {stats.wins}</Body>
-                  <Body>Staked: {money(stats.staked, unit)}</Body>
-                  <Body>Returned: {money(stats.returned, unit)}</Body>
+                  <Body>{tr('Rounds:')} {stats.rounds} {tr('· won')} {stats.wins}</Body>
+                  <Body>{tr('Staked:')} {money(stats.staked, unit)}</Body>
+                  <Body>{tr('Returned:')} {money(stats.returned, unit)}</Body>
                   <Body>{stats.net >= 0 ? 'Up' : 'Down'} {money(Math.abs(stats.net), unit)}</Body>
-                  <Muted>Your recent rounds of this game. Past results do not change what comes next.</Muted>
+                  <Muted>{tr('Your recent rounds of this game. Past results do not change what comes next.')}</Muted>
                 </>
               ),
             },
@@ -157,7 +158,7 @@ function Play({ game, simulated }: { game: CasinoGame; simulated: boolean }) {
           ]} />
         </>
       )}
-      controls={playing ? <Muted>A round is in play.</Muted> : (
+      controls={playing ? <Muted>{tr('A round is in play.')}</Muted> : (
         <>
           <Field label={`Stake (${money(game.minStake, unit)} to ${money(game.maxStake, unit)})`} value={stake} onChangeText={setStake} keyboardType="decimal-pad" />
           {keys.map(k => k === 'numbers' ? (
@@ -174,9 +175,9 @@ function Play({ game, simulated }: { game: CasinoGame; simulated: boolean }) {
           ))}
           {spinMany ? (
             <>
-              <Button secondary label="ADD TO THIS SPIN" disabled={!stakeOk || !chosenAll || slip.length >= 30} onPress={addBet} />
+              <Button secondary label={tr('ADD TO THIS SPIN')} disabled={!stakeOk || !chosenAll || slip.length >= 30} onPress={addBet} />
               {slip.map((b, i) => <Chip key={i} label={`${words(b.bet)}${b.number === undefined ? '' : ` ${b.number}`} · ${money(b.stakeMinorUnits, unit)}  ✕`} onPress={() => setSlip(all => all.filter((_, n) => n !== i))} />)}
-              {slip.length ? <Muted>{slip.length} bets, {money(total, unit)} in all.</Muted> : null}
+              {slip.length ? <Muted>{slip.length} {tr('bets,')} {money(total, unit)} {tr('in all.')}</Muted> : null}
             </>
           ) : null}
         </>
@@ -190,7 +191,7 @@ function Play({ game, simulated }: { game: CasinoGame; simulated: boolean }) {
               <Button key={a} label={words(a).toUpperCase()} busy={busy} onPress={() => act(a, a === 'draw' ? { hold } : {})} />
             ))
           ) : (
-            <Button label="PLAY" busy={busy} disabled={!ready || unchecked} onPress={play} />
+            <Button label={tr('PLAY')} busy={busy} disabled={!ready || unchecked} onPress={play} />
           )}
         </>
       )}
@@ -206,7 +207,7 @@ export default function CasinoGameScreen() {
   return (
     <Screen title={game?.name ?? 'Casino'} chips={games.data?.simulated} fill={signedIn && !!game}>
       <Problem error={games.error} />
-      <SignedIn why="Sign in to play.">{game ? <Play key={game.gameId} game={game} simulated={!!games.data?.simulated} /> : <Loading />}</SignedIn>
+      <SignedIn why={tr('Sign in to play.')}>{game ? <Play key={game.gameId} game={game} simulated={!!games.data?.simulated} /> : <Loading />}</SignedIn>
     </Screen>
   );
 }

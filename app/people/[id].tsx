@@ -9,6 +9,7 @@ import { useSession } from '@/state/session';
 import { Tip } from '@/components/Tip';
 import { enc, useAct } from '@/social/api';
 import { threadWith } from '@/social/dm';
+import { tr } from '@/i18n/tr';
 
 export interface Profile {
   userId: string; handle?: string | null; displayName?: string; bio?: string | null; avatarUrl?: string | null;
@@ -36,14 +37,18 @@ export default function ProfileScreen() {
   ]);
 
   return (
-    <Screen title={name}>
+    <Screen title={name} list={{
+      data: p && !p.isBlocked ? activity.data?.items ?? [] : [],
+      key: a => a.postId,
+      render: a => <Card icon="forum" title={a.text || 'Picture'} onPress={() => go(`/social/post/${enc(a.postId)}`)} />,
+    }}>
       {profile.isLoading ? <Loading /> : null}
       <Problem error={profile.error ?? act.error} />
       {p ? (
         <>
           {p.avatarUrl ? <Image source={p.avatarUrl} style={{ width: 96, height: 96, borderRadius: 48 }} /> : null}
           {p.handle ? <Muted>@{p.handle}</Muted> : null}
-          {p.restricted ? <Muted>This profile is private.</Muted> : null}
+          {p.restricted ? <Muted>{tr('This profile is private.')}</Muted> : null}
           {p.bio ? <Body>{p.bio}</Body> : null}
           {p.links?.map(l => (typeof l === 'string' ? l : l.url)).filter((u): u is string => !!u?.startsWith('https://'))
             .map(url => <Card key={url} icon="link" title={url} onPress={() => Linking.openURL(url)} />)}
@@ -52,29 +57,24 @@ export default function ProfileScreen() {
             <Chip label={`${p.stats.following} following`} onPress={() => go(`/people/list?userId=${enc(id)}&kind=following`)} />
           </Wrap>}
           {p.isSelf ? (
-            <Button label="EDIT PROFILE" onPress={() => go('/people/me')} />
+            <Button label={tr('EDIT PROFILE')} onPress={() => go('/people/me')} />
           ) : p.isBlocked ? (
             <>
-              <Muted>You blocked this person.</Muted>
-              <Button secondary label="UNBLOCK" busy={act.isPending} onPress={() => send('block', 'DELETE')} />
+              <Muted>{tr('You blocked this person.')}</Muted>
+              <Button secondary label={tr('UNBLOCK')} busy={act.isPending} onPress={() => send('block', 'DELETE')} />
             </>
           ) : (
             <>
               <Button label={p.isFollowing ? 'UNFOLLOW' : 'FOLLOW'} busy={act.isPending} onPress={() => send('follow', p.isFollowing ? 'DELETE' : 'POST')} />
-              <Button secondary label="MESSAGE" busy={act.isPending}
+              <Button secondary label={tr('MESSAGE')} busy={act.isPending}
                 onPress={() => requireSignIn(signedIn) && act.mutate(() => threadWith(id, name).then(t => go(`/social/thread/${enc(t)}?name=${enc(name)}`)))} />
               <Tip recipientId={id} name={name} />
-              <Button secondary label="THEIR STADIUM" onPress={() => requireSignIn(signedIn) && go(`/stadium?userId=${enc(id)}`)} />
-              <Button secondary label="REPORT" onPress={() => go(`/report?userId=${enc(id)}&name=${enc(name)}`)} />
-              <Button secondary label="BLOCK" onPress={() => requireSignIn(signedIn) && block()} />
+              <Button secondary label={tr('THEIR STADIUM')} onPress={() => requireSignIn(signedIn) && go(`/stadium?userId=${enc(id)}`)} />
+              <Button secondary label={tr('REPORT')} onPress={() => go(`/report?userId=${enc(id)}&name=${enc(name)}`)} />
+              <Button secondary label={tr('BLOCK')} onPress={() => requireSignIn(signedIn) && block()} />
             </>
           )}
-          {!p.isBlocked && activity.data?.items.length ? (
-            <>
-              <Heading>Recent posts</Heading>
-              {activity.data.items.map(a => <Card key={a.postId} icon="forum" title={a.text || 'Picture'} onPress={() => go(`/social/post/${enc(a.postId)}`)} />)}
-            </>
-          ) : null}
+          {!p.isBlocked && activity.data?.items.length ? <Heading>{tr('Recent posts')}</Heading> : null}
         </>
       ) : null}
     </Screen>

@@ -6,6 +6,7 @@ import { api } from '@/api/http';
 import { Body, Card, Heading, Loading, Muted, Problem, Screen, useLeaveIfDisabled } from '@/components/ui';
 import { PlayerHost } from '@/player/PlayerHost';
 import { channelPath, clock, type Channel, type Now, type Programme } from '@/tv/api';
+import { tr } from '@/i18n/tr';
 
 export default function ChannelScreen() {
   const { channelId } = useLocalSearchParams<{ channelId: string }>();
@@ -50,12 +51,12 @@ export default function ChannelScreen() {
             startAt={d.offsetSeconds}
             onEvent={e => e.kind === 'error' && setBroken(showing.current.key)}
           />
-          {broken === showing.current.key ? <Muted>This programme cannot be played. The next one starts at {clock(d.endsAt)}.</Muted> : null}
+          {broken === showing.current.key ? <Muted>{tr('This programme cannot be played. The next one starts at')} {clock(d.endsAt)}.</Muted> : null}
           <Body>{d.item.title}</Body>
-          <Muted>{clock(d.startsAt)} to {clock(d.endsAt)}</Muted>
+          <Muted>{clock(d.startsAt)} {tr('to')} {clock(d.endsAt)}</Muted>
         </>
       ) : null}
-      {guide.data ? <Heading>Coming up</Heading> : null}
+      {guide.data ? <Heading>{tr('Coming up')}</Heading> : null}
       {guide.data?.items.filter(p => d && Date.parse(p.startsAt) >= Date.parse(d.endsAt) - 2000).map(p => (
         <Card key={p.startsAt} title={p.title} detail={`${clock(p.startsAt)} to ${clock(p.endsAt)}`} />
       ))}

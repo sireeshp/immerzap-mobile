@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View, Text, type GestureResponderEvent } from 'r
 import Svg, { Polyline } from 'react-native-svg';
 import { ContextPanelView } from '@/components/ContextPanelView';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 export interface Marker { x: number; y: number; label?: string; side: 'home' | 'away' | 'ball' }
 export interface Line { points: { x: number; y: number }[] }
@@ -22,7 +23,7 @@ function Pitch({ board, onTap }: { board: Board; onTap?: (x: number, y: number) 
     if (size.w) onTap?.(clamp(locationX / size.w), clamp(locationY / size.h));
   };
   return (
-    <Pressable style={styles.pitch} disabled={!onTap} onPress={tap} accessibilityLabel="Tactics board"
+    <Pressable style={styles.pitch} disabled={!onTap} onPress={tap} accessibilityLabel={tr('Tactics board')}
       onLayout={e => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {/* Nothing on the board takes touches, so a tap is always measured from its corner. */}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -46,7 +47,7 @@ const drawnAt = ({ videoSec = 0 }: { videoSec?: number }) => !videoSec ? 'It sho
 export function SharedScreen({ shared }: { shared: Shared }) {
   return (
     <View style={styles.box}>
-      <Text style={styles.by}>{shared.title} · shared by {shared.sharedBy}</Text>
+      <Text style={styles.by}>{shared.title} {tr('· shared by')} {shared.sharedBy}</Text>
       {shared.kind === 'overlay' ? <Text style={styles.by}>{drawnAt(shared.data as { videoSec?: number })}</Text>
         : shared.kind === 'board' ? <Pitch board={(shared.data ?? {}) as Board} />
         : <ContextPanelView panel={{ panelId: 'shared', panelType: PANELS[shared.kind], title: shared.title, payload: shared.data as never }} />}

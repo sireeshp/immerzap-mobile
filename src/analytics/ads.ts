@@ -17,19 +17,19 @@ export function halfVisible(x: number, y: number, width: number, height: number,
 }
 
 /** The names the server counts by, with the fields it reads. */
-export function trackAd(item: ContentItem, name: 'impression' | 'companion_click'): void {
+export function trackAd(item: ContentItem, name: 'impression' | 'companion_click', placement = 'shelf'): void {
   if (!item.ad?.trackingId) return;
   track({
     type: name === 'impression' ? 'ad_impression' : 'ad_click',
     name,
     contentId: item.contentId,
     trackingId: item.ad.trackingId,
-    meta: { tracking_id: item.ad.trackingId, placement: 'shelf', brand: item.ad.advertiserName },
+    meta: { tracking_id: item.ad.trackingId, placement: placement, brand: item.ad.advertiserName },
   });
 }
 
 /** One impression each time the card is put on a screen and actually looked at. */
-export function useAdView(ref: RefObject<ComponentRef<typeof View> | null>, item: ContentItem): void {
+export function useAdView(ref: RefObject<ComponentRef<typeof View> | null>, item: ContentItem, placement = 'shelf'): void {
   const counted = useRef(false);
   useFocusEffect(useCallback(() => {
     if (!item.ad) return;
@@ -41,7 +41,7 @@ export function useAdView(ref: RefObject<ComponentRef<typeof View> | null>, item
         since ||= Date.now();
         if (Date.now() - since >= SEEN_MS) {
           counted.current = true;
-          trackAd(item, 'impression');
+          trackAd(item, 'impression', placement);
         }
       });
     }, CHECK_MS);

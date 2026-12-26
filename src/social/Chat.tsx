@@ -5,9 +5,10 @@ import { View } from 'react-native';
 import { api } from '@/api/http';
 import { useChannel } from '@/api/realtime';
 import { PlayerName } from '@/components/PlayerName';
-import { Body, Button, Field, Loading, Muted, Problem, requireSignIn } from '@/components/ui';
+import { Body, Button, Field, Loading, Muted, Problem, requireSignIn, Windowed } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { useAct, useBlocked, when } from './api';
+import { tr } from '@/i18n/tr';
 
 interface Message { id: string; user_id: string; display_name?: string; text: string; created_at: string; hidden?: boolean }
 /** Channels, threads and rooms answer with `items`; a video's live chat with `messages` in its own shape. */
@@ -33,9 +34,9 @@ export function Chat({ path, maxLength = 1000 }: { path: string; maxLength?: num
 
   return (
     <>
-      <Field value={text} onChangeText={setText} placeholder="Write a message" maxLength={maxLength} multiline />
+      <Field value={text} onChangeText={setText} placeholder={tr('Write a message')} maxLength={maxLength} multiline />
       <Button
-        label="SEND" busy={send.isPending} disabled={!text.trim()}
+        label={tr('SEND')} busy={send.isPending} disabled={!text.trim()}
         onPress={() => {
           if (!requireSignIn(signedIn)) return;
           send.mutate(() => api(path, { body: { text: text.trim() } }).then(() => setText('')));
@@ -43,14 +44,14 @@ export function Chat({ path, maxLength = 1000 }: { path: string; maxLength?: num
       />
       <Problem error={send.error ?? messages.error} />
       {messages.isLoading ? <Loading /> : null}
-      {messages.data && !shown.length ? <Muted>No messages yet.</Muted> : null}
-      {shown.map(m => (
+      {messages.data && !shown.length ? <Muted>{tr('No messages yet.')}</Muted> : null}
+      <Windowed items={shown} step={30} gap={0} noun="older messages" render={m => (
         <View key={m.id}>
           <PlayerName userId={m.user_id} name={m.display_name || 'Fan'} after={`  ·  ${when(m.created_at)}`} />
           <Body>{m.text}</Body>
-          {m.hidden ? <Muted>Waiting for review</Muted> : null}
+          {m.hidden ? <Muted>{tr('Waiting for review')}</Muted> : null}
         </View>
-      ))}
+      )} />
     </>
   );
 }

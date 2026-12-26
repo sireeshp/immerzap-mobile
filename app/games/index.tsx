@@ -2,7 +2,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/api/http';
-import { Button, Card, Field, go, Heading, Loading, Problem, Screen, SignedIn, useLeaveIfDisabled, Empty } from '@/components/ui';
+import { Button, Card, Field, go, Heading, Loading, Problem, Screen, SignedIn, Windowed, useLeaveIfDisabled, Empty } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 
 export interface Game {
   challengeId: string; title: string; type: 'prediction' | 'quiz' | 'draw'; status: string;
@@ -34,24 +35,24 @@ function Games() {
 
   return (
     <>
-      <Button label="CREATE A GAME" onPress={() => go('/games/create')} />
-      <Field label="Join with an invite code" value={code} onChangeText={setCode} autoCapitalize="none" />
-      <Button secondary label="FIND GAME" busy={busy} disabled={!code.trim()} onPress={join} />
+      <Button label={tr('CREATE A GAME')} onPress={() => go('/games/create')} />
+      <Field label={tr('Join with an invite code')} value={code} onChangeText={setCode} autoCapitalize="none" />
+      <Button secondary label={tr('FIND GAME')} busy={busy} disabled={!code.trim()} onPress={join} />
       <Problem error={error ?? mine.error} />
-      <Heading>My games</Heading>
+      <Heading>{tr('My games')}</Heading>
       {mine.isLoading ? <Loading /> : null}
-      {mine.data && !mine.data.items.length ? <Empty screenId="screen_my_games">Nothing yet.</Empty> : null}
-      {mine.data?.items.map(g => (
+      {mine.data && !mine.data.items.length ? <Empty screenId="screen_my_games">{tr('Nothing yet.')}</Empty> : null}
+      {mine.data ? <Windowed items={mine.data.items} noun="games" render={g => (
         <Card key={g.challengeId} title={g.title} detail={gameLine(g)} onPress={() => go(`/games/${encodeURIComponent(g.challengeId)}`)} />
-      ))}
+      )} /> : null}
     </>
   );
 }
 
 export default function GamesScreen() {
   return (
-    <Screen title="Friends' games" chips>
-      <SignedIn why="Sign in to create and join games."><Games /></SignedIn>
+    <Screen title={tr('Friends\' games')} chips>
+      <SignedIn why={tr('Sign in to create and join games.')}><Games /></SignedIn>
     </Screen>
   );
 }

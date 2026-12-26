@@ -4,6 +4,7 @@ import { api } from '@/api/http';
 import { Chip, Muted, Problem, requireSignIn, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { useAct } from './api';
+import { tr } from '@/i18n/tr';
 
 const named = (values: string[]) => values.map(value => ({ value, label: value }));
 const REASONS = named(['spam', 'harassment', 'hate', 'nudity', 'violence', 'other']);
@@ -22,7 +23,7 @@ export function Report({ path, what, reasons }: { path: string; what: 'post' | '
       </Wrap>
       {open && !done ? (
         <>
-          <Muted>Why are you reporting this {what}?</Muted>
+          <Muted>{tr('Why are you reporting this')} {what}?</Muted>
           <Wrap>
             {(reasons ?? (what === 'game' ? GAME_REASONS : REASONS)).map(({ value: reason, label }) => (
               <Chip key={reason} label={label} disabled={act.isPending}

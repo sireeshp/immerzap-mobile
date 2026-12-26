@@ -23,6 +23,7 @@ import { Badge } from './Badge';
 import { CardActions } from './cardActions';
 import { Credits } from './Credits';
 import { HERO_HEIGHT } from './shelf';
+import { tr } from '@/i18n/tr';
 
 interface FeaturedHeroProps {
   item: ContentItem;
@@ -102,7 +103,7 @@ export function FeaturedHero({ item, size = 'large' }: FeaturedHeroProps) {
             />
           )}
           {info.canEnableAR && (
-            <Badge label="AR" color={colors.ar} size="md" />
+            <Badge label={tr('AR')} color={colors.ar} size="md" />
           )}
           {!!duration && !info.isLive && (
             <Badge label={duration} color={colors.glassMed} variant="soft" size="md" />

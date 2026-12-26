@@ -11,6 +11,7 @@ import { useExperience } from '@/play/betMode';
 import { useSession } from '@/state/session';
 import { PlaySafe } from '@/play/PlaySafe';
 import { useCan } from '@/predict/api';
+import { tr } from '@/i18n/tr';
 
 export default function MatchScreen() {
   const { matchId } = useLocalSearchParams<{ matchId: string }>();
@@ -60,7 +61,7 @@ export default function MatchScreen() {
           ))}
         </>
       ) : null}
-      {m && create ? <Chip label="Create a challenge for this match" onPress={() => go(`/predict/create?matchId=${encodeURIComponent(m.matchId)}`)} /> : null}
+      {m && create ? <Chip label={tr('Create a challenge for this match')} onPress={() => go(`/predict/create?matchId=${encodeURIComponent(m.matchId)}`)} /> : null}
       <BetSlip simulated={m?.simulated} />
       <PlaySafe />
     </Screen>

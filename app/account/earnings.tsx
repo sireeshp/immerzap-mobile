@@ -1,8 +1,9 @@
 /** Money other people or prizes have paid you. */
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/http';
-import { Body, Card, Empty, go, Heading, Loading, money, Muted, Problem, Screen, SignedIn } from '@/components/ui';
+import { Body, Card, Empty, go, Heading, Loading, money, Muted, Problem, Screen, SignedIn, Windowed } from '@/components/ui';
 import { when } from '@/social/api';
+import { tr } from '@/i18n/tr';
 
 const SOURCES: Record<string, string> = { tips: 'Tips', game_prizes: 'Game prizes', collectable_sales: 'Collectable sales', bookings: 'Bookings' };
 
@@ -22,12 +23,12 @@ function Earned() {
         <>
           <Body>{`Total ${money(e.totalMinor, e.currency || 'USD')}`}</Body>
           {Object.entries(e.bySource).map(([source, amount]) => <Muted key={source}>{`${SOURCES[source] ?? source}: ${money(amount, e.currency || 'USD')}`}</Muted>)}
-          <Card icon="account-balance-wallet" title="Wallet" detail="Earnings are paid into it" onPress={() => go('/people/wallet')} />
-          <Heading>Latest</Heading>
-          {!e.items.length ? <Empty>Nothing yet.</Empty> : null}
-          {e.items.map(i => (
+          <Card icon="account-balance-wallet" title={tr('Wallet')} detail={tr('Earnings are paid into it')} onPress={() => go('/people/wallet')} />
+          <Heading>{tr('Latest')}</Heading>
+          {!e.items.length ? <Empty>{tr('Nothing yet.')}</Empty> : null}
+          <Windowed items={e.items} noun="payments" render={i => (
             <Card key={i.id} title={i.description || SOURCES[i.source] || i.source} detail={[money(i.amountMinor, i.currency || 'USD'), when(i.createdAt)].filter(Boolean).join(' · ')} />
-          ))}
+          )} />
         </>
       ) : null}
     </>
@@ -36,8 +37,8 @@ function Earned() {
 
 export default function EarningsScreen() {
   return (
-    <Screen title="Earnings">
-      <SignedIn why="Sign in to see your earnings."><Earned /></SignedIn>
+    <Screen title={tr('Earnings')}>
+      <SignedIn why={tr('Sign in to see your earnings.')}><Earned /></SignedIn>
     </Screen>
   );
 }

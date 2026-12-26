@@ -5,7 +5,11 @@ import type {
   ContainerResponse,
   ContentDetail,
 } from '@/types/content';
+import { chosenLanguage } from '@/i18n/language';
 import { cached, readCache } from './diskCache';
+
+/** Saved copies are kept per language, so a switch never shows the old words first. */
+const lk = (key: string) => `${key}${chosenLanguage() ? `:${chosenLanguage()}` : ''}`;
 import { api as http, ApiError } from './http';
 
 // A white-label build names its partner here (app.json → expo.extra.tenant).
@@ -50,9 +54,9 @@ export const api = {
 export function useLayout(options?: Partial<UseQueryOptions<AppLayout>>) {
   return useQuery<AppLayout>({
     queryKey: ['layout'],
-    queryFn: ({ signal }) => cached('layout', api.getLayout(signal)),
+    queryFn: ({ signal }) => cached(lk('layout'), api.getLayout(signal)),
     // The menu and screens are there with no network.
-    initialData: () => readCache<AppLayout>('layout'),
+    initialData: () => readCache<AppLayout>(lk('layout')),
     initialDataUpdatedAt: 0,
     staleTime: 5 * 60 * 1000,
     ...options,
@@ -64,6 +68,11 @@ export function useFeatures(): Record<string, boolean> {
   return useLayout().data?.features ?? {};
 }
 
+/** How old a saved copy may be and still be drawn first. */
+const FRESH_MS = 2 * 60 * 1000;
+/** Other containers answer slowly (15 s on prod today); a copy from the last half hour opens at once and the fresh one replaces it. */
+const LONG_MS = 30 * 60 * 1000;
+
 export function useContainer(
   containerId: string | undefined,
   options?: Partial<UseQueryOptions<ContainerResponse>>,
@@ -71,9 +80,14 @@ export function useContainer(
   return useQuery<ContainerResponse>({
     queryKey: ['container', containerId],
     queryFn: ({ signal }) =>
-      cached(`container-${containerId}`, api.getContainer(containerId!, signal)),
-    // Show the saved copy immediately, then refresh it (updatedAt 0 = stale).
-    initialData: () => readCache<ContainerResponse>(`container-${containerId}`),
+      // Offline, the last copy is better than an error.
+      cached(lk(`container-${containerId}`), api.getContainer(containerId!, signal)).catch(e => {
+        const old = readCache<ContainerResponse>(lk(`container-${containerId}`));
+        if (old) return old;
+        throw e;
+      }),
+    // A copy from the last couple of minutes opens at once; an older one would show live numbers that are long gone, so a skeleton shows instead.
+    initialData: () => readCache<ContainerResponse>(lk(`container-${containerId}`), containerId === 'container_home' ? FRESH_MS : LONG_MS),
     initialDataUpdatedAt: 0,
     enabled: !!containerId,
     staleTime: 60 * 1000,
@@ -90,8 +104,8 @@ export function useContentDetail(
   return useQuery<ContentDetail>({
     queryKey: ['detail', moduleId, contentId],
     queryFn: ({ signal }) =>
-      cached(`detail-${moduleId}-${contentId}`, api.getContentDetail(moduleId!, contentId!, signal)),
-    initialData: () => readCache<ContentDetail>(`detail-${moduleId}-${contentId}`),
+      cached(lk(`detail-${moduleId}-${contentId}`), api.getContentDetail(moduleId!, contentId!, signal)),
+    initialData: () => readCache<ContentDetail>(lk(`detail-${moduleId}-${contentId}`), FRESH_MS),
     initialDataUpdatedAt: 0,
     enabled: !!moduleId && !!contentId,
     staleTime: 60 * 1000,

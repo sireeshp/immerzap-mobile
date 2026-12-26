@@ -5,10 +5,13 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '@/api/http';
 import { Button, Field, go, Heading, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
+import { Scoreboard } from '@/match/Scoreboard';
+import { useMatchExperience } from '@/match/api';
 import { enc } from '@/social/api';
 import { makeLink, shareLink } from '@/share/api';
 import { useRoomBoard, useRoomFeed, type Msg } from '@/share/fanroom';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
 const arrow = (n: number) => (n > 0 ? `▲${n}` : n < 0 ? `▼${-n}` : '');
@@ -30,24 +33,27 @@ function Body() {
   const client = useQueryClient();
   const [text, setText] = useState('');
   const [pin, setPin] = useState(false);
+  const [table, setTable] = useState(false);
   const say = useMutation({
     mutationFn: () => api(`/fanrooms/${enc(room)}/say`, { body: { text: text.trim(), pin } }),
     onSuccess: () => { setText(''); setPin(false); client.invalidateQueries({ queryKey: ['fanroom', room, 'feed'] }); },
   });
   const link = useMutation({ mutationFn: () => makeLink('room', room), onSuccess: l => shareLink(l) });
   const r = feed.data?.room ?? board.data?.room;
+  const match = useMatchExperience(r?.matchId ?? '');
   if (feed.isLoading && !r) return <Loading />;
   if (feed.error && !r) return <Problem error={feed.error} />;
   const color = r?.brand?.color ?? colors.brand;
   return (
     <>
+      {match.data ? <Scoreboard data={match.data} /> : null}
       <View style={[styles.head, { borderColor: color }]}>
         <Text style={styles.name}>{r?.name}</Text>
         {r?.tagline ? <Muted>{r.tagline}</Muted> : null}
-        <Muted>{r?.hostName ? `Hosted by ${r.hostName} · ` : ''}{r?.members ?? 0} here{r?.code ? ` · code ${r.code}` : ''}</Muted>
+        <Muted>{r?.hostName ? `Hosted by ${r.hostName} · ` : ''}{r?.members ?? 0} {tr('here')}{r?.code ? ` · code ${r.code}` : ''}</Muted>
         <View style={styles.row}>
-          <View style={{ flex: 1 }}><Button label="INVITE FRIENDS" busy={link.isPending} onPress={() => link.mutate()} /></View>
-          {r?.matchId ? <View style={{ flex: 1 }}><Button secondary label="MAKE MY PICKS" onPress={() => go(`/match/${enc(r.matchId)}`)} /></View> : null}
+          <View style={{ flex: 1 }}><Button label={tr('INVITE FRIENDS')} busy={link.isPending} onPress={() => link.mutate()} /></View>
+          {r?.matchId ? <View style={{ flex: 1 }}><Button secondary label={tr('MAKE MY PICKS')} onPress={() => go(`/match/${enc(r.matchId)}`)} /></View> : null}
         </View>
         <Problem error={link.error} />
       </View>
@@ -59,31 +65,33 @@ function Body() {
         </View>
       ) : null}
 
-      <Heading>Table</Heading>
+      <Heading>{tr('Chat')}</Heading>
+      <View style={{ gap: spacing.s }}>{(feed.data?.items ?? []).slice(-40).map(m => <Line key={m.id} m={m} />)}</View>
+      <Field label={tr('Say something')} value={text} onChangeText={setText} maxLength={240} onSubmitEditing={() => { if (text.trim()) say.mutate(); }} />
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: pin }} onPress={() => setPin(p => !p)}><Text style={styles.pinText}>{pin ? '☑' : '☐'} {tr('Pin this for 5 minutes (100 points)')}</Text></Pressable>
+      <Problem error={say.error} />
+      <Button label={tr('SEND')} busy={say.isPending} disabled={!text.trim()} onPress={() => say.mutate()} />
+
+      <Pressable accessibilityRole="button" onPress={() => setTable(t => !t)}><Heading>{table ? '▾ Pick table' : '▸ Pick table'}</Heading></Pressable>
+      {table ? (<>
       {board.data?.items.length ? board.data.items.slice(0, 20).map(x => (
         <View key={x.userId} style={[styles.rank, board.data?.me?.userId === x.userId && { borderColor: colors.brand, backgroundColor: `${colors.brand}18` }]}>
           <Text style={styles.no}>{x.rank}</Text>
           <View style={{ flex: 1 }}>
             <Text style={styles.who}>{x.displayName}{x.isHost ? '  HOST' : ''}</Text>
-            <Muted>{x.correct} right · {x.missed} missed · {x.open} open{x.captain ? ` · captain ${x.captain}` : ''}</Muted>
+            <Muted>{x.correct} {tr('right ·')} {x.missed} {tr('missed ·')} {x.open} {tr('open')}{x.captain ? ` · captain ${x.captain}` : ''}</Muted>
           </View>
           <Text style={styles.move}>{arrow(x.rankChange)}</Text>
           <Text style={[styles.pts, { color: x.net > 0 ? '#2BD576' : x.net < 0 ? colors.live : colors.text }]}>{signed(x.net)}</Text>
         </View>
-      )) : <Muted>Picks on this match will rank here.</Muted>}
-
-      <Heading>Chat</Heading>
-      <View style={{ gap: spacing.s }}>{(feed.data?.items ?? []).slice(-40).map(m => <Line key={m.id} m={m} />)}</View>
-      <Field label="Say something" value={text} onChangeText={setText} maxLength={240} onSubmitEditing={() => { if (text.trim()) say.mutate(); }} />
-      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: pin }} onPress={() => setPin(p => !p)}><Text style={styles.pinText}>{pin ? '☑' : '☐'} Pin this for 5 minutes (100 points)</Text></Pressable>
-      <Problem error={say.error} />
-      <Button label="SEND" busy={say.isPending} disabled={!text.trim()} onPress={() => say.mutate()} />
+      )) : <Muted>{tr('Picks on this match will rank here.')}</Muted>}
+      </>) : null}
     </>
   );
 }
 
 export default function FanRoomScreen() {
-  return <Screen title="Watch-along" wide={720}><SignedIn why="Sign in to join the room."><Body /></SignedIn></Screen>;
+  return <Screen title={tr('Watch-along')} wide={720}><SignedIn why={tr('Sign in to join the room.')}><Body /></SignedIn></Screen>;
 }
 
 const styles = StyleSheet.create({

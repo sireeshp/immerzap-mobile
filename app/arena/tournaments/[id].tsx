@@ -8,6 +8,7 @@ import { Body, Button, Card, Heading, Loading, Muted, Problem, requireSignIn, Sc
 import { playerTag } from '@/play/Leaderboard';
 import { useSession } from '@/state/session';
 import type { Tournament } from './index';
+import { tr } from '@/i18n/tr';
 
 export default function TournamentScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -36,19 +37,19 @@ export default function TournamentScreen() {
       <Problem error={query.error ?? act.error} />
       {t ? (
         <>
-          <Muted>{t.status} · {t.entrants.length}/{t.maxEntrants} players</Muted>
+          <Muted>{t.status} · {t.entrants.length}/{t.maxEntrants} {tr('players')}</Muted>
           <PlayerName userId={t.creatorId} name={playerTag(t.creatorId)} before="Hosted by " />
-          {t.champion ? <Body>Champion: {name(t.champion)}</Body> : null}
+          {t.champion ? <Body>{tr('Champion:')} {name(t.champion)}</Body> : null}
           {t.status === 'open' && !t.entrants.includes(user?.userId ?? '') ? (
-            <Button label="JOIN" busy={act.isPending} onPress={() => requireSignIn(signedIn) && act.mutate({ do: 'join' })} />
+            <Button label={tr('JOIN')} busy={act.isPending} onPress={() => requireSignIn(signedIn) && act.mutate({ do: 'join' })} />
           ) : null}
           {t.status === 'open' && host ? (
-            <Button label="START" busy={act.isPending} disabled={t.entrants.length < 2} onPress={() => act.mutate({ do: 'start' })} />
+            <Button label={tr('START')} busy={act.isPending} disabled={t.entrants.length < 2} onPress={() => act.mutate({ do: 'start' })} />
           ) : null}
-          <Button secondary label="SHARE" onPress={() => Share.share({ message: `Join my Immerzap tournament "${t.title}" under Arena > Tournaments` })} />
+          <Button secondary label={tr('SHARE')} onPress={() => Share.share({ message: `Join my Immerzap tournament "${t.title}" under Arena > Tournaments` })} />
           {t.status === 'open' ? (
             <>
-              <Heading>Players</Heading>
+              <Heading>{tr('Players')}</Heading>
               {t.entrants.map(u => <PlayerName key={u} userId={u} name={playerTag(u)} />)}
             </>
           ) : t.bracket.map(m => (

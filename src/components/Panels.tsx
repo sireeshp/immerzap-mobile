@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useRoomy } from '@/theme/roomy';
 import type { ContainerModule, ContentItem } from '@/types/content';
-import { ModuleRow } from './ModuleRow';
+import { ModuleRow, moduleParts } from './ModuleRow';
 import { Chip, Wrap } from './ui';
 
 export const isPanel = (module: ContainerModule) => !!module.moduleId?.startsWith('panel_');
@@ -40,4 +40,27 @@ export function Panels({ panels }: { panels: ContainerModule[] }) {
       ))}
     </View>
   );
+}
+
+type Roomy = ReturnType<typeof useRoomy>;
+
+/** The panel's tabs, as one row of a windowed screen. */
+export function PanelTabs({ panels, current, onOpen }: { panels: ContainerModule[]; current: ContainerModule; onOpen: (id: string | undefined) => void }) {
+  const { gutter } = useRoomy();
+  return (
+    <View style={{ paddingHorizontal: gutter }}>
+      <Wrap>{panels.map(p => <Chip key={p.moduleId} label={p.title ?? ''} on={p === current} onPress={() => onOpen(p.moduleId)} />)}</Wrap>
+    </View>
+  );
+}
+
+/** The open panel's groups cut into slices of whole rows, for a screen whose list draws only what is near the viewport. */
+export function panelParts(current: ContainerModule, r: Roomy) {
+  const groups = grouped(current.items ?? []).reduce<ReturnType<typeof grouped>>((all, g) => {
+    const last = all[all.length - 1];
+    if (r.large && !g.title && last) last.items = [...last.items, ...g.items];
+    else all.push(g);
+    return all;
+  }, []);
+  return groups.flatMap(g => moduleParts({ ...current, title: g.title, items: g.items }, r).map(x => ({ ...x, key: `${current.moduleId}-${x.key}` })));
 }

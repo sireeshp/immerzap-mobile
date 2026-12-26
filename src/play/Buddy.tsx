@@ -8,6 +8,7 @@ import { useGate } from '@/api/gate';
 import { api, ApiError } from '@/api/http';
 import { Body, Button, Card, Chip, Field, go, Heading, Muted, Problem, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
 interface Prefs { language: string; mode: string; team: string; voice: boolean }
 interface Options { languages: string[]; modes: string[]; voice: boolean; creditsPerLine: number; preferences: Prefs }
@@ -65,19 +66,19 @@ export function Buddy({ matchId }: { matchId: string }) {
 
   return (
     <>
-      <Heading>Sports Buddy</Heading>
+      <Heading>{tr('Sports Buddy')}</Heading>
       <Wrap>{o.languages.map(l => <Chip key={l} label={l.toUpperCase()} on={prefs.language === l} onPress={() => save.mutate({ language: l })} />)}</Wrap>
       <Wrap>
         {o.modes.map(m => <Chip key={m} label={m} on={prefs.mode === m} onPress={() => save.mutate({ mode: m })} />)}
-        {o.voice ? <Chip label="Voice" on={prefs.voice} onPress={() => save.mutate({ voice: !prefs.voice })} /> : null}
+        {o.voice ? <Chip label={tr('Voice')} on={prefs.voice} onPress={() => save.mutate({ voice: !prefs.voice })} /> : null}
       </Wrap>
-      <Field label="Your team (optional)" value={team ?? prefs.team} onChangeText={setTeam} maxLength={60}
+      <Field label={tr('Your team (optional)')} value={team ?? prefs.team} onChangeText={setTeam} maxLength={60}
         onEndEditing={() => { if (team !== undefined && team !== prefs.team) save.mutate({ team }); }} />
       <Problem error={save.error} />
       <Button secondary={on} label={on ? 'STOP' : `START COMMENTARY (${o.creditsPerLine} AI CREDIT A LINE)`} onPress={() => setOn(!on)} />
-      {on && said ? <Card title="Now"><Body>{said.text}</Body></Card> : null}
-      {on && status === 404 ? <Muted>Waiting for something to happen in the match.</Muted> : <Problem error={on ? line.error : null} />}
-      {on && (status === 402 || status === 403) ? <Button secondary label="SEE PLANS" onPress={() => go('/account/plans')} /> : null}
+      {on && said ? <Card title={tr('Now')}><Body>{said.text}</Body></Card> : null}
+      {on && status === 404 ? <Muted>{tr('Waiting for something to happen in the match.')}</Muted> : <Problem error={on ? line.error : null} />}
+      {on && (status === 402 || status === 403) ? <Button secondary label={tr('SEE PLANS')} onPress={() => go('/account/plans')} /> : null}
     </>
   );
 }

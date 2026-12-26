@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Muted, Remedy } from '@/components/ui';
 import { refreshGeo, useGeoPermission } from './geo';
 import { api } from './http';
+import { tr } from '@/i18n/tr';
 
 export interface FeatureAccess {
   show: boolean;
@@ -63,8 +64,8 @@ export function AccessNotice({ feature }: { feature: string }) {
       {/* Real money also depends on where the phone itself is. */}
       {!lost && access?.money && (location === 'ask' || location === 'blocked') ? (
         <>
-          <Muted>Share your location so we can check what is allowed where you are. Only your country and state are sent.</Muted>
-          <Button secondary label="SHARE MY LOCATION" onPress={() => { refreshGeo(true).catch(() => undefined); }} />
+          <Muted>{tr('Share your location so we can check what is allowed where you are. Only your country and state are sent.')}</Muted>
+          <Button secondary label={tr('SHARE MY LOCATION')} onPress={() => { refreshGeo(true).catch(() => undefined); }} />
         </>
       ) : null}
     </>

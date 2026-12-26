@@ -7,6 +7,7 @@ import { api } from '@/api/http';
 import { Button, Card, Chip, go, Heading, Muted, Problem, Screen, SignedIn, Wrap } from '@/components/ui';
 import { type ConsentFlags, setAnalyticsChoice, useAnalyticsChoice } from '@/state/consent';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
 interface Privacy {
   profileVisibility: 'public' | 'followers' | 'private'; showActivity: boolean;
@@ -62,23 +63,23 @@ function Account() {
   return (
     <>
       <Problem error={consent.error ?? privacy.error ?? saveConsent.error ?? savePrivacy.error} />
-      <Choice label="Adverts based on what I look at" value={flags?.attentionAds} options={YES_NO} onPick={v => saveConsent.mutate({ attentionAds: v })} />
-      <Choice label="Personalised suggestions" value={flags?.personalisation} options={YES_NO} onPick={v => saveConsent.mutate({ personalisation: v })} />
-      <Choice label="Marketing messages" value={flags?.marketing} options={YES_NO} onPick={v => saveConsent.mutate({ marketing: v })} />
-      <Choice label="Share data with partners" value={flags?.thirdPartySharing} options={YES_NO} onPick={v => saveConsent.mutate({ thirdPartySharing: v })} />
+      <Choice label={tr('Adverts based on what I look at')} value={flags?.attentionAds} options={YES_NO} onPick={v => saveConsent.mutate({ attentionAds: v })} />
+      <Choice label={tr('Personalised suggestions')} value={flags?.personalisation} options={YES_NO} onPick={v => saveConsent.mutate({ personalisation: v })} />
+      <Choice label={tr('Marketing messages')} value={flags?.marketing} options={YES_NO} onPick={v => saveConsent.mutate({ marketing: v })} />
+      <Choice label={tr('Share data with partners')} value={flags?.thirdPartySharing} options={YES_NO} onPick={v => saveConsent.mutate({ thirdPartySharing: v })} />
 
-      <Heading>Who can see and reach you</Heading>
-      <Choice label="Profile" value={p?.profileVisibility} options={[['public', 'Everyone'], ['followers', 'Followers'], ['private', 'Only me']]} onPick={v => savePrivacy.mutate({ profileVisibility: v })} />
-      <Choice label="Direct messages from" value={p?.allowDms} options={[['everyone', 'Everyone'], ['followers', 'Followers'], ['none', 'Nobody']]} onPick={v => savePrivacy.mutate({ allowDms: v })} />
-      <Choice label="Show my activity" value={p?.showActivity} options={YES_NO} onPick={v => savePrivacy.mutate({ showActivity: v })} />
-      <Choice label="Let people find me in search" value={p?.discoverable} options={YES_NO} onPick={v => savePrivacy.mutate({ discoverable: v })} />
-      <Card icon="block" title="Blocked people" onPress={() => go('/account/blocked')} />
+      <Heading>{tr('Who can see and reach you')}</Heading>
+      <Choice label={tr('Profile')} value={p?.profileVisibility} options={[['public', 'Everyone'], ['followers', 'Followers'], ['private', 'Only me']]} onPick={v => savePrivacy.mutate({ profileVisibility: v })} />
+      <Choice label={tr('Direct messages from')} value={p?.allowDms} options={[['everyone', 'Everyone'], ['followers', 'Followers'], ['none', 'Nobody']]} onPick={v => savePrivacy.mutate({ allowDms: v })} />
+      <Choice label={tr('Show my activity')} value={p?.showActivity} options={YES_NO} onPick={v => savePrivacy.mutate({ showActivity: v })} />
+      <Choice label={tr('Let people find me in search')} value={p?.discoverable} options={YES_NO} onPick={v => savePrivacy.mutate({ discoverable: v })} />
+      <Card icon="block" title={tr('Blocked people')} onPress={() => go('/account/blocked')} />
 
-      <Heading>Your data</Heading>
+      <Heading>{tr('Your data')}</Heading>
       <Problem error={request.error ?? job.error} />
-      {url?.startsWith('https://') ? <Button label="DOWNLOAD MY DATA" onPress={() => { Linking.openURL(url).catch(() => undefined); }} />
-        : jobId && !job.error ? <Muted>Your copy is being prepared ({job.data?.status ?? 'queued'}).</Muted> : null}
-      <Button secondary label="REQUEST A COPY OF MY DATA" busy={request.isPending} onPress={() => request.mutate()} />
+      {url?.startsWith('https://') ? <Button label={tr('DOWNLOAD MY DATA')} onPress={() => { Linking.openURL(url).catch(() => undefined); }} />
+        : jobId && !job.error ? <Muted>{tr('Your copy is being prepared (')}{job.data?.status ?? 'queued'}).</Muted> : null}
+      <Button secondary label={tr('REQUEST A COPY OF MY DATA')} busy={request.isPending} onPress={() => request.mutate()} />
     </>
   );
 }
@@ -87,13 +88,13 @@ export default function PrivacyScreen() {
   const analytics = useAnalyticsChoice();
   const [error, setError] = useState<unknown>();
   return (
-    <Screen title="Privacy">
+    <Screen title={tr('Privacy')}>
       <Choice
-        label="Record how I use the app, including adverts and offers seen" value={analytics ?? undefined} options={YES_NO}
+        label={tr('Record how I use the app, including adverts and offers seen')} value={analytics ?? undefined} options={YES_NO}
         onPick={v => { setError(undefined); setAnalyticsChoice(v).catch(setError); }}
       />
       <Problem error={error} />
-      <SignedIn why="Sign in for your other privacy settings."><Account /></SignedIn>
+      <SignedIn why={tr('Sign in for your other privacy settings.')}><Account /></SignedIn>
     </Screen>
   );
 }

@@ -7,6 +7,7 @@ import { Button, Chip, Field, go, Heading, money, Muted, Problem, requireSignIn,
 import { useSession } from '@/state/session';
 import { when } from '@/social/api';
 import { PeoplePicker, personName, type Person } from '@/social/PeoplePicker';
+import { tr } from '@/i18n/tr';
 
 export interface Bookable {
   talentId: string; displayName: string; languages: string[]; ratePerMinute: number; groupRatePerMinute: number;
@@ -78,7 +79,7 @@ export function Book({ talent }: { talent: Bookable }) {
 
   return (
     <>
-      <Heading>Book</Heading>
+      <Heading>{tr('Book')}</Heading>
       <Wrap>
         <Chip label={`Call · ${money(talent.ratePerMinute)} a minute`} on={kind === 'call'} onPress={() => choose('call')} />
         <Chip label={`Shout-out · ${money(talent.ratePerMinute)}`} on={kind === 'shoutout'} onPress={() => choose('shoutout')} />
@@ -87,22 +88,22 @@ export function Book({ talent }: { talent: Bookable }) {
         <>
           <Wrap>{LENGTHS.map(m => <Chip key={m} label={`${m} min`} on={minutes === m} onPress={() => { setMinutes(m); setAt(undefined); }} />)}</Wrap>
           {talent.languages.length > 1 ? <Wrap>{talent.languages.map(l => <Chip key={l} label={l.toUpperCase()} on={language === l} onPress={() => setLanguage(l)} />)}</Wrap> : null}
-          {!times.length ? <Muted>No free time long enough.</Muted> : null}
+          {!times.length ? <Muted>{tr('No free time long enough.')}</Muted> : null}
           <Wrap>{times.map(s => <Chip key={s.start} label={when(s.start)} on={at?.start === s.start} onPress={() => setAt(s)} />)}</Wrap>
           <PeoplePicker label={`Bring friends (${money(talent.groupRatePerMinute)} a minute)`} picked={guests.map(g => g.userId)}
             onPick={p => setGuests(all => (all.some(g => g.userId === p.userId) ? all.filter(g => g.userId !== p.userId) : [...all, p].slice(0, 24)))} />
-          {guests.length ? <Muted>With {guests.map(personName).join(', ')}</Muted> : null}
+          {guests.length ? <Muted>{tr('With')} {guests.map(personName).join(', ')}</Muted> : null}
         </>
       ) : null}
       {kind ? (
         <>
           <Field label={kind === 'call' ? 'Message (optional)' : 'What should they say?'} value={message} onChangeText={setMessage} multiline maxLength={200} />
           <Problem error={book.error} />
-          {book.error instanceof ApiError && book.error.status === 402 ? <Button secondary label="OPEN WALLET" onPress={() => go('/people/wallet')} /> : null}
+          {book.error instanceof ApiError && book.error.status === 402 ? <Button secondary label={tr('OPEN WALLET')} onPress={() => go('/people/wallet')} /> : null}
           <Button label={`BOOK FOR ${money(price)}`} busy={book.isPending} disabled={!ready} onPress={confirm} />
         </>
       ) : null}
-      {book.isSuccess ? <Button secondary label="BOOKED · VIEW MY BOOKINGS" onPress={() => go('/talent/bookings')} /> : null}
+      {book.isSuccess ? <Button secondary label={tr('BOOKED · VIEW MY BOOKINGS')} onPress={() => go('/talent/bookings')} /> : null}
     </>
   );
 }

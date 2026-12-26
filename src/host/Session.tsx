@@ -6,10 +6,11 @@ import { Linking, Share } from 'react-native';
 import { useState } from 'react';
 import { api, ApiError, type Request } from '@/api/http';
 import { useChannel } from '@/api/realtime';
-import { Body, Button, Card, Chip, go, Heading, leave, Loading, Muted, Problem, useLeaveIfDisabled, Wrap } from '@/components/ui';
+import { Body, Button, Card, Chip, go, Heading, leave, Loading, Muted, Problem, useLeaveIfDisabled, Windowed, Wrap } from '@/components/ui';
 import { hostScore, languageName, type HostOptions, type HostSession, type Turn } from '@/host/api';
 import { confirm } from '@/shop/api';
 import { enc } from '@/social/api';
+import { tr } from '@/i18n/tr';
 
 function TurnCard({ turn, busy, onAnswer, onListen }: { turn: Turn; busy: boolean; onAnswer: (option: number) => void; onListen: (url: string) => void }) {
   const open = turn.secondsLeft > 0 && turn.yourAnswer === null;
@@ -24,10 +25,10 @@ function TurnCard({ turn, busy, onAnswer, onListen }: { turn: Turn; busy: boolea
       {turn.options.length ? (
         <Wrap>{turn.options.map((o, i) => <Chip key={i} label={o} on={turn.yourAnswer === i} disabled={!open || busy} onPress={() => onAnswer(i)} />)}</Wrap>
       ) : null}
-      {turn.audioUrl ? <Button secondary label="LISTEN" onPress={() => onListen(turn.audioUrl!)} /> : null}
-      {clip?.startsWith('https://') ? <Button secondary label="WATCH THE CLIP" onPress={() => Linking.openURL(clip)} /> : null}
-      {turn.games?.length ? <Button secondary label="PLAY A QUICK GAME" onPress={() => go('/shows')} /> : null}
-      {turn.products?.map(p => p.productId ? <Button key={p.placementId} secondary label="SEE THE MERCHANDISE" onPress={() => go(`/shop/${enc(p.productId!)}`)} /> : null)}
+      {turn.audioUrl ? <Button secondary label={tr('LISTEN')} onPress={() => onListen(turn.audioUrl!)} /> : null}
+      {clip?.startsWith('https://') ? <Button secondary label={tr('WATCH THE CLIP')} onPress={() => Linking.openURL(clip)} /> : null}
+      {turn.games?.length ? <Button secondary label={tr('PLAY A QUICK GAME')} onPress={() => go('/shows')} /> : null}
+      {turn.products?.map(p => p.productId ? <Button key={p.placementId} secondary label={tr('SEE THE MERCHANDISE')} onPress={() => go(`/shop/${enc(p.productId!)}`)} /> : null)}
     </Card>
   );
 }
@@ -59,7 +60,7 @@ export function HostPlay({ id, onEnd = leave }: { id: string; onEnd?: () => void
     return (
       <>
         <Problem error={act.error} />
-        <Button label="JOIN THIS SESSION" busy={act.isPending} onPress={() => act.mutate({ to: `${path}/join`, body: {} })} />
+        <Button label={tr('JOIN THIS SESSION')} busy={act.isPending} onPress={() => act.mutate({ to: `${path}/join`, body: {} })} />
       </>
     );
   }
@@ -71,30 +72,30 @@ export function HostPlay({ id, onEnd = leave }: { id: string; onEnd?: () => void
       <Card title={`${s.match.home} ${hostScore(s.match.score)} ${s.match.away}`}
         detail={[s.match.finished ? 'Full time' : s.match.clock, s.match.simulated && 'Simulated match', s.status === 'ended' && 'Session ended'].filter(Boolean).join(' · ')} />
       <Button secondary label={`INVITE FRIENDS · CODE ${s.code}`} onPress={() => Share.share({ message: `Join my match on Immerzap. Code: ${s.code}` })} />
-      {s.watchCode ? <Button secondary label="WATCH TOGETHER" onPress={() => go(`/watch/${enc(s.watchCode!)}`)} /> : null}
+      {s.watchCode ? <Button secondary label={tr('WATCH TOGETHER')} onPress={() => go(`/watch/${enc(s.watchCode!)}`)} /> : null}
       <Problem error={session.error ?? act.error} />
 
-      {[...s.turns].reverse().map(t => (
+      <Windowed items={[...s.turns].reverse()} step={15} noun="turns" render={t => (
         <TurnCard key={t.seq} turn={t} busy={act.isPending} onListen={listen}
           onAnswer={option => act.mutate({ to: `${path}/turns/${t.seq}/answer`, body: { option } })} />
-      ))}
-      {!s.turns.length ? <Muted>The host will speak up shortly.</Muted> : null}
+      )} />
+      {!s.turns.length ? <Muted>{tr('The host will speak up shortly.')}</Muted> : null}
 
-      <Heading>Standings</Heading>
-      {s.standings.map(p => <Body key={p.userId}>{`${p.rank}. ${p.name} · ${p.points}`}</Body>)}
+      <Heading>{tr('Standings')}</Heading>
+      <Windowed items={s.standings} noun="players" render={p => <Body key={p.userId}>{`${p.rank}. ${p.name} · ${p.points}`}</Body>} />
       {s.you.fantasy ? <Muted>{`Your fantasy team${s.you.fantasy.name ? ` ${s.you.fantasy.name}` : ''}: ${s.you.fantasy.points} points`}</Muted> : null}
 
-      <Heading>Your stream is behind by</Heading>
+      <Heading>{tr('Your stream is behind by')}</Heading>
       <Wrap>
         {[0, 10, 20, 30, 45, 60].filter(n => n <= (options.data?.maxDelaySeconds ?? 30)).map(n => (
           <Chip key={n} label={n ? `${n}s` : 'Not behind'} on={s.you.delaySeconds === n} onPress={() => prefs({ delaySeconds: n })} />
         ))}
       </Wrap>
-      <Heading>Language</Heading>
+      <Heading>{tr('Language')}</Heading>
       <Wrap>{options.data?.languages.map(l => <Chip key={l} label={languageName(l)} on={s.you.language === l} onPress={() => prefs({ language: l })} />)}</Wrap>
-      {options.data?.voice ? <Chip label="Spoken host" on={voice} onPress={() => setVoice(!voice)} /> : null}
+      {options.data?.voice ? <Chip label={tr('Spoken host')} on={voice} onPress={() => setVoice(!voice)} /> : null}
       {s.you.isHost && s.status === 'live' ? (
-        <Button secondary label="END FOR EVERYONE" busy={act.isPending}
+        <Button secondary label={tr('END FOR EVERYONE')} busy={act.isPending}
           onPress={() => confirm('End this session?', 'It stops for everyone.', () => act.mutate({ to: path, method: 'DELETE' }, { onSuccess: onEnd }))} />
       ) : null}
     </>

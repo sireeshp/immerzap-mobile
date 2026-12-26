@@ -6,6 +6,7 @@ import { Muted, Problem } from '@/components/ui';
 import { enc } from '@/social/api';
 import { PeoplePicker } from '@/social/PeoplePicker';
 import { Sheet } from '@/studio/Sheet';
+import { tr } from '@/i18n/tr';
 
 export const inviteMissing = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 405);
 
@@ -16,10 +17,10 @@ export function InvitePeople({ code, me, onClose }: { code: string; me: { member
     onSuccess: ids => setSent(now => [...now, ...ids]),
   });
   return (
-    <Sheet title="Invite friends" onClose={onClose}>
-      <PeoplePicker label="Find someone" picked={sent} onPick={p => send.mutate(p.userId)} />
-      {sent.length ? <Muted>Invite sent. They get an alert with a Join button.</Muted> : null}
-      {inviteMissing(send.error) ? <Muted>Inviting people from here is not available yet. Use Share to send the code.</Muted> : <Problem error={send.error} />}
+    <Sheet title={tr('Invite friends')} onClose={onClose}>
+      <PeoplePicker label={tr('Find someone')} picked={sent} onPick={p => send.mutate(p.userId)} />
+      {sent.length ? <Muted>{tr('Invite sent. They get an alert with a Join button.')}</Muted> : null}
+      {inviteMissing(send.error) ? <Muted>{tr('Inviting people from here is not available yet. Use Share to send the code.')}</Muted> : <Problem error={send.error} />}
     </Sheet>
   );
 }

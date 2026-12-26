@@ -2,9 +2,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/api/http';
-import { Card, Chip, go, Heading, Loading, money, Problem, requireSignIn, Screen, useLeaveIfDisabled, Wrap, Empty } from '@/components/ui';
+import { Card, Chip, go, Heading, Loading, money, Problem, requireSignIn, Screen, useLeaveIfDisabled, Wrap, Empty, Windowed } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { enc } from '@/social/api';
+import { tr } from '@/i18n/tr';
 
 export interface Talent {
   talentId: string; displayName: string; kind: string; bio?: string | null; sports?: string[]; languages: string[];
@@ -29,23 +30,31 @@ export default function TalentScreen() {
   const mine = (path: string) => () => requireSignIn(signedIn) && go(path);
 
   return (
-    <Screen title="Hire talent">
-      <Card icon="event" title="My bookings" onPress={mine('/talent/bookings')} />
-      <Card icon="record-voice-over" title="Offer your time" onPress={mine('/talent/offer')} />
-      <Card icon="verified" title="Apply as a creator" onPress={mine('/talent/creator')} />
-      {channels.data?.items.length ? <Heading>My channels</Heading> : null}
-      {channels.data?.items.map(c => (
-        <Card key={c.athleteId} title={c.displayName ?? 'Channel'} detail={c.tierLabel} onPress={() => go(`/talent/channel/${enc(c.athleteId)}`)} />
-      ))}
-      <Heading>Find someone</Heading>
+    <Screen
+      title={tr('Hire talent')}
+      list={{
+        data: talent.data?.items ?? [],
+        key: t => t.talentId,
+        render: t => <Card icon="mic" title={t.displayName} detail={talentLine(t)} onPress={() => go(`/talent/${enc(t.talentId)}`)} />,
+      }}
+    >
+      <Card icon="event" title={tr('My bookings')} onPress={mine('/talent/bookings')} />
+      <Card icon="record-voice-over" title={tr('Offer your time')} onPress={mine('/talent/offer')} />
+      <Card icon="verified" title={tr('Apply as a creator')} onPress={mine('/talent/creator')} />
+      {channels.data?.items.length ? <Heading>{tr('My channels')}</Heading> : null}
+      {channels.data?.items.length ? (
+        <Windowed gap={12} items={channels.data.items} noun="channels" render={c => (
+          <Card key={c.athleteId} title={c.displayName ?? 'Channel'} detail={c.tierLabel} onPress={() => go(`/talent/channel/${enc(c.athleteId)}`)} />
+        )} />
+      ) : null}
+      <Heading>{tr('Find someone')}</Heading>
       <Wrap>
-        <Chip label="All" on={!kind} onPress={() => setKind('')} />
+        <Chip label={tr('All')} on={!kind} onPress={() => setKind('')} />
         {KINDS.map(k => <Chip key={k} label={k} on={kind === k} onPress={() => setKind(k)} />)}
       </Wrap>
       {talent.isLoading ? <Loading /> : null}
       <Problem error={talent.error} />
-      {talent.data && !talent.data.items.length ? <Empty>No one is available yet.</Empty> : null}
-      {talent.data?.items.map(t => <Card key={t.talentId} icon="mic" title={t.displayName} detail={talentLine(t)} onPress={() => go(`/talent/${enc(t.talentId)}`)} />)}
+      {talent.data && !talent.data.items.length ? <Empty>{tr('No one is available yet.')}</Empty> : null}
     </Screen>
   );
 }

@@ -8,6 +8,7 @@ import { useScreens } from '@/api/screens';
 import { Empty, go, Heading, Loading, Muted, Problem, requireSignIn, Screen } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 interface Feature { featureId: string; label: string; description?: string; screenId?: string; requiresAuth?: boolean; locked?: boolean; badge?: string | null; matchRoute?: string }
 interface Group { groupId: string; title: string; description?: string; features: Feature[] }
@@ -28,8 +29,8 @@ export default function Explore() {
     if (f.screenId) go(pathForScreen(f.screenId));
   };
   return (
-    <Screen title="Explore" wide={960}>
-      <TextInput accessibilityLabel="Search features" placeholder="Search features" placeholderTextColor={colors.textMuted} value={q} onChangeText={setQ} style={styles.search} />
+    <Screen title={tr('Explore')} wide={960}>
+      <TextInput accessibilityLabel={tr('Search features')} placeholder={tr('Search features')} placeholderTextColor={colors.textMuted} value={q} onChangeText={setQ} style={styles.search} />
       {cat.isLoading ? <Loading /> : null}
       <Problem error={cat.error} />
       {groups.map(g => (
@@ -41,7 +42,7 @@ export default function Explore() {
               <Pressable key={f.featureId} accessibilityRole="button" style={styles.tile} onPress={() => open(f)}>
                 <Text style={styles.t}>{f.label}{f.badge ? `  · ${f.badge}` : ''}</Text>
                 {f.description ? <Text style={styles.small} numberOfLines={2}>{f.description}</Text> : null}
-                {f.requiresAuth && !signedIn ? <Text style={styles.small}>Sign in to open</Text> : null}
+                {f.requiresAuth && !signedIn ? <Text style={styles.small}>{tr('Sign in to open')}</Text> : null}
               </Pressable>
             ))}
           </View>

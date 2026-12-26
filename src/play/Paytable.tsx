@@ -1,5 +1,6 @@
 /** What a casino game pays and its table rules, in words. `pays` is the total returned per 1 staked. */
 import { Card, Muted } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 
 export interface Layout {
   paytable?: unknown; rules?: Record<string, unknown>; segments?: number[]; payouts?: Record<string, number[]>;
@@ -34,6 +35,6 @@ export function payLines({ paytable, rules, segments, payouts }: Layout): string
 /** The rules tab of a game. */
 export function Paytable(layout: Layout) {
   const lines = payLines(layout);
-  if (!lines.length) return <Muted>No pay table for this game.</Muted>;
-  return <Card title="Returned for each 1 staked">{lines.map(l => <Muted key={l}>{l}</Muted>)}</Card>;
+  if (!lines.length) return <Muted>{tr('No pay table for this game.')}</Muted>;
+  return <Card title={tr('Returned for each 1 staked')}>{lines.map(l => <Muted key={l}>{l}</Muted>)}</Card>;
 }

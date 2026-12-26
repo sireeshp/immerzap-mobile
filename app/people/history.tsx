@@ -3,8 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/api/http';
 import { Card, Chip, Empty, go, Loading, Problem, Screen, SignedIn, Wrap } from '@/components/ui';
+import { useSession } from '@/state/session';
 import { enc, useAct } from '@/social/api';
 import { removeFromAccount } from '@/downloads/saved';
+import { tr } from '@/i18n/tr';
 
 interface Item {
   contentId: string; moduleId: string; info?: { title?: string; subtitle?: string };
@@ -33,40 +35,45 @@ function Lists({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
   const act = useAct('favorites', 'engagement', 'replays', 'downloads');
 
   return (
-    <>
-      <Wrap>
-        <Chip label="Watch history" on={tab === 'history'} onPress={() => setTab('history')} />
-        <Chip label="Favourites" on={tab === 'favorites'} onPress={() => setTab('favorites')} />
-        <Chip label="Replays" on={tab === 'replays'} onPress={() => setTab('replays')} />
-        <Chip label="Downloads" on={tab === 'downloads'} onPress={() => setTab('downloads')} />
-      </Wrap>
-      {list.isLoading ? <Loading /> : null}
-      <Problem error={list.error ?? act.error} />
-      {list.data && !list.data.items.length ? <Empty screenId={SCREEN[tab]}>Nothing here yet.</Empty> : null}
-      {list.data?.items.map(i => (
-        <Card key={i.key} title={i.info?.title || i.contentId || 'Video'} detail={i.info?.subtitle}
+    <Screen title={tr('History and favourites')} screenId={SCREEN[tab]} list={{
+      data: list.data?.items ?? [],
+      key: i => i.key,
+      render: i => (
+        <Card title={i.info?.title || i.contentId || 'Video'} detail={i.info?.subtitle}
           onPress={i.moduleId && i.contentId ? () => go(`/detail/${enc(i.moduleId)}/${enc(i.contentId)}`) : undefined}>
           {tab === 'replays' || tab === 'downloads' ? (
             <Wrap>
-              <Chip label="Remove" onPress={() => act.mutate(() => removeFromAccount(tab, i.contentId))} />
+              <Chip label={tr('Remove')} onPress={() => act.mutate(() => removeFromAccount(tab, i.contentId))} />
             </Wrap>
           ) : null}
           {tab === 'favorites' ? (
             <Wrap>
-              <Chip label="Remove" onPress={() => act.mutate(() => api(`/content/${enc(i.contentId)}/favorite`, { method: 'DELETE' }))} />
+              <Chip label={tr('Remove')} onPress={() => act.mutate(() => api(`/content/${enc(i.contentId)}/favorite`, { method: 'DELETE' }))} />
             </Wrap>
           ) : null}
         </Card>
-      ))}
-    </>
+      ),
+      empty: list.data ? <Empty screenId={SCREEN[tab]}>{tr('Nothing here yet.')}</Empty> : null,
+    }}>
+      <Wrap>
+        <Chip label={tr('Watch history')} on={tab === 'history'} onPress={() => setTab('history')} />
+        <Chip label={tr('Favourites')} on={tab === 'favorites'} onPress={() => setTab('favorites')} />
+        <Chip label={tr('Replays')} on={tab === 'replays'} onPress={() => setTab('replays')} />
+        <Chip label={tr('Downloads')} on={tab === 'downloads'} onPress={() => setTab('downloads')} />
+      </Wrap>
+      {list.isLoading ? <Loading /> : null}
+      <Problem error={list.error ?? act.error} />
+    </Screen>
   );
 }
 
 export default function HistoryScreen() {
   const [tab, setTab] = useState<Tab>('history');
+  const { signedIn, ready } = useSession();
+  if (ready && signedIn) return <Lists tab={tab} setTab={setTab} />;
   return (
-    <Screen title="History and favourites" screenId={SCREEN[tab]}>
-      <SignedIn why="Sign in to see what you watched and saved."><Lists tab={tab} setTab={setTab} /></SignedIn>
+    <Screen title={tr('History and favourites')} screenId={SCREEN[tab]}>
+      <SignedIn why={tr('Sign in to see what you watched and saved.')}><></></SignedIn>
     </Screen>
   );
 }

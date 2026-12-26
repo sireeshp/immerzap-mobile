@@ -7,6 +7,7 @@ import { buyPlan, loadSubscriptions } from '@/purchases/store';
 import { Body, Button, Card, go, Heading, Loading, money, Muted, Problem, requireSignIn, Screen } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { enc, useAct, usePages, when } from '@/social/api';
+import { tr } from '@/i18n/tr';
 
 interface Channel {
   displayName?: string; bio?: string | null; isSubscribed: boolean; dmThreadId?: string | null;
@@ -34,19 +35,28 @@ export default function ChannelScreen() {
   });
 
   return (
-    <Screen title={c?.displayName ?? 'Channel'}>
+    <Screen
+      title={c?.displayName ?? 'Channel'}
+      list={{
+        data: posts.items,
+        key: p => p.id,
+        render: p => <Card title={when(p.createdAt) || 'Post'} detail={p.text} />,
+        onEnd: () => { if (posts.hasNextPage && !posts.isFetchingNextPage) posts.fetchNextPage(); },
+        footer: posts.hasNextPage ? <Button secondary label={tr('MORE')} busy={posts.isFetchingNextPage} onPress={() => posts.fetchNextPage()} /> : null,
+      }}
+    >
       {channel.isLoading ? <Loading /> : null}
       <Problem error={channel.error ?? posts.error ?? act.error ?? buy.error} />
       {c?.bio ? <Body>{c.bio}</Body> : null}
       {c?.isSubscribed ? (
         <>
-          <Muted>You are subscribed.</Muted>
-          {c.dmThreadId ? <Button secondary label="SUBSCRIBER CHAT" onPress={() => go(`/social/thread/${enc(c.dmThreadId!)}`)} /> : null}
-          <Button secondary label="UNSUBSCRIBE" busy={act.isPending} onPress={() => act.mutate(() => api(`${path}/subscribe`, { method: 'DELETE' }))} />
+          <Muted>{tr('You are subscribed.')}</Muted>
+          {c.dmThreadId ? <Button secondary label={tr('SUBSCRIBER CHAT')} onPress={() => go(`/social/thread/${enc(c.dmThreadId!)}`)} /> : null}
+          <Button secondary label={tr('UNSUBSCRIBE')} busy={act.isPending} onPress={() => act.mutate(() => api(`${path}/subscribe`, { method: 'DELETE' }))} />
           {paid.length && Platform.OS !== 'web' ? (
             <>
-              <Muted>If you pay for this through the app store, cancel it there too: unsubscribing here does not stop the payments.</Muted>
-              <Button secondary label="MANAGE STORE SUBSCRIPTIONS" onPress={() => { Linking.openURL(MANAGE).catch(() => undefined); }} />
+              <Muted>{tr('If you pay for this through the app store, cancel it there too: unsubscribing here does not stop the payments.')}</Muted>
+              <Button secondary label={tr('MANAGE STORE SUBSCRIPTIONS')} onPress={() => { Linking.openURL(MANAGE).catch(() => undefined); }} />
             </>
           ) : null}
         </>
@@ -63,15 +73,13 @@ export default function ChannelScreen() {
             }
             return <Muted>{store.isLoading ? 'Checking the store…' : 'Not available in the store yet.'}</Muted>;
           })() : (
-            <Button label="SUBSCRIBE" busy={act.isPending}
+            <Button label={tr('SUBSCRIBE')} busy={act.isPending}
               onPress={() => requireSignIn(signedIn) && act.mutate(() => api(`${path}/subscribe`, { body: { tierId: t.id } }))} />
           )}
         </Card>
       ))}
-      <Heading>Posts</Heading>
-      {posts.data && !posts.items.length ? <Muted>No posts yet.</Muted> : null}
-      {posts.items.map(p => <Card key={p.id} title={when(p.createdAt) || 'Post'} detail={p.text} />)}
-      {posts.hasNextPage ? <Button secondary label="MORE" busy={posts.isFetchingNextPage} onPress={() => posts.fetchNextPage()} /> : null}
+      <Heading>{tr('Posts')}</Heading>
+      {posts.data && !posts.items.length ? <Muted>{tr('No posts yet.')}</Muted> : null}
     </Screen>
   );
 }

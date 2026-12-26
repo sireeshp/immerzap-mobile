@@ -4,12 +4,13 @@ import { api } from '@/api/http';
 import { queryClient } from '@/api/queryClient';
 import { Body, go } from '@/components/ui';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
 export function PlayerName({ userId, name, before = '', after = '' }: {
   userId: string; name: string; before?: string; after?: string;
 }) {
   const { user } = useSession();
-  if (userId === user?.userId) return <Body>{before}You{after}</Body>;
+  if (userId === user?.userId) return <Body>{before}{tr('You')}{after}</Body>;
 
   const block = () => Alert.alert(`Block ${name}?`, 'You can unblock them later under Account, Privacy.', [
     { text: 'Cancel', style: 'cancel' },

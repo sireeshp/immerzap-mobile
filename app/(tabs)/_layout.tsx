@@ -11,6 +11,7 @@ import { activePath, BEFORE_LAYOUT, splitTabs, tabsOf } from '@/api/nav';
 import { isWeb } from '@/web/nav';
 import { iconFor } from '@/theme/icons';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 function ServerTabBar() {
   const { data: layout } = useLayout();
@@ -55,11 +56,11 @@ function ServerTabBar() {
       })}
       {more.length ? (
         <Pressable
-          style={styles.tab} accessibilityRole="tab" accessibilityLabel="MORE"
+          style={styles.tab} accessibilityRole="tab" accessibilityLabel={tr('MORE')}
           accessibilityState={{ selected: moreOn, expanded: sheet }} onPress={() => setSheet(true)}
         >
           <MaterialIcons name="more-horiz" size={22} color={moreOn ? tint : colors.textDim} />
-          <Text style={[styles.label, { color: moreOn ? tint : colors.textDim }]}>MORE</Text>
+          <Text style={[styles.label, { color: moreOn ? tint : colors.textDim }]}>{tr('MORE')}</Text>
         </Pressable>
       ) : null}
       <MoreSheet

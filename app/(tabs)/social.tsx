@@ -4,6 +4,7 @@ import { useLayout } from '@/api/client';
 import { useGate } from '@/api/gate';
 import { ContainerScreen } from '@/screens/ContainerScreen';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 export default function SocialTab() {
   const { data } = useLayout();
@@ -17,7 +18,7 @@ export default function SocialTab() {
       />
       {gate('watch_rooms') ? (
         <Pressable style={styles.join} accessibilityRole="button" onPress={() => router.push('/watch' as never)}>
-          <Text style={styles.joinText}>JOIN WITH CODE</Text>
+          <Text style={styles.joinText}>{tr('JOIN WITH CODE')}</Text>
         </Pressable>
       ) : null}
     </View>

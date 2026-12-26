@@ -7,6 +7,7 @@ import { Sheet } from '@/studio/Sheet';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import type { Template } from './builder';
 import { instructionFor, intentOf, pickTemplate, wantedCount } from './chatPlan';
+import { tr } from '@/i18n/tr';
 
 export interface DraftResult { title: string; description: string; items: unknown[]; draftsLeftToday: number; note?: string }
 interface Say { from: 'me' | 'ai'; text: string; chips?: { label: string; action: string }[] }
@@ -138,7 +139,7 @@ export function BuilderChat({ open, templates, template, available, left, maxLen
 
   if (!open) return null;
   return (
-    <Sheet title="AI game helper" onClose={onClose}>
+    <Sheet title={tr('AI game helper')} onClose={onClose}>
       {said.map((m, i) => (
         <View key={i} style={[styles.row, m.from === 'me' && styles.mine]}>
           <View style={[styles.bubble, m.from === 'me' ? styles.bubbleMe : styles.bubbleAi]}>
@@ -155,13 +156,13 @@ export function BuilderChat({ open, templates, template, available, left, maxLen
           ) : null}
         </View>
       ))}
-      {busy ? <Text style={styles.wait}>Working on it…</Text> : null}
+      {busy ? <Text style={styles.wait}>{tr('Working on it…')}</Text> : null}
       <View style={styles.inputRow}>
         <TextInput
-          accessibilityLabel="Message to the AI helper" value={text} onChangeText={setText} placeholder="Describe your game…"
+          accessibilityLabel={tr('Message to the AI helper')} value={text} onChangeText={setText} placeholder={tr('Describe your game…')}
           placeholderTextColor={colors.textDim} style={styles.input} onSubmitEditing={send} returnKeyType="send" editable={!busy}
         />
-        <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={busy || !text.trim()} onPress={send} style={[styles.send, (busy || !text.trim()) && { opacity: 0.4 }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Send')} disabled={busy || !text.trim()} onPress={send} style={[styles.send, (busy || !text.trim()) && { opacity: 0.4 }]}>
           <MaterialIcons name="arrow-upward" size={22} color={colors.ink} />
         </Pressable>
       </View>
@@ -173,9 +174,9 @@ export function BuilderChat({ open, templates, template, available, left, maxLen
 export function HelperButton({ onPress }: { onPress: () => void }) {
   return (
     <View pointerEvents="box-none" style={styles.corner}>
-      <Pressable accessibilityRole="button" accessibilityLabel="AI helper" onPress={onPress} style={styles.fab}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('AI helper')} onPress={onPress} style={styles.fab}>
         <MaterialIcons name="auto-awesome" size={22} color={colors.ink} />
-        <Text style={styles.fabText}>AI</Text>
+        <Text style={styles.fabText}>{tr('AI')}</Text>
       </Pressable>
     </View>
   );

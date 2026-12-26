@@ -17,9 +17,30 @@ import { signOut } from '@/auth/signIn';
 import { Button, Card, Chip, go, Heading, Muted, Problem, Screen, Wrap } from '@/components/ui';
 import { endLocalSession, forgetResponses, useSession } from '@/state/session';
 import { resetWelcome } from '@/state/welcome';
+import { tr } from '@/i18n/tr';
+
+/** Words the app keeps in step with the product: no cash, prize or coupon wording. */
+const RENAME: Record<string, string> = { 'Points perks': 'Spend points', Winnings: 'Rewards earned', 'Claim a coupon drop': 'Redeem a code' };
+
+/** Everything the first group already shows, so the server's menu does not repeat it. */
+const TOP_PATHS = new Set(APP_ONLY.filter(e => e.top).map(e => e.path));
+const TOP_SCREENS = new Set(['screen_notifications', 'screen_perks', 'screen_friends']);
 
 function ServerMenu() {
-  const sections = useMenu();
+  const seen = new Set<string>();
+  const sections = useMenu()
+    .map(sec => ({
+      ...sec,
+      items: sec.items.filter(item => {
+        if (item.screenId && (TOP_SCREENS.has(item.screenId) || TOP_PATHS.has(pathForScreen(item.screenId)))) return false;
+        // Two entries for one screen (Earnings and Winnings) show once.
+        const key = item.screenId ? pathForScreen(item.screenId) : item.itemId;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }),
+    }))
+    .filter(sec => sec.items.length > 0);
   return (
     <>
       {sections.map(section => (
@@ -27,7 +48,7 @@ function ServerMenu() {
           <Heading>{section.title}</Heading>
           {section.items.map(item => (
             <Card
-              key={item.itemId} icon={iconFor(item.iconName)} title={item.label}
+              key={item.itemId} icon={iconFor(item.iconName)} title={RENAME[item.label] ?? item.label}
               detail={item.action === 'ShowValue' ? item.value : item.badgeText}
               onPress={item.action === 'OpenScreen' && item.screenId ? () => go(pathForScreen(item.screenId!))
                 : item.action === 'OpenUrl' && item.url ? () => { WebBrowser.openBrowserAsync(item.url!).catch(() => undefined); }
@@ -41,22 +62,23 @@ function ServerMenu() {
 }
 
 /** What the server's menu does not list yet; each still follows the server's on/off for its feature. */
-function AppOnlyEntries() {
+function AppOnlyEntries({ top }: { top: boolean }) {
   const { signedIn } = useSession();
   const gate = useGate();
   const exp = useExperience();
   const shown = APP_ONLY
+    .filter(e => !!e.top === top)
     .filter(e => (signedIn || !e.signedIn) && gate(featureForPath(e.path.split('?')[0]!)))
     // Limits and the account check are for real money only.
     .filter(e => !['/betting/responsible', '/betting/eligibility'].includes(e.path) || (exp.mode === 'bet' && exp.money))
     .filter(e => { const cap = PREDICT_CAP[e.path]; return !cap || can(exp, cap); })
     .filter(e => e.path !== '/betting/wallet' || (!exp.legacy && exp.mode !== 'off'))
-    .map(e => (e.path === '/betting/bets' ? { ...e, title: exp.labels.history } : e));
+    .map(e => (e.path === '/betting/bets' && e.title === 'My picks' ? { ...e, title: exp.labels.history } : e.path === '/betting' ? { ...e, title: exp.mode === 'bet' ? 'Picks slip' : 'Points balance' } : e));
   if (!shown.length) return null;
   return (
     <View style={{ gap: spacing.s }}>
-      <Heading>More</Heading>
-      {shown.map(e => <Card key={e.path + e.title} icon={e.icon} title={e.title} detail={e.detail} onPress={() => go(e.path)} />)}
+      <Heading>{top ? 'Quick access' : 'More'}</Heading>
+      {shown.map(e => <Card key={e.path + e.title} icon={e.icon} title={tr(e.title)} detail={e.detail ? tr(e.detail) : undefined} onPress={() => go(e.path)} />)}
     </View>
   );
 }
@@ -94,33 +116,34 @@ export default function AccountScreen() {
   );
 
   return (
-    <Screen title="Account">
+    <Screen title={tr('Account')}>
+      <AppOnlyEntries top />
       <ServerMenu />
-      <AppOnlyEntries />
+      <AppOnlyEntries top={false} />
       {signedIn ? (
         <>
           <Card icon="person" title={user?.displayName || user?.email || 'Signed in'} detail={`${tier.toUpperCase()} plan`} />
           {voice ? <Card icon="mic" title={voice.title || 'Talk to Immerzap'} detail={voice.description} onPress={() => go('/voice')} /> : null}
           <Button
-            secondary label="SIGN OUT" busy={busy}
+            secondary label={tr('SIGN OUT')} busy={busy}
             onPress={() => { setBusy(true); signOut().finally(() => setBusy(false)); }}
           />
-          <Button secondary label="DELETE ACCOUNT" busy={deleting} onPress={confirmDelete} />
+          <Button secondary label={tr('DELETE ACCOUNT')} busy={deleting} onPress={confirmDelete} />
           <Problem error={error} />
         </>
       ) : (
         <>
-          <Muted>You are browsing as a guest.</Muted>
+          <Muted>{tr('You are browsing as a guest.')}</Muted>
           <SyncHint />
         </>
       )}
-      <Card icon="slideshow" title="Welcome tour" detail="See the welcome screens again" onPress={() => go('/welcome')} />
+      <Card icon="slideshow" title={tr('Welcome tour')} detail={tr('See the welcome screens again')} onPress={() => go('/welcome')} />
       {/* TESTING ONLY: remove with resetWelcome in src/state/welcome.ts. */}
-      <Card icon="bug-report" title="TEST: show welcome on next launch" detail="Opens it now and resets the first-launch flag" onPress={() => { resetWelcome().catch(() => undefined).then(() => go('/welcome')); }} />
+      <Card icon="bug-report" title={tr('TEST: show welcome on next launch')} detail={tr('Opens it now and resets the first-launch flag')} onPress={() => { resetWelcome().catch(() => undefined).then(() => go('/welcome')); }} />
 
       {__DEV__ && ENVIRONMENTS.qa ? (
         <>
-          <Heading>API (development builds only)</Heading>
+          <Heading>{tr('API (development builds only)')}</Heading>
           <Wrap>
             {(['live', 'qa'] as const).map(name => (
               <Chip

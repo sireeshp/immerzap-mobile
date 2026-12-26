@@ -42,3 +42,14 @@ export function useAudience(contentId: string | undefined) {
     }
   }, [set]);
 }
+
+/** Looking at a live match counts as watching it, and keeps its live feed running while someone does. The server knows a match by its card id, `bet_<matchId>`. */
+export function useMatchAudience(matchId: string | undefined, on: boolean) {
+  useEffect(() => {
+    if (!matchId || !on || matchId.startsWith('[')) return;
+    const id = `bet_${matchId}`;
+    beat(id, false);
+    const t = setInterval(() => beat(id, false), EVERY_MS);
+    return () => { clearInterval(t); beat(id, true); };
+  }, [matchId, on]);
+}

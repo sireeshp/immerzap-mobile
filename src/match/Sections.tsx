@@ -3,7 +3,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api } from '@/api/http';
-import { Loading, Muted, Problem } from '@/components/ui';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { go, Loading, Muted, Problem, Windowed } from '@/components/ui';
 import { resultWords, useExperience, type Pick } from '@/play/betMode';
 import { enc } from '@/social/api';
 import { useSession } from '@/state/session';
@@ -13,6 +14,7 @@ import { atCrease } from './crease';
 import { askAbout } from './Chat';
 import type { Chart, Chat, Comparison, MatchExperience, Player, StatGroup, TimelineEvent } from './api';
 import { isInPlay, isOver, useResource } from './api';
+import { tr } from '@/i18n/tr';
 
 const card = { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.l, gap: spacing.s } as const;
 
@@ -21,14 +23,14 @@ export function AtTheCrease({ data }: { data: MatchExperience }) {
   if (!rows.length) return null;
   return (
     <View style={card}>
-      <Text style={styles.h}>At the crease</Text>
+      <Text style={styles.h}>{tr('At the crease')}</Text>
       {rows.map(p => {
         const m = p.currentMatch;
         return (
           <View key={p.playerId} style={[styles.crease, p.isStriker && styles.creaseOn]}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.td}>{p.displayName}{p.isStriker ? <Text style={styles.onStrike}>  ON STRIKE</Text> : null}</Text>
-              <Text style={styles.muted}>{m?.fours ?? 0} fours · {m?.sixes ?? 0} sixes · strike rate {m?.strikeRate ?? 0}</Text>
+              <Text style={styles.td}>{p.displayName}{p.isStriker ? <Text style={styles.onStrike}>  {tr('ON STRIKE')}</Text> : null}</Text>
+              <Text style={styles.muted}>{m?.fours ?? 0} {tr('fours ·')} {m?.sixes ?? 0} {tr('sixes · strike rate')} {m?.strikeRate ?? 0}</Text>
             </View>
             <Text style={styles.score}>{m?.runs ?? 0}{p.isStriker ? '*' : ''} ({m?.balls ?? 0})</Text>
           </View>
@@ -45,7 +47,7 @@ export function Timeline({ data, limit }: { data: MatchExperience; limit?: numbe
     <View style={card}>
       <Text style={styles.h}>{limit ? 'Latest' : 'Timeline'}</Text>
       {t.isLoading ? <Loading /> : null}
-      {events.map(e => (
+      <Windowed items={events} step={25} gap={spacing.s} noun="events" render={e => (
         <View key={e.eventId} style={styles.event}>
           <Text style={styles.over}>{e.overDisplay ?? ''}</Text>
           <View style={[styles.ball, e.isWicket ? styles.ballW : e.runs === 6 ? styles.ball6 : e.runs === 4 ? styles.ball4 : null]}>
@@ -56,7 +58,7 @@ export function Timeline({ data, limit }: { data: MatchExperience; limit?: numbe
             {e.scoreAfter ? <Text style={styles.muted}>{e.scoreAfter.runs}/{e.scoreAfter.wickets}</Text> : null}
           </View>
         </View>
-      ))}
+      )} />
     </View>
   );
 }
@@ -67,6 +69,12 @@ export function Charts({ data, show }: { data: MatchExperience; show?: (c: Chart
   return <View style={{ gap: spacing.m }}>{c.isLoading ? <Loading /> : null}{c.data?.charts.filter(ch => (show ? show(ch) : true)).map(ch => <ChartView key={ch.chartId} chart={ch} />)}</View>;
 }
 
+/** A player's photo or initials; a tap opens their profile when the server has one. */
+function Face({ x, color, size }: { x: Player; color?: string; size: number }) {
+  const face = <PlayerAvatar name={x.displayName} url={x.imageUrl} color={color ?? x.avatar?.color} initials={x.avatar?.initials} size={size} />;
+  return x.profileId ? <Pressable accessibilityRole="button" accessibilityLabel={`${x.displayName} profile`} onPress={() => go(`/player/${encodeURIComponent(x.profileId!)}`)}>{face}</Pressable> : face;
+}
+
 export function Players({ data }: { data: MatchExperience }) {
   const p = useResource<{ players: Player[] }>(data.resources.players, 'players', data.revision);
   const name = (id: string) => data.match.teams.find(t => t.teamId === id)?.shortName ?? '';
@@ -74,15 +82,15 @@ export function Players({ data }: { data: MatchExperience }) {
   if (upcoming) {
     return (
       <View style={card}>
-        <Text style={styles.h}>Lineups</Text>
+        <Text style={styles.h}>{tr('Lineups')}</Text>
         {p.isLoading ? <Loading /> : null}
-        {!p.isLoading && !p.data?.players.length ? <Muted>Lineups arrive before the start.</Muted> : null}
+        {!p.isLoading && !p.data?.players.length ? <Muted>{tr('Lineups arrive before the start.')}</Muted> : null}
         <View style={{ flexDirection: 'row', gap: spacing.l, flexWrap: 'wrap' }}>
           {data.match.teams.map(t => (
             <View key={t.teamId} style={{ flex: 1, flexBasis: 200, gap: 2 }}>
               <Text style={styles.td}>{t.name}</Text>
               {p.data?.players.filter(x => x.teamId === t.teamId).map((x, i) => (
-                <View key={x.playerId} style={styles.tr}><Text style={styles.muted}>{i + 1} · {x.displayName}</Text><Text style={styles.muted}>{x.role ?? ''}</Text></View>
+                <View key={x.playerId} style={styles.tr}><View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, flex: 1 }}><Face x={x} color={t.color} size={26} /><Text style={styles.muted}>{i + 1} · {x.displayName}</Text></View><Text style={styles.muted}>{x.role ?? ''}</Text></View>
               ))}
             </View>
           ))}
@@ -101,7 +109,7 @@ export function Players({ data }: { data: MatchExperience }) {
   const batting = data.scoreboard?.battingTeamId;
   return (
     <View style={card}>
-      <Text style={styles.h}>Players</Text>
+      <Text style={styles.h}>{tr('Players')}</Text>
       {p.isLoading ? <Loading /> : null}
       {data.match.teams.map(t => {
         const all = (p.data?.players ?? []).filter(x => x.teamId === t.teamId);
@@ -117,25 +125,27 @@ export function Players({ data }: { data: MatchExperience }) {
         return (
           <View key={t.teamId} style={{ gap: spacing.s }}>
             <Text style={styles.td}>{t.name}</Text>
-            {bats.length ? <View style={styles.tr}><Text style={[styles.muted, { flex: 1 }]}>Batting</Text>{cells(['R', 'B', '4s', '6s', 'SR'], BAT, true)}</View> : null}
+            {bats.length ? <View style={styles.tr}><Text style={[styles.muted, { flex: 1 }]}>{tr('Batting')}</Text>{cells(['R', 'B', '4s', '6s', 'SR'], BAT, true)}</View> : null}
             {bats.map(x => (
               <View key={x.playerId} style={styles.tr}>
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <Face x={x} color={t.color} size={28} />
+                <View style={{ flex: 1, minWidth: 0, marginLeft: spacing.s }}>
                   <Text style={styles.td} numberOfLines={1}>{x.displayName}{x.isCaptain ? ' (C)' : ''}{at(x) ? ' *' : ''}</Text>
                   <Text style={styles.muted} numberOfLines={1}>{at(x) ? 'batting' : status(x) === 'out' ? (cm2(x).dismissal || 'out') : status(x) === 'done' ? 'not out' : x.role}</Text>
                 </View>
                 {cells([f(cm(x).runs), f(cm(x).balls), f(cm(x).fours), f(cm(x).sixes), f(cm(x).strikeRate, 2)], BAT)}
               </View>
             ))}
-            {bowls.length ? <View style={styles.tr}><Text style={[styles.muted, { flex: 1 }]}>Bowling</Text>{cells(['O', 'M', 'R', 'W'], BOWL, true)}</View> : null}
+            {bowls.length ? <View style={styles.tr}><Text style={[styles.muted, { flex: 1 }]}>{tr('Bowling')}</Text>{cells(['O', 'M', 'R', 'W'], BOWL, true)}</View> : null}
             {bowls.map(x => (
               <View key={x.playerId} style={styles.tr}>
-                <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.td} numberOfLines={1}>{x.displayName}</Text></View>
+                <Face x={x} color={t.color} size={28} />
+                <View style={{ flex: 1, minWidth: 0, marginLeft: spacing.s }}><Text style={styles.td} numberOfLines={1}>{x.displayName}</Text></View>
                 {cells([cm2(x).oversDisplay ?? '–', f(cm2(x).maidens), f(cm(x).runsConceded), f(cm(x).wickets)], BOWL)}
               </View>
             ))}
-            {yet.length ? <Text style={styles.muted}>Yet to bat: {yet.map(x => x.displayName).join(' · ')}</Text> : null}
-            {rest.length ? <Text style={styles.muted}>Squad: {rest.map(x => x.displayName).join(' · ')}</Text> : null}
+            {yet.length ? <Text style={styles.muted}>{tr('Yet to bat:')} {yet.map(x => x.displayName).join(' · ')}</Text> : null}
+            {rest.length ? <Text style={styles.muted}>{tr('Squad:')} {rest.map(x => x.displayName).join(' · ')}</Text> : null}
           </View>
         );
       })}
@@ -165,7 +175,7 @@ export function Compare({ data }: { data: MatchExperience }) {
   const words = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase();
   return (
     <View style={[card, { borderColor: '#A56BFF' }]}>
-      <Text style={styles.h}>Player comparison</Text>
+      <Text style={styles.h}>{tr('Player comparison')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.s }}>
         {items.map((x, n) => <Pressable key={x.comparisonId} accessibilityRole="button" style={[styles.cmpChip, n === i && { backgroundColor: '#7B4DFF', borderColor: '#7B4DFF' }]} onPress={() => setI(n)}><Text style={styles.cmpChipText}>{title(x)}</Text></Pressable>)}
       </ScrollView>
@@ -192,8 +202,8 @@ export function Compare({ data }: { data: MatchExperience }) {
       ))}
       {rest.map(([k, v]) => <View key={k} style={styles.tr}><Text style={styles.muted}>{words(k)}</Text><Text style={styles.td}>{v}</Text></View>)}
       {c.sampleWarning ? <Text style={styles.muted}>{c.sampleWarning}</Text> : null}
-      <Text style={styles.muted}>History: Cricsheet (cricsheet.org)</Text>
-      <Pressable accessibilityRole="button" style={styles.ask} onPress={() => askAbout(two ? `Compare ${who(a!)} and ${who(b!)}` : `Compare ${title(c)}`)}><Text style={styles.askText}>Ask AI about this matchup</Text></Pressable>
+      <Text style={styles.muted}>{tr('History: Cricsheet (cricsheet.org)')}</Text>
+      <Pressable accessibilityRole="button" style={styles.ask} onPress={() => askAbout(two ? `Compare ${who(a!)} and ${who(b!)}` : `Compare ${title(c)}`)}><Text style={styles.askText}>{tr('Ask AI about this matchup')}</Text></Pressable>
     </View>
   );
 }
@@ -234,11 +244,11 @@ export function MyPicks({ data }: { data: MatchExperience }) {
       <Text style={styles.h}>{exp.labels.history}</Text>
       {picks.isLoading ? <Loading /> : null}
       <Problem error={picks.error} />
-      {!signedIn ? <Muted>Sign in to see your {exp.labels.history.toLowerCase()}.</Muted> : null}
+      {!signedIn ? <Muted>{tr('Sign in to see your')} {exp.labels.history.toLowerCase()}.</Muted> : null}
       {picks.data && !picks.data.items.length ? <Muted>{exp.labels.emptyHistory}</Muted> : null}
-      {picks.data?.items.map(p => (
+      {picks.data ? <Windowed items={picks.data.items} step={25} noun="picks" render={p => (
         <View key={p.pickId} style={styles.tr}><View style={{ flex: 1 }}><Text style={styles.td}>{p.label}</Text><Text style={styles.muted}>{p.market}</Text></View><Text style={styles.muted}>{resultWords(exp.labels, p.result)}</Text></View>
-      ))}
+      )} /> : null}
     </View>
   );
 }

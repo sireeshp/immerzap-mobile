@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 /** Shimmering rectangle skeleton. */
 export function SkeletonBlock({
@@ -121,13 +122,13 @@ export function ErrorState({ error, onRetry }: ErrorStateProps) {
   return (
     <View style={styles.empty}>
       <MaterialIcons name="cloud-off" size={48} color={colors.live} />
-      <Text style={styles.emptyTitle}>Couldn&rsquo;t load</Text>
+      <Text style={styles.emptyTitle}>{tr('Couldn&rsquo;t load')}</Text>
       <Text style={styles.emptyBody} numberOfLines={3}>
         {msg}
       </Text>
       {onRetry && (
         <TouchableOpacity style={styles.emptyCta} onPress={onRetry}>
-          <Text style={styles.emptyCtaText}>RETRY</Text>
+          <Text style={styles.emptyCtaText}>{tr('RETRY')}</Text>
         </TouchableOpacity>
       )}
     </View>

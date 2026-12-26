@@ -35,6 +35,7 @@ import type {
   ContextPanel,
   StatsPayload,
 } from '@/types/content';
+import { tr } from '@/i18n/tr';
 
 interface ContextPanelViewProps {
   panel: ContextPanel;
@@ -135,7 +136,7 @@ function SideBySide({ items }: { items: ContentItem[] }) {
 function StatsBlock({ item, accent }: { item: ContentItem; accent: string }) {
   const stats: StatsPayload | undefined = item?.info?.stats;
   const score = stats?.scoreline;
-  if (!score) return <Text style={styles.fallbackText}>No stats available</Text>;
+  if (!score) return <Text style={styles.fallbackText}>{tr('No stats available')}</Text>;
 
   return (
     <View style={styles.statsRow}>
@@ -222,7 +223,7 @@ function BettingBlock({
       <View style={styles.marketHeader}>
         <Text style={styles.marketMatch}>{betting.match}</Text>
         {!!betting.provider && (
-          <Text style={styles.marketProvider}>via {betting.provider}</Text>
+          <Text style={styles.marketProvider}>{tr('via')} {betting.provider}</Text>
         )}
       </View>
       <View style={styles.marketGrid}>

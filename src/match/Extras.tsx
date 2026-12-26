@@ -4,10 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '@/api/http';
-import { Button, Muted, Problem } from '@/components/ui';
+import { Button, Muted, Problem, Windowed } from '@/components/ui';
 import type { Pick } from '@/play/betMode';
 import { enc } from '@/social/api';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : undefined);
@@ -24,7 +25,7 @@ export function MarketView({ matchId, home, away, on }: { matchId: string; home:
   const rows: [string, number | undefined][] = [[home, m.homeChance], ['Draw', m.drawChance], [away, m.awayChance]];
   return (
     <View style={styles.card} testID="market-view">
-      <Text style={styles.h}>Market view</Text>
+      <Text style={styles.h}>{tr('Market view')}</Text>
       {rows.filter(([, v]) => v != null).map(([label, v]) => (
         <View key={label} style={{ gap: 3 }}>
           <View style={styles.between}><Text style={styles.t}>{label}</Text><Text style={styles.t}>{Math.round(v!)}%</Text></View>
@@ -97,11 +98,11 @@ export function CardBuilder({ picks, matchId }: { picks: Pick[]; matchId: string
   const toggle = (id: string) => setChosen(c => (c.includes(id) ? c.filter(x => x !== id) : c.length < tables.maxPicks ? [...c, id] : c));
   return (
     <View style={styles.card} testID="card-builder">
-      <Text style={styles.h}>Power and Flex cards</Text>
+      <Text style={styles.h}>{tr('Power and Flex cards')}</Text>
       {open.length >= tables.minPicks ? (
         show ? (
           <>
-            <Muted>Chain {tables.minPicks} to {tables.maxPicks} of your picks. The stake comes out now.</Muted>
+            <Muted>{tr('Chain')} {tables.minPicks} {tr('to')} {tables.maxPicks} {tr('of your picks. The stake comes out now.')}</Muted>
             <View style={styles.chips}>
               {(['flex', 'power'] as const).map(m => (
                 <Pressable key={m} accessibilityRole="button" accessibilityState={{ selected: mode === m }} style={[styles.chip, mode === m && styles.chipOn]} onPress={() => setMode(m)}>
@@ -109,22 +110,22 @@ export function CardBuilder({ picks, matchId }: { picks: Pick[]; matchId: string
                 </Pressable>
               ))}
             </View>
-            {open.map(p => (
+            <Windowed items={open} step={15} noun="picks" render={p => (
               <Pressable key={p.pickId} accessibilityRole="checkbox" accessibilityState={{ checked: chosen.includes(p.selectionId) }} style={[styles.pickRow, chosen.includes(p.selectionId) && styles.chipOn]} onPress={() => toggle(p.selectionId)}>
                 <Text style={styles.t}>{p.label}</Text><Text style={styles.small}>{p.market}</Text>
               </Pressable>
-            ))}
+            )} />
             <View style={styles.chips}>
-              {steps.map(s => <Pressable key={s} accessibilityRole="button" accessibilityState={{ selected: amount === s }} style={[styles.chip, amount === s && styles.chipOn]} onPress={() => setStake(s)}><Text style={styles.chipText}>{s} pts</Text></Pressable>)}
+              {steps.map(s => <Pressable key={s} accessibilityRole="button" accessibilityState={{ selected: amount === s }} style={[styles.chip, amount === s && styles.chipOn]} onPress={() => setStake(s)}><Text style={styles.chipText}>{s} {tr('pts')}</Text></Pressable>)}
             </View>
-            {ready ? <Muted>{`${chosen.length} picks, ${mode}: ${payTable(tables, mode, chosen.length).join(' · ')}`}</Muted> : <Muted>{chosen.length} of {tables.minPicks}+ picks chosen</Muted>}
+            {ready ? <Muted>{`${chosen.length} picks, ${mode}: ${payTable(tables, mode, chosen.length).join(' · ')}`}</Muted> : <Muted>{chosen.length} {tr('of')} {tables.minPicks}{tr('+ picks chosen')}</Muted>}
             {tables.voids ? <Muted>{tables.voids}</Muted> : null}
             <Problem error={make.error} />
             <Button label={`PLAY CARD FOR ${amount} PTS`} disabled={!ready} busy={make.isPending} onPress={() => make.mutate()} />
           </>
         ) : null
       ) : null}
-      {!show && open.length >= tables.minPicks ? <Button secondary label="BUILD A CARD FROM MY PICKS" onPress={() => setShow(true)} /> : null}
+      {!show && open.length >= tables.minPicks ? <Button secondary label={tr('BUILD A CARD FROM MY PICKS')} onPress={() => setShow(true)} /> : null}
       {mine.slice(0, 5).map((c, i) => (
         <View key={str(c.cardId) ?? str(c.id) ?? i} style={styles.pickRow}>
           <Text style={styles.t}>{`${(str(c.mode) ?? 'card')[0].toUpperCase()}${(str(c.mode) ?? 'card').slice(1)} card`}{num(c.stake) != null ? ` · ${c.stake} pts` : ''}</Text>
@@ -146,7 +147,7 @@ export function TailFeed({ matchId, on }: { matchId: string; on: boolean }) {
   if (!on) return null;
   return (
     <View style={styles.card} testID="tail-feed">
-      <Text style={styles.h}>What others are picking</Text>
+      <Text style={styles.h}>{tr('What others are picking')}</Text>
       <View style={styles.chips}>
         {SCOPES.map(([id, label]) => <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: scope === id }} style={[styles.chip, scope === id && styles.chipOn]} onPress={() => setScope(id)}><Text style={styles.chipText}>{label}</Text></Pressable>)}
       </View>
@@ -156,11 +157,11 @@ export function TailFeed({ matchId, on }: { matchId: string; on: boolean }) {
         return (
           <View key={id ?? i} style={styles.pickRow}>
             <View style={{ flex: 1 }}><Text style={styles.t}>{str(r.label) ?? str(r.selection) ?? 'Pick'}</Text><Text style={styles.small}>{[who, str(r.market)].filter(Boolean).join(' · ')}</Text></View>
-            {id ? <Pressable accessibilityRole="button" accessibilityLabel={`Copy ${str(r.label) ?? 'pick'}`} style={styles.chip} disabled={copy.isPending} onPress={() => copy.mutate(id)}><Text style={styles.chipText}>Copy</Text></Pressable> : null}
+            {id ? <Pressable accessibilityRole="button" accessibilityLabel={`Copy ${str(r.label) ?? 'pick'}`} style={styles.chip} disabled={copy.isPending} onPress={() => copy.mutate(id)}><Text style={styles.chipText}>{tr('Copy')}</Text></Pressable> : null}
           </View>
         );
       })}
-      {q.data && !rows.length ? <Muted>No picks to show here yet.</Muted> : null}
+      {q.data && !rows.length ? <Muted>{tr('No picks to show here yet.')}</Muted> : null}
       <Problem error={copy.error ?? q.error} />
     </View>
   );

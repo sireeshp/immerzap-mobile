@@ -21,6 +21,7 @@ import { GuideCard, HowToPlay } from './Guide';
 import { Handoff } from '@/components/Handoff';
 import { PeoplePicker } from '@/social/PeoplePicker';
 import { LiveCall, type Call } from '@/social/LiveCall';
+import { tr } from '@/i18n/tr';
 
 /** What the last phase came to, in words. */
 function Reveal({ room, options }: { room: Room; options?: string[] }) {
@@ -40,9 +41,9 @@ function Reveal({ room, options }: { room: Room; options?: string[] }) {
   const lines = Object.entries(last.reveal).filter(([k, v]) => !['map', 'cue', 'clues', 'target'].includes(k) && v !== '' && v !== null && !(typeof v === 'object' && !Object.keys(v).length));
   if (!lines.length && !last.out.length) return null;
   return (
-    <Card title="Last turn">
+    <Card title={tr('Last turn')}>
       {lines.map(([k, v]) => <Muted key={k}>{label(k.replace(/([A-Z])/g, ' $1').toLowerCase())}: {show(k, v)}</Muted>)}
-      {last.out.length ? <Muted>Out: {last.out.map(name).join(', ')}</Muted> : null}
+      {last.out.length ? <Muted>{tr('Out:')} {last.out.map(name).join(', ')}</Muted> : null}
     </Card>
   );
 }
@@ -85,13 +86,13 @@ function Results({ room, before }: { room: Room; before?: Set<string> }) {
   });
   return (
     <>
-      <Heading>Results</Heading>
+      <Heading>{tr('Results')}</Heading>
       <Earned before={before} />
-      {room.prizesPaid && Object.keys(room.prizesPaid).length ? <Card title="Prizes" detail={Object.entries(room.prizesPaid).filter(([, v]) => v > 0).map(([id, v]) => `${namer(room.players)(id)}: ${v} points`).join('\n')} /> : null}
+      {room.prizesPaid && Object.keys(room.prizesPaid).length ? <Card title={tr('Prizes')} detail={Object.entries(room.prizesPaid).filter(([, v]) => v > 0).map(([id, v]) => `${namer(room.players)(id)}: ${v} points`).join('\n')} /> : null}
       <Problem error={results.error} />
-      {results.data?.roomScore ? <Body>Room score: {results.data.roomScore}</Body> : null}
+      {results.data?.roomScore ? <Body>{tr('Room score:')} {results.data.roomScore}</Body> : null}
       {results.data?.standings.map(s => <Card key={s.userId} title={`${s.rank}. ${s.name}`} detail={`${s.score} points${s.input === 'touch' ? ' · on a phone' : s.input === 'vr' ? ' · in a headset' : ''}`} />)}
-      {results.data ? <Muted>Fairness seed: {results.data.seed}</Muted> : null}
+      {results.data ? <Muted>{tr('Fairness seed:')} {results.data.seed}</Muted> : null}
     </>
   );
 }
@@ -113,8 +114,8 @@ function Show({ nightId }: { nightId: string }) {
         <Button key={o.productId} secondary label={`${o.title}${o.priceMinorUnits != null ? ` · ${money(o.priceMinorUnits, o.currency ?? 'USD')}` : ''}`}
           onPress={() => go(`/shop/${enc(o.productId)}`)} />
       ))}
-      {n.state === 'break' || n.state === 'playing' ? <Button label="GO TO THE CURRENT GAME" busy={act.isPending} onPress={next} /> : null}
-      {n.host.userId === user?.userId ? <Button secondary label="MOVE THE SHOW ON" disabled={act.isPending} onPress={() => act.mutate(() => api(`/game-shows/nights/${enc(nightId)}/next`, { body: {} }))} /> : null}
+      {n.state === 'break' || n.state === 'playing' ? <Button label={tr('GO TO THE CURRENT GAME')} busy={act.isPending} onPress={next} /> : null}
+      {n.host.userId === user?.userId ? <Button secondary label={tr('MOVE THE SHOW ON')} disabled={act.isPending} onPress={() => act.mutate(() => api(`/game-shows/nights/${enc(nightId)}/next`, { body: {} }))} /> : null}
       <Problem error={act.error} />
     </Card>
   );
@@ -129,11 +130,11 @@ function Invite({ roomId, code }: { roomId: string; code: string }) {
   });
   return (
     <>
-      <PeoplePicker label="Invite someone" picked={sent} onPick={p => send.mutate(p.userId)} />
-      {sent.length ? <Muted>Invite sent.</Muted> : null}
+      <PeoplePicker label={tr('Invite someone')} picked={sent} onPick={p => send.mutate(p.userId)} />
+      {sent.length ? <Muted>{tr('Invite sent.')}</Muted> : null}
       <Problem error={send.error} />
       {/* Someone with no account yet: the server texts or emails them a link into this room. */}
-      <Button secondary label="INVITE BY EMAIL OR PHONE" onPress={() => go(`/invite?kind=game&target=${enc(code)}`)} />
+      <Button secondary label={tr('INVITE BY EMAIL OR PHONE')} onPress={() => go(`/invite?kind=game&target=${enc(code)}`)} />
     </>
   );
 }
@@ -147,7 +148,7 @@ function Voice({ roomId }: { roomId: string }) {
   });
   return (
     <>
-      <Button secondary label="JOIN VOICE" busy={join.isPending} onPress={() => join.mutate()} />
+      <Button secondary label={tr('JOIN VOICE')} busy={join.isPending} onPress={() => join.mutate()} />
       <Problem error={join.error} />
       <LiveCall call={call} onClose={() => setCall(null)} />
     </>
@@ -230,17 +231,17 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
       {nightId ? <Show nightId={nightId} /> : null}
       {room.customGameId && room.title ? <Body>{room.title}</Body>
         : game ? <Body>{game.title}{game.touchEdition ? ' · Touch Edition' : ''}</Body> : null}
-      <Muted>Room {room.code} · {room.playerCount} playing{room.spectatorCount ? ` · ${room.spectatorCount} watching` : ''}</Muted>
+      <Muted>{tr('Room')} {room.code} · {room.playerCount} {tr('playing')}{room.spectatorCount ? ` · ${room.spectatorCount} watching` : ''}</Muted>
       {room.gameId === 'private_texas_holdem' ? <Muted>{CHIPS_NOTICE}</Muted> : null}
       <CreditsFor target={room.gameId} />
       <Problem error={act.error ?? state.error} />
       {room.entryPoints ? <Muted>{`Paid table: ${room.entryPoints} points to sit.${room.prizes?.length ? ` Prizes: ${room.prizes.map(p => `${p.rank}. ${p.points}`).join(', ')} points.` : ''} Play points have no cash value.`}</Muted> : null}
       {room.aiHost ? <Card title={`${room.aiHost.name}${room.aiHost.title ? ` · ${room.aiHost.title}` : ''}`} detail={room.aiHost.line} /> : null}
-      {room.status === 'lobby' ? <Body>Share the code {room.code} to invite people.</Body> : null}
+      {room.status === 'lobby' ? <Body>{tr('Share the code')} {room.code} {tr('to invite people.')}</Body> : null}
       {room.status === 'lobby' ? <GuideCard guide={room.guide ?? game?.guide} /> : room.status === 'playing' ? <HowToPlay guide={room.guide ?? game?.guide} gameId={room.gameId} first /> : null}
       {room.status === 'playing' ? (
         <>
-          <Heading>{label(room.phase ?? '')} · round {room.round} of {room.rounds} · {left}s</Heading>
+          <Heading>{label(room.phase ?? '')} {tr('· round')} {room.round} {tr('of')} {room.rounds} · {left}s</Heading>
           <Reveal room={room} options={asked.current.before} />
           <QuestionStyle room={room} />
           <Table room={room} />
@@ -250,7 +251,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
         <>
           <Reveal room={room} options={asked.current.before ?? asked.current.now} />
           <Results room={room} before={badgesBefore} />
-          {!nightId && !embedded ? <Button secondary label="PLAY AGAIN" onPress={() => router.replace((room.customGameId ? '/shows/community' : `/shows/${enc(room.gameId)}`) as never)} /> : null}
+          {!nightId && !embedded ? <Button secondary label={tr('PLAY AGAIN')} onPress={() => router.replace((room.customGameId ? '/shows/community' : `/shows/${enc(room.gameId)}`) as never)} /> : null}
         </>
       ) : null}
     </>
@@ -259,14 +260,14 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
   const controls = (
     <>
       {room.status === 'lobby' ? (
-        host ? <Button label="START" busy={act.isPending} onPress={() => post({ type: 'start' })} />
+        host ? <Button label={tr('START')} busy={act.isPending} onPress={() => post({ type: 'start' })} />
           : <Muted>{nightId ? 'The game starts by itself.' : 'Waiting for the host to start.'}</Muted>
       ) : null}
       {room.status === 'playing' ? (
         <>
           {room.you?.help ? <Card title={room.you.help} /> : null}
-          {!room.you ? <Muted>You are watching this one.</Muted>
-            : room.you.moved ? <Muted>Move sent. Waiting for the others.</Muted>
+          {!room.you ? <Muted>{tr('You are watching this one.')}</Muted>
+            : room.you.moved ? <Muted>{tr('Move sent. Waiting for the others.')}</Muted>
               : !room.you.yourTurn || (room.alive && !room.alive.includes(me)) ? (
                 <Muted>{room.alive && !room.alive.includes(me) ? 'You are out. Stay and watch.' : `Waiting for ${room.actors?.map(name).join(', ')}.`}</Muted>
               ) : <Moves key={`${room.roundId}:${step}`} room={room} me={me} busy={act.isPending} send={data => post({ type: 'move', data })} />}
@@ -276,23 +277,23 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
                 : Object.entries<string>(room.you.private.seen ?? {}).map(([id, r]) => `${name(id)}: ${r === 'infiltrator' ? 'infiltrator' : 'not an infiltrator'}`).join('\n')} />
           ) : null}
           {room.gameId === 'invisible_hand' && room.you ? (
-            <Muted>Your goods: {Object.entries(room.you.private.hand ?? {}).map(([g, n]) => `${n} ${g}`).join(', ')} · favourite: {room.you.private.favourite} · prices: {Object.entries(room.public?.prices ?? {}).map(([g, v]) => `${g} ${v}`).join(', ')}</Muted>
+            <Muted>{tr('Your goods:')} {Object.entries(room.you.private.hand ?? {}).map(([g, n]) => `${n} ${g}`).join(', ')} {tr('· favourite:')} {room.you.private.favourite} {tr('· prices:')} {Object.entries(room.public?.prices ?? {}).map(([g, v]) => `${g} ${v}`).join(', ')}</Muted>
           ) : null}
           {hostControls ? (
             <>
-              <Heading>Host</Heading>
+              <Heading>{tr('Host')}</Heading>
               {hostControls.callHelp ? <Muted>{hostControls.callHelp}</Muted> : null}
               {hostControls.canCall && callable.length ? (
                 <Wrap>{callable.map(v => <Chip key={v} label={label(v)} disabled={act.isPending} onPress={() => post({ type: 'call', data: { value: v } })} />)}</Wrap>
               ) : null}
-              {hostControls.canEndPhase !== false ? <Button secondary label="END THIS PHASE NOW" disabled={act.isPending} onPress={() => post({ type: 'advance' })} /> : null}
+              {hostControls.canEndPhase !== false ? <Button secondary label={tr('END THIS PHASE NOW')} disabled={act.isPending} onPress={() => post({ type: 'advance' })} /> : null}
             </>
           ) : null}
         </>
       ) : null}
       {room.status !== 'finished' && !inRoom ? (
-        watching ? <Muted>You are watching.</Muted> : (
-          <Button secondary label="JOIN THIS ROOM" busy={act.isPending}
+        watching ? <Muted>{tr('You are watching.')}</Muted> : (
+          <Button secondary label={tr('JOIN THIS ROOM')} busy={act.isPending}
             onPress={() => act.mutate(async () => {
               const next = await api<Room>(`/game-shows/rooms/${enc(code)}/join`, { body: {} });
               client.setQueryData(key, next);
@@ -313,7 +314,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
             {inRoom && room.status !== 'finished' ? <Invite roomId={room.roomId} code={room.code} /> : null}
             {inRoom && room.status !== 'finished' ? <Handoff what={() => ({ roomId: room.roomId })} note="You keep your seat and score, and this phone stays your private screen." /> : null}
             {inRoom && room.status !== 'finished' ? (
-              <Button secondary label="LEAVE ROOM" disabled={act.isPending}
+              <Button secondary label={tr('LEAVE ROOM')} disabled={act.isPending}
                 onPress={() => act.mutate(async () => {
                   await api(`/game-shows/rooms/${enc(code)}/action`, { body: { type: 'leave' } });
                   client.removeQueries({ queryKey: key });
@@ -327,11 +328,11 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
         id: 'chat', title: 'Chat', content: (
           <>
             {room.chat.map((m, i) => <Muted key={`${m.at}-${i}`}>{m.name}: {m.text}</Muted>)}
-            {held ? <Muted>Your message is waiting for a moderator.</Muted> : null}
-            {!inRoom ? <Muted>Join the room to chat.</Muted> : room.public?.chat === false ? <Muted>Quiet until morning.</Muted> : (
+            {held ? <Muted>{tr('Your message is waiting for a moderator.')}</Muted> : null}
+            {!inRoom ? <Muted>{tr('Join the room to chat.')}</Muted> : room.public?.chat === false ? <Muted>{tr('Quiet until morning.')}</Muted> : (
               <>
-                <Field value={say} onChangeText={setSay} maxLength={300} placeholder="Say something" />
-                <Button secondary label="SEND MESSAGE" disabled={!say.trim() || act.isPending} onPress={() => chat(say.trim(), () => setSay(''))} />
+                <Field value={say} onChangeText={setSay} maxLength={300} placeholder={tr('Say something')} />
+                <Button secondary label={tr('SEND MESSAGE')} disabled={!say.trim() || act.isPending} onPress={() => chat(say.trim(), () => setSay(''))} />
               </>
             )}
           </>
@@ -341,7 +342,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
         id: 'scores', title: 'Scores', content: (
           <>
             {scores.map((p, i) => <Muted key={p.userId}>{i + 1}. {p.name}{p.userId === me ? ' (you)' : ''} · {p.score}</Muted>)}
-            <Button secondary label="SEASON LEADERBOARD" onPress={() => go(`/shows/leaderboard${game?.crossPlay === 'ranked_by_input' ? `?gameId=${enc(room.gameId)}` : ''}`)} />
+            <Button secondary label={tr('SEASON LEADERBOARD')} onPress={() => go(`/shows/leaderboard${game?.crossPlay === 'ranked_by_input' ? `?gameId=${enc(room.gameId)}` : ''}`)} />
           </>
         ),
       },

@@ -5,6 +5,7 @@ import { Alert, Linking } from 'react-native';
 import { api } from '@/api/http';
 import { Body, Button, Card, Chip, Field, go, Heading, Loading, money, Muted, Problem, Screen, SignedIn, Wrap } from '@/components/ui';
 import { useExperience } from '@/play/betMode';
+import { tr } from '@/i18n/tr';
 
 interface Responsible {
   dailyDepositMinor: number | null; depositedTodayMinor: number; weeklySpendMinor: number | null; spentThisWeekMinor: number; spentTodayMinor: number;
@@ -27,11 +28,11 @@ function Limit({ kind, title, value, used, usedLabel, pending, currency, delay }
   const units = Math.round(Number(text) * 100);
   return (
     <Card title={title} detail={value == null ? 'No limit set' : `${money(value, currency)} · ${usedLabel} ${money(used, currency)}`}>
-      {pending ? <Muted>{pending.value == null ? 'Removal' : `Raise to ${money(pending.value, currency)}`} takes effect {new Date(pending.effectiveAt).toLocaleString()}.</Muted> : null}
-      <Field label="New limit" value={text} onChangeText={setText} keyboardType="decimal-pad" />
-      <Muted>Lowering applies straight away. Raising or removing takes effect after {delay} hours.</Muted>
-      <Button secondary label="SAVE LIMIT" disabled={!(units > 0)} busy={save.isPending} onPress={() => save.mutate(units)} />
-      {value != null ? <Button secondary label="REMOVE LIMIT" onPress={() => save.mutate(null)} /> : null}
+      {pending ? <Muted>{pending.value == null ? 'Removal' : `Raise to ${money(pending.value, currency)}`} {tr('takes effect')} {new Date(pending.effectiveAt).toLocaleString()}.</Muted> : null}
+      <Field label={tr('New limit')} value={text} onChangeText={setText} keyboardType="decimal-pad" />
+      <Muted>{tr('Lowering applies straight away. Raising or removing takes effect after')} {delay} {tr('hours.')}</Muted>
+      <Button secondary label={tr('SAVE LIMIT')} disabled={!(units > 0)} busy={save.isPending} onPress={() => save.mutate(units)} />
+      {value != null ? <Button secondary label={tr('REMOVE LIMIT')} onPress={() => save.mutate(null)} /> : null}
       {save.data ? <Muted>{save.data.applied ? 'Limit applied.' : `Change takes effect ${new Date(save.data.effectiveAt!).toLocaleString()}.`}</Muted> : null}
       <Problem error={save.error} />
     </Card>
@@ -63,22 +64,22 @@ function Panel() {
       {exp.wallet?.kind === 'cash' ? <Card icon="account-balance-wallet" title={exp.labels.walletTitle} detail={money(exp.wallet.balanceMinorUnits, exp.wallet.currency)} /> : null}
       {r ? (
         <>
-          <Heading>Limits</Heading>
-          <Limit kind="dailyDepositMinor" title="Daily deposit limit" value={r.dailyDepositMinor} used={r.depositedTodayMinor} usedLabel="deposited today" pending={r.pending.dailyDepositMinor} currency={currency} delay={r.raiseDelayHours} />
-          <Limit kind="weeklySpendMinor" title="Weekly spend limit" value={r.weeklySpendMinor} used={r.spentThisWeekMinor} usedLabel="spent this week" pending={r.pending.weeklySpendMinor} currency={currency} delay={r.raiseDelayHours} />
-          <Heading>Reality check</Heading>
+          <Heading>{tr('Limits')}</Heading>
+          <Limit kind="dailyDepositMinor" title={tr('Daily deposit limit')} value={r.dailyDepositMinor} used={r.depositedTodayMinor} usedLabel="deposited today" pending={r.pending.dailyDepositMinor} currency={currency} delay={r.raiseDelayHours} />
+          <Limit kind="weeklySpendMinor" title={tr('Weekly spend limit')} value={r.weeklySpendMinor} used={r.spentThisWeekMinor} usedLabel="spent this week" pending={r.pending.weeklySpendMinor} currency={currency} delay={r.raiseDelayHours} />
+          <Heading>{tr('Reality check')}</Heading>
           <Muted>{`Every ${r.realityCheckMinutes} minutes while you play`}</Muted>
           <Wrap>{r.realityChoices.map(m => <Chip key={m} label={`${m} min`} on={m === r.realityCheckMinutes} onPress={() => reality.mutate(m)} />)}</Wrap>
-          <Heading>Take a break</Heading>
-          <Muted>Pauses betting and deposits for the time you choose.</Muted>
+          <Heading>{tr('Take a break')}</Heading>
+          <Muted>{tr('Pauses betting and deposits for the time you choose.')}</Muted>
           <Wrap>{r.breaks.map(p => <Chip key={p} label={BREAK(p)} onPress={() => confirmBreak(p)} />)}</Wrap>
-          {pause.data ? <Body>Break until {new Date(pause.data.endsAt).toLocaleString()}.</Body> : null}
-          <Heading>Self-exclude</Heading>
-          <Muted>Block betting for 6 months or longer. You will be asked to confirm before it starts.</Muted>
-          <Button secondary label="SELF-EXCLUDE" onPress={() => go('/wellbeing')} />
+          {pause.data ? <Body>{tr('Break until')} {new Date(pause.data.endsAt).toLocaleString()}.</Body> : null}
+          <Heading>{tr('Self-exclude')}</Heading>
+          <Muted>{tr('Block betting for 6 months or longer. You will be asked to confirm before it starts.')}</Muted>
+          <Button secondary label={tr('SELF-EXCLUDE')} onPress={() => go('/wellbeing')} />
         </>
       ) : null}
-      <Heading>Support line, 24 hours</Heading>
+      <Heading>{tr('Support line, 24 hours')}</Heading>
       {support.data?.items.map(o => (
         <Card key={o.name} icon="support-agent" title={o.name} detail={o.phone} onPress={() => Linking.openURL(o.url).catch(() => undefined)} />
       ))}
@@ -87,5 +88,5 @@ function Panel() {
 }
 
 export default function ResponsibleScreen() {
-  return <Screen title="Responsible play"><SignedIn why="Sign in to manage your limits."><Panel /></SignedIn></Screen>;
+  return <Screen title={tr('Responsible play')}><SignedIn why={tr('Sign in to manage your limits.')}><Panel /></SignedIn></Screen>;
 }

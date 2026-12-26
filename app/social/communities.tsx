@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '@/api/http';
 import { Card, Field, go, Loading, Problem, Screen, useLeaveIfDisabled, Empty } from '@/components/ui';
 import { enc } from '@/social/api';
+import { tr } from '@/i18n/tr';
 
 export interface Community { id: string; name?: string; description?: string }
 
@@ -13,14 +14,15 @@ export default function CommunitiesScreen() {
   useLeaveIfDisabled(list.error);
 
   return (
-    <Screen title="Communities">
-      <Field value={q} onChangeText={setQ} placeholder="Search by name" />
+    <Screen title={tr('Communities')} list={{
+      data: list.data?.communities ?? [],
+      key: c => c.id,
+      render: c => <Card icon="forum" title={c.name ?? 'Community'} detail={c.description} onPress={() => go(`/social/community/${enc(c.id)}`)} />,
+      empty: list.data ? <Empty>{tr('No communities yet.')}</Empty> : null,
+    }}>
+      <Field value={q} onChangeText={setQ} placeholder={tr('Search by name')} />
       {list.isLoading ? <Loading /> : null}
       <Problem error={list.error} />
-      {list.data && !list.data.communities.length ? <Empty>No communities yet.</Empty> : null}
-      {list.data?.communities.map(c => (
-        <Card key={c.id} icon="forum" title={c.name ?? 'Community'} detail={c.description} onPress={() => go(`/social/community/${enc(c.id)}`)} />
-      ))}
     </Screen>
   );
 }

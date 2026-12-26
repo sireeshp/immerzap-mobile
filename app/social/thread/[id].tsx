@@ -8,6 +8,7 @@ import { useSession } from '@/state/session';
 import { enc, useAct } from '@/social/api';
 import { Chat } from '@/social/Chat';
 import { PeoplePicker } from '@/social/PeoplePicker';
+import { tr } from '@/i18n/tr';
 
 function ThreadActions({ id }: { id: string }) {
   const { user } = useSession();
@@ -25,22 +26,22 @@ function ThreadActions({ id }: { id: string }) {
 
   return (
     <>
-      <Heading>This conversation</Heading>
+      <Heading>{tr('This conversation')}</Heading>
       <Wrap>
-        <Chip label="Add someone" on={adding} onPress={() => setAdding(!adding)} />
-        <Chip label="Mute" onPress={() => act.mutate(() => api(`${path}/mute`, { method: 'POST' }).then(() => setNote('Muted.')))} />
-        <Chip label="Unmute" onPress={() => act.mutate(() => api(`${path}/unmute`, { method: 'POST' }).then(() => setNote('Unmuted.')))} />
+        <Chip label={tr('Add someone')} on={adding} onPress={() => setAdding(!adding)} />
+        <Chip label={tr('Mute')} onPress={() => act.mutate(() => api(`${path}/mute`, { method: 'POST' }).then(() => setNote('Muted.')))} />
+        <Chip label={tr('Unmute')} onPress={() => act.mutate(() => api(`${path}/unmute`, { method: 'POST' }).then(() => setNote('Unmuted.')))} />
       </Wrap>
       {adding ? (
         <>
           <Wrap>{following.data?.items.map(p => <Chip key={p.userId} label={p.displayName ?? 'Fan'} onPress={() => add(p.userId)} />)}</Wrap>
-          <PeoplePicker label="Or find someone" onPick={p => add(p.userId)} />
+          <PeoplePicker label={tr('Or find someone')} onPick={p => add(p.userId)} />
         </>
       ) : null}
       {note ? <Muted>{note}</Muted> : null}
       <Problem error={act.error} />
       {/* By user id: the server's `members/me` route is never reached. */}
-      <Button secondary label="LEAVE CONVERSATION" busy={act.isPending}
+      <Button secondary label={tr('LEAVE CONVERSATION')} busy={act.isPending}
         onPress={() => act.mutate(() => api(`${path}/members/${enc(user!.userId)}`, { method: 'DELETE' }).then(leave))} />
     </>
   );
@@ -50,7 +51,7 @@ export default function ThreadScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   return (
     <Screen title={name || 'Messages'}>
-      <SignedIn why="Sign in to read your messages.">
+      <SignedIn why={tr('Sign in to read your messages.')}>
         <Chat path={`/dms/${enc(id)}/messages`} />
         <ThreadActions id={id} />
       </SignedIn>

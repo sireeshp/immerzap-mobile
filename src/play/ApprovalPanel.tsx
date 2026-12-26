@@ -7,6 +7,7 @@ import { openStream } from '@/api/sse';
 import { Loading, Muted, Problem } from '@/components/ui';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { cancelApproval, readApproval, startApproval, useCountdown, type Approval, type Quote } from './quote';
+import { tr } from '@/i18n/tr';
 
 const FINAL: Approval['status'][] = ['approved', 'declined', 'expired', 'cancelled'];
 
@@ -56,7 +57,7 @@ export function ApprovalPanel({ quote, onApproved, onBack }: { quote: Quote; onA
       {approval && !ended ? (
         <>
           <Muted>{approval.description ?? 'Open Immerzap on your phone, signed in to the same account, and scan this code.'}</Muted>
-          {qr ? <Image source={{ uri: qr }} style={styles.qr} accessibilityLabel="Code to scan with your phone" /> : null}
+          {qr ? <Image source={{ uri: qr }} style={styles.qr} accessibilityLabel={tr('Code to scan with your phone')} /> : null}
           <Text style={styles.state}>
             {lost ? 'Connection lost. Trying again…' : status === 'scanned' ? 'Scanned. Approve on your phone.' : status === 'processing' ? 'Approving…' : `Waiting for your phone · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}
           </Text>

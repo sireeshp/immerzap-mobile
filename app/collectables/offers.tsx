@@ -4,9 +4,10 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { useDigitalCheckout } from '@/api/access';
 import { api } from '@/api/http';
-import { Button, Card, Heading, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled } from '@/components/ui';
+import { Button, Card, Heading, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Windowed } from '@/components/ui';
 import { confirm, openPayment } from '@/shop/api';
 import { enc, when } from '@/social/api';
+import { tr } from '@/i18n/tr';
 
 interface Offer { id: string; nft_id: string; title?: string; amount_minor: number; currency: string; status: string; pay_by?: string | null }
 
@@ -31,34 +32,34 @@ function Offers() {
     <>
       {offers.isLoading ? <Loading /> : null}
       <Problem error={offers.error ?? act.error} />
-      <Heading>On your collectables</Heading>
-      {offers.data && !offers.data.received.length ? <Muted>No offers yet.</Muted> : null}
-      {offers.data?.received.map(o => (
+      <Heading>{tr('On your collectables')}</Heading>
+      {offers.data && !offers.data.received.length ? <Muted>{tr('No offers yet.')}</Muted> : null}
+      <Windowed gap={12} items={offers.data?.received ?? []} noun="offers" render={o => (
         <Card key={o.id} title={o.title || 'Collectable'} detail={`${money(o.amount_minor, o.currency)} · ${o.status}`}>
           {o.status === 'pending' ? (
             <>
-              <Button label="ACCEPT" busy={act.isPending} onPress={() => confirm('Accept this offer?', 'The buyer has 48 hours to pay.', () => answer(o, 'accept'))} />
-              <Button secondary label="DECLINE" busy={act.isPending} onPress={() => answer(o, 'decline')} />
+              <Button label={tr('ACCEPT')} busy={act.isPending} onPress={() => confirm('Accept this offer?', 'The buyer has 48 hours to pay.', () => answer(o, 'accept'))} />
+              <Button secondary label={tr('DECLINE')} busy={act.isPending} onPress={() => answer(o, 'decline')} />
             </>
           ) : null}
         </Card>
-      ))}
-      <Heading>Yours</Heading>
-      {offers.data && !offers.data.made.length ? <Muted>You have not made an offer.</Muted> : null}
-      {offers.data?.made.map(o => (
+      )} />
+      <Heading>{tr('Yours')}</Heading>
+      {offers.data && !offers.data.made.length ? <Muted>{tr('You have not made an offer.')}</Muted> : null}
+      <Windowed gap={12} items={offers.data?.made ?? []} noun="offers" render={o => (
         <Card key={o.id} title={o.title || 'Collectable'} detail={[money(o.amount_minor, o.currency), o.status, o.status === 'accepted' && o.pay_by && `pay by ${when(o.pay_by)}`].filter(Boolean).join(' · ')}>
-          {o.status === 'accepted' ? (paid ? <Button label="PAY NOW" busy={act.isPending} onPress={() => pay(o)} /> : <Muted>Payment is not available in the app.</Muted>) : null}
-          {o.status === 'pending' ? <Button secondary label="WITHDRAW" busy={act.isPending} onPress={() => act.mutate(() => api(`/nft/offers/${enc(o.id)}`, { method: 'DELETE' }))} /> : null}
+          {o.status === 'accepted' ? (paid ? <Button label={tr('PAY NOW')} busy={act.isPending} onPress={() => pay(o)} /> : <Muted>{tr('Payment is not available in the app.')}</Muted>) : null}
+          {o.status === 'pending' ? <Button secondary label={tr('WITHDRAW')} busy={act.isPending} onPress={() => act.mutate(() => api(`/nft/offers/${enc(o.id)}`, { method: 'DELETE' }))} /> : null}
         </Card>
-      ))}
+      )} />
     </>
   );
 }
 
 export default function OffersScreen() {
   return (
-    <Screen title="Offers">
-      <SignedIn why="Sign in to see your offers."><Offers /></SignedIn>
+    <Screen title={tr('Offers')}>
+      <SignedIn why={tr('Sign in to see your offers.')}><Offers /></SignedIn>
     </Screen>
   );
 }

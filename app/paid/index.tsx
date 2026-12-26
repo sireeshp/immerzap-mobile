@@ -6,6 +6,7 @@ import { Card, go, Heading, Loading, money, Muted, Problem, Screen, useLeaveIfDi
 import { useSession } from '@/state/session';
 import { enc } from '@/social/api';
 import type { Question } from '@/play/Questions';
+import { tr } from '@/i18n/tr';
 
 export interface PaidGame {
   gameId: string; title: string; matchId?: string | null; questions: Question[];
@@ -30,17 +31,17 @@ export default function PaidGamesScreen() {
   useLeaveIfDisabled(games.error);
 
   return (
-    <Screen title="Paid games">
+    <Screen title={tr('Paid games')}>
       <AccessNotice feature="paid_games" />
       {show ? (
         <>
           {games.isLoading ? <Loading /> : null}
           <Problem error={games.error} />
-          {games.data && !games.data.items.length ? <Muted>No games open right now.</Muted> : null}
+          {games.data && !games.data.items.length ? <Muted>{tr('No games open right now.')}</Muted> : null}
           {games.data?.items.map(g => <Card key={g.gameId} title={g.title} detail={line(g)} onPress={() => open(g)} />)}
         </>
       ) : null}
-      {mine.data?.items.length ? <Heading>My entries</Heading> : null}
+      {mine.data?.items.length ? <Heading>{tr('My entries')}</Heading> : null}
       <Problem error={mine.error} />
       {mine.data?.items.map(g => (
         <Card key={g.gameId} title={g.title} onPress={() => open(g)}

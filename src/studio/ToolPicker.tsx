@@ -6,6 +6,7 @@ import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { Pill } from './Fields';
 import { Sheet } from './Sheet';
 import { CATEGORIES, findTools, type Category, type Tool } from './tools';
+import { tr } from '@/i18n/tr';
 
 export function ToolPicker({ tools, chosen, onPick, onClose }: {
   tools: Tool[]; chosen?: string; onPick: (id?: string) => void; onClose: () => void;
@@ -26,11 +27,11 @@ export function ToolPicker({ tools, chosen, onPick, onClose }: {
   );
   return (
     <Sheet
-      title="Tools" onClose={onClose}
+      title={tr('Tools')} onClose={onClose}
       header={(
         <View style={{ gap: spacing.s }}>
           <TextInput
-            accessibilityLabel="Search tools" style={styles.search} value={search} onChangeText={setSearch}
+            accessibilityLabel={tr('Search tools')} style={styles.search} value={search} onChangeText={setSearch}
             placeholder={`Search ${count} tools`} placeholderTextColor={colors.textDim}
           />
           <View style={styles.tabs}>
@@ -41,7 +42,7 @@ export function ToolPicker({ tools, chosen, onPick, onClose }: {
     >
       {category === 'all' && !search ? row('auto', 'Auto', 'Picks a tool from what you type', !chosen) : null}
       {found.map(t => row(t.id, t.title, t.description, chosen === t.id, t.id, t.credits_cost))}
-      {found.length ? null : <Text style={styles.detail}>No tool matches that.</Text>}
+      {found.length ? null : <Text style={styles.detail}>{tr('No tool matches that.')}</Text>}
     </Sheet>
   );
 }

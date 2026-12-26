@@ -8,6 +8,7 @@ import { useSession } from '@/state/session';
 import { enc, useAct } from '@/social/api';
 import { Chat } from '@/social/Chat';
 import type { Community } from '../communities';
+import { tr } from '@/i18n/tr';
 
 export default function CommunityScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -29,8 +30,8 @@ export default function CommunityScreen() {
     <Screen title={community.data?.name ?? 'Community'}>
       <Problem error={community.error ?? act.error} />
       {community.data?.description ? <Muted>{community.data.description}</Muted> : null}
-      <Button label="JOIN" busy={act.isPending} onPress={() => membership('join')} />
-      <Button secondary label="LEAVE" busy={act.isPending} onPress={() => membership('leave')} />
+      <Button label={tr('JOIN')} busy={act.isPending} onPress={() => membership('join')} />
+      <Button secondary label={tr('LEAVE')} busy={act.isPending} onPress={() => membership('leave')} />
       {done ? <Muted>{done}</Muted> : null}
       <Heading>{list.length > 1 ? 'Channels' : 'Channel'}</Heading>
       {list.length > 1 ? <Wrap>{list.map(c => <Chip key={c.id} label={c.name} on={c.id === channel} onPress={() => setPicked(c.id)} />)}</Wrap> : null}

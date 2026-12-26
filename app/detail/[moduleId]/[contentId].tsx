@@ -71,6 +71,7 @@ import type {
   QualityTrack,
   RoomInfo,
 } from '@/types/content';
+import { tr } from '@/i18n/tr';
 
 export default function DetailScreen() {
   const { moduleId, contentId, play } = useLocalSearchParams<{
@@ -135,7 +136,7 @@ function TopBar({ item }: { item?: ContentItem }) {
     <View style={styles.topBar}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Close"
+        accessibilityLabel={tr('Close')}
         style={styles.iconButton}
         onPress={() => {
           Haptics.selectionAsync().catch(() => undefined);
@@ -147,7 +148,7 @@ function TopBar({ item }: { item?: ContentItem }) {
       <View style={{ flex: 1 }} />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Share"
+        accessibilityLabel={tr('Share')}
         style={styles.iconButton}
         onPress={onShare}
       >
@@ -429,7 +430,7 @@ function DetailBody({
               size="md"
             />
           )}
-          {info.canEnableAR && <Badge label="AR" color={colors.ar} size="md" />}
+          {info.canEnableAR && <Badge label={tr('AR')} color={colors.ar} size="md" />}
           {info.is360 && <Badge label="360°" color={colors.immersive} variant="soft" size="md" />}
           {!!duration && !info.isLive && <Text style={styles.metaPill}>{duration}</Text>}
           {!!info.contentRating && <Text style={styles.metaPill}>{info.contentRating}</Text>}
@@ -437,7 +438,7 @@ function DetailBody({
             <Text style={styles.metaPill}>{info.language.toUpperCase()}</Text>
           )}
           {info.viewCount != null && (
-            <Text style={styles.metaPill}>{fmtViews(info.viewCount)} VIEWS</Text>
+            <Text style={styles.metaPill}>{fmtViews(info.viewCount)} {tr('VIEWS')}</Text>
           )}
         </View>
 
@@ -536,7 +537,7 @@ function DetailBody({
         showsVerticalScrollIndicator={false}
       >
         {timeUp ? (
-          <Text style={styles.description}>Today’s watch time is used up. It resets tomorrow, or a parent can change it under Safer play.</Text>
+          <Text style={styles.description}>{tr('Today’s watch time is used up. It resets tomorrow, or a parent can change it under Safer play.')}</Text>
         ) : playing ? (
           <View>
           {adState.kind === 'content' && paused && data.pauseAd
@@ -667,7 +668,7 @@ function PosterHero({
         )}
         {canEnableAR && (
           <View style={styles.posterBadge}>
-            <Text style={[styles.posterBadgeText, { color: colors.ar }]}>AR READY</Text>
+            <Text style={[styles.posterBadgeText, { color: colors.ar }]}>{tr('AR READY')}</Text>
           </View>
         )}
       </View>
@@ -728,7 +729,7 @@ function ActionRow({
         {!locked && !!info.primaryUrl && gate('watch_rooms') && (
           <ActionChip
             icon="group"
-            label="TOGETHER"
+            label={tr('TOGETHER')}
             sublabel="with friends"
             onPress={() => {
               if (!requireSignIn(signedIn)) return;
@@ -739,18 +740,18 @@ function ActionRow({
         {info.canEnableAR && (
           <ActionChip
             icon="view-in-ar"
-            label="AR"
+            label={tr('AR')}
             onPress={onPlay}
             sublabel={'200" screen'}
           />
         )}
         {(info.is360 || info.is180) && !info.canEnableAR && (
-          <ActionChip icon="vrpano" label="VR" onPress={onPlay} sublabel="cardboard" />
+          <ActionChip icon="vrpano" label={tr('VR')} onPress={onPlay} sublabel="cardboard" />
         )}
         {!!commerce?.purchaseUrl && gate('shop') && (
           <ActionChip
             icon="shopping-cart"
-            label="BUY"
+            label={tr('BUY')}
             sublabel={
               commerce.inStock === false
                 ? 'out of stock'
@@ -813,7 +814,7 @@ function QualityPicker({
 }) {
   return (
     <View style={styles.pickerRow}>
-      <Text style={styles.pickerLabel}>QUALITY</Text>
+      <Text style={styles.pickerLabel}>{tr('QUALITY')}</Text>
       {tracks.map((t, i) => (
         <Pressable
           key={`${t.label}-${i}`}
@@ -842,12 +843,12 @@ function AdBanner({ slot, at, onSkip }: { slot?: AdVideoSlot; at: number; onSkip
     <View style={styles.adBanner}>
       <MaterialIcons name="info-outline" size={14} color={colors.textInverse} />
       <Text style={styles.adBannerText}>
-        AD · {c?.advertiserName ?? 'Sponsor'}
+        {tr('AD ·')} {c?.advertiserName ?? 'Sponsor'}
         {slot.skippable && wait ? `  ·  skip in ${wait}s` : ''}
       </Text>
       {slot.skippable && !wait ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Skip advert" onPress={onSkip} hitSlop={12} style={styles.skip}>
-          <Text style={styles.adBannerText}>SKIP AD ›</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Skip advert')} onPress={onSkip} hitSlop={12} style={styles.skip}>
+          <Text style={styles.adBannerText}>{tr('SKIP AD ›')}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -863,7 +864,7 @@ function BrandExperiencesStrip({
 }) {
   return (
     <View style={styles.brandStrip}>
-      <Text style={styles.sectionEyebrow}>BRAND EXPERIENCES</Text>
+      <Text style={styles.sectionEyebrow}>{tr('BRAND EXPERIENCES')}</Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -915,7 +916,7 @@ function LiveChatCta({ chat, contentId }: { chat: LiveChatPayload; contentId?: s
     >
       <MaterialIcons name="chat" size={20} color={colors.live} />
       <View style={{ flex: 1 }}>
-        <Text style={styles.liveCtaTitle}>JOIN LIVE CHAT</Text>
+        <Text style={styles.liveCtaTitle}>{tr('JOIN LIVE CHAT')}</Text>
         <Text style={styles.liveCtaSub}>
           {chat.currentViewers ? `${chat.currentViewers} watching` : 'Join the conversation'}
         </Text>
@@ -940,7 +941,7 @@ function RoomCta({ room, contentId }: { room: RoomInfo; contentId?: string }) {
     >
       <MaterialIcons name="meeting-room" size={20} color={colors.brand} />
       <View style={{ flex: 1 }}>
-        <Text style={styles.liveCtaTitle}>WATCH TOGETHER</Text>
+        <Text style={styles.liveCtaTitle}>{tr('WATCH TOGETHER')}</Text>
         <Text style={styles.liveCtaSub}>
           {room.currentParticipants ?? 0}
           {room.maxParticipants ? ` / ${room.maxParticipants}` : ''}
@@ -974,7 +975,7 @@ function UpsellCard({
         highlighted && { borderColor: colors.brandHi, shadowColor: colors.brand },
       ]}
     >
-      <Text style={styles.upsellEyebrow}>PREMIUM</Text>
+      <Text style={styles.upsellEyebrow}>{tr('PREMIUM')}</Text>
       <Text style={styles.upsellTitle}>{upsell.title}</Text>
       {!!priceLabel && (
         <Text style={[styles.upsellTitle, { color: colors.brand, fontSize: sizes.l }]}>

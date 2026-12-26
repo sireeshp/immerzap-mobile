@@ -5,6 +5,7 @@ import { Modal, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View 
 import { WebView as RNWebView } from 'react-native-webview';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 // react-native-webview 14 types don't resolve against RN 0.88 JSX typings yet.
 const WebView = RNWebView as unknown as React.ComponentType<React.ComponentProps<typeof RNWebView>>;
@@ -25,7 +26,7 @@ export function CallSheet({ url, onClose }: { url: string | null; onClose: () =>
     <Modal visible={!!url} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.root}>
         <Pressable style={styles.close} onPress={onClose} accessibilityRole="button">
-          <Text style={styles.closeText}>CLOSE CALL</Text>
+          <Text style={styles.closeText}>{tr('CLOSE CALL')}</Text>
         </Pressable>
         <View style={{ flex: 1 }}>
           {!!url && ready && (

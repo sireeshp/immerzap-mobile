@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '@/api/http';
 import { Button, Empty, Field, Heading, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
+import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 interface Capsule {
   capsuleId: string; status: 'sealed' | 'unlocked' | 'missed' | string; text: string; held?: boolean; public?: boolean; daysSealed?: number; badge?: string | null;
@@ -20,9 +22,9 @@ function CapsuleCard({ c }: { c: Capsule }) {
     <View style={[styles.card, open && { borderColor: '#31C48D' }]}>
       <Text style={styles.small}>{open ? `OPENED · sealed ${c.daysSealed ?? 0} days${c.badge ? ' · Prophet' : ''}` : c.status === 'missed' ? 'MISSED' : 'SEALED'}{c.held ? ' · in review' : ''}</Text>
       <Text style={styles.t}>{c.status === 'sealed' && c.author?.displayName !== 'You' ? 'A sealed take' : c.text}</Text>
-      <Text style={styles.small}>Opens when: {goal(c.unlocksOn)}{c.unlocksOn.deadline ? ` · by ${c.unlocksOn.deadline}` : ''}</Text>
-      {c.progress && c.progress.target ? <Text style={styles.small}>Progress {c.progress.current ?? 0} of {c.progress.target}</Text> : null}
-      {c.author?.displayName && c.author.displayName !== 'You' ? <Text style={styles.small}>by {c.author.displayName}</Text> : null}
+      <Text style={styles.small}>{tr('Opens when:')} {goal(c.unlocksOn)}{c.unlocksOn.deadline ? ` · by ${c.unlocksOn.deadline}` : ''}</Text>
+      {c.progress && c.progress.target ? <Text style={styles.small}>{tr('Progress')} {c.progress.current ?? 0} {tr('of')} {c.progress.target}</Text> : null}
+      {c.author?.displayName && c.author.displayName !== 'You' ? <Text style={styles.small}>{tr('by')} {c.author.displayName}</Text> : null}
     </View>
   );
 }
@@ -41,14 +43,14 @@ function Seal({ done }: { done: () => void }) {
   const ok = text.trim().length > 0 && subject.trim().length > 0 && Number(threshold) > 0;
   return (
     <View style={styles.card}>
-      <Field label="Your take" value={text} onChangeText={setText} multiline maxLength={5000} />
-      <Field label="Player or team" value={subject} onChangeText={setSubject} maxLength={80} />
+      <Field label={tr('Your take')} value={text} onChangeText={setText} multiline maxLength={5000} />
+      <Field label={tr('Player or team')} value={subject} onChangeText={setSubject} maxLength={80} />
       <View style={styles.chips}>{STATS.map(([id, label]) => <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: stat === id }} style={[styles.chip, stat === id && styles.on]} onPress={() => setStat(id)}><Text style={styles.t}>{label}</Text></Pressable>)}</View>
-      <Field label="How many" value={threshold} onChangeText={setThreshold} keyboardType="number-pad" maxLength={6} />
-      <Field label="Season (optional, like 2026)" value={season} onChangeText={setSeason} maxLength={12} />
-      <Pressable accessibilityRole="switch" accessibilityState={{ checked: isPublic }} onPress={() => setPublic(v => !v)}><Text style={styles.t}>{isPublic ? '☑' : '☐'} Show it publicly once it comes true</Text></Pressable>
+      <Field label={tr('How many')} value={threshold} onChangeText={setThreshold} keyboardType="number-pad" maxLength={6} />
+      <Field label={tr('Season (optional, like 2026)')} value={season} onChangeText={setSeason} maxLength={12} />
+      <Pressable accessibilityRole="switch" accessibilityState={{ checked: isPublic }} onPress={() => setPublic(v => !v)}><Text style={styles.t}>{isPublic ? '☑' : '☐'} {tr('Show it publicly once it comes true')}</Text></Pressable>
       <Problem error={seal.error} />
-      <Button label="SEAL IT" disabled={!ok} busy={seal.isPending} onPress={() => seal.mutate()} />
+      <Button label={tr('SEAL IT')} disabled={!ok} busy={seal.isPending} onPress={() => seal.mutate()} />
     </View>
   );
 }
@@ -62,21 +64,27 @@ function Body() {
     queryFn: ({ pageParam }) => api<{ items: Capsule[]; nextCursor?: string | null }>(`/capsules/public${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ''}`) });
   const items = tab === 'mine' ? (mine.data?.items ?? []) : (pub.data?.pages.flatMap(p => p.items) ?? []);
   return (
-    <>
+    <Screen title={tr('Time capsules')} wide={720} list={{
+      data: items,
+      key: c => c.capsuleId,
+      render: c => <CapsuleCard c={c} />,
+      onEnd: () => { if (tab === 'public' && pub.hasNextPage && !pub.isFetchingNextPage) pub.fetchNextPage(); },
+      empty: (tab === 'mine' ? mine.data : pub.data) ? <Empty>{tab === 'mine' ? 'No capsules yet. Seal a take and see if you were right.' : 'Nothing has come true yet.'}</Empty> : null,
+      footer: tab === 'public' && pub.hasNextPage ? <Button secondary label={tr('MORE')} busy={pub.isFetchingNextPage} onPress={() => pub.fetchNextPage()} /> : null,
+    }}>
       <Muted>{mine.data?.note ?? 'Time Capsules are for fun and bragging rights. Nothing here has a cash value.'}</Muted>
       <View style={styles.chips}>{(['mine', 'public'] as const).map(t => <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={[styles.chip, tab === t && styles.on]} onPress={() => setTab(t)}><Text style={styles.t}>{t === 'mine' ? 'My capsules' : 'Came true'}</Text></Pressable>)}</View>
-      {tab === 'mine' ? (form ? <Seal done={() => { setForm(false); client.invalidateQueries({ queryKey: ['capsules'] }); }} /> : <Button label="SEAL A NEW TAKE" onPress={() => setForm(true)} />) : null}
+      {tab === 'mine' ? (form ? <Seal done={() => { setForm(false); client.invalidateQueries({ queryKey: ['capsules'] }); }} /> : <Button label={tr('SEAL A NEW TAKE')} onPress={() => setForm(true)} />) : null}
       {(tab === 'mine' ? mine.isLoading : pub.isLoading) ? <Loading /> : null}
       <Problem error={mine.error ?? pub.error} />
-      {items.map(c => <CapsuleCard key={c.capsuleId} c={c} />)}
-      {!items.length && (tab === 'mine' ? mine.data : pub.data) ? <Empty>{tab === 'mine' ? 'No capsules yet. Seal a take and see if you were right.' : 'Nothing has come true yet.'}</Empty> : null}
-      {tab === 'public' && pub.hasNextPage ? <Button secondary label="MORE" busy={pub.isFetchingNextPage} onPress={() => pub.fetchNextPage()} /> : null}
-    </>
+    </Screen>
   );
 }
 
 export default function Capsules() {
-  return <Screen title="Time capsules" wide={720}><SignedIn why="Sign in to seal a take."><Body /></SignedIn></Screen>;
+  const { signedIn, ready } = useSession();
+  if (ready && signedIn) return <Body />;
+  return <Screen title={tr('Time capsules')} wide={720}><SignedIn why={tr('Sign in to seal a take.')}><></></SignedIn></Screen>;
 }
 
 const styles = StyleSheet.create({

@@ -8,6 +8,7 @@ import { useScrollLock } from '@/components/layout';
 import { Body, Chip, Muted, Wrap } from '@/components/ui';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
 import { aimAt, dragView, pointInView, swipeShot, VIEW_PITCH, VIEW_YAW, wrapYaw } from './gesture';
+import { tr } from '@/i18n/tr';
 
 export interface Look { yaw: number; pitch: number }
 
@@ -80,8 +81,8 @@ export function DragAim({ busy, onThrow }: { busy: boolean; onThrow: (aim: { x: 
   });
   return (
     <>
-      <Muted>Drag to aim, let go to throw.</Muted>
-      <View {...pan} accessible accessibilityLabel="Dartboard" style={styles.board} onLayout={e => setSize(e.nativeEvent.layout.width || 1)}>
+      <Muted>{tr('Drag to aim, let go to throw.')}</Muted>
+      <View {...pan} accessible accessibilityLabel={tr('Dartboard')} style={styles.board} onLayout={e => setSize(e.nativeEvent.layout.width || 1)}>
         <View pointerEvents="none" style={styles.ring} />
         <View pointerEvents="none" style={styles.bull} />
         {sight ? <View pointerEvents="none" style={[styles.dot, { left: `${(sight.x + 100) / 2}%`, top: `${(100 - sight.y) / 2}%` }]} /> : null}
@@ -160,8 +161,8 @@ export function LookAround({ label, view, onView, onPick, light, picked }: {
         <View pointerEvents="none" style={styles.centre} />
       </View>
       {light !== undefined && !seen(light) ? <Body>{wrapYaw(light - view.yaw) < 0 ? '← A light to your left' : 'A light to your right →'}</Body> : null}
-      <Wrap><Chip label="Move the phone to look" on={motion} onPress={() => setMotion(!motion)} /></Wrap>
-      {missing ? <Muted>This phone cannot sense its direction. Drag the view instead.</Muted> : null}
+      <Wrap><Chip label={tr('Move the phone to look')} on={motion} onPress={() => setMotion(!motion)} /></Wrap>
+      {missing ? <Muted>{tr('This phone cannot sense its direction. Drag the view instead.')}</Muted> : null}
     </>
   );
 }

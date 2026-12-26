@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/http';
 import { Card, go, Heading, Loading, Problem, Screen } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 
 export interface Input {
   id: string; type: string; label: string; required?: boolean; placeholder?: string;
@@ -17,15 +18,15 @@ export const useEngines = () =>
 export default function ArenaScreen() {
   const engines = useEngines();
   return (
-    <Screen title="Arena">
-      <Card icon="account-tree" title="Tournaments" detail="Knockout brackets run by the community" onPress={() => go('/arena/tournaments')} />
-      <Card icon="today" title="Daily games" detail="Votes, streaks and daily tasks" onPress={() => go('/arena/daily')} />
-      <Heading>Contests</Heading>
+    <Screen title={tr('Arena')} list={{
+      data: engines.data?.items ?? [], key: e => e.engineId,
+      render: e => <Card title={e.title} detail={e.description} onPress={() => go(`/arena/${encodeURIComponent(e.engineType)}/${encodeURIComponent(e.engineId)}`)} />,
+    }}>
+      <Card icon="account-tree" title={tr('Tournaments')} detail={tr('Knockout brackets run by the community')} onPress={() => go('/arena/tournaments')} />
+      <Card icon="today" title={tr('Daily games')} detail={tr('Votes, streaks and daily tasks')} onPress={() => go('/arena/daily')} />
+      <Heading>{tr('Contests')}</Heading>
       {engines.isLoading ? <Loading /> : null}
       <Problem error={engines.error} />
-      {engines.data?.items.map(e => (
-        <Card key={e.engineId} title={e.title} detail={e.description} onPress={() => go(`/arena/${encodeURIComponent(e.engineType)}/${encodeURIComponent(e.engineId)}`)} />
-      ))}
     </Screen>
   );
 }

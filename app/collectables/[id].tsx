@@ -10,6 +10,7 @@ import { confirm, openPayment } from '@/shop/api';
 import { PeoplePicker, personName, type Person } from '@/social/PeoplePicker';
 import { useSession } from '@/state/session';
 import type { Nft } from '.';
+import { tr } from '@/i18n/tr';
 
 export default function CollectableScreen() {
   const raw = useLocalSearchParams<{ id: string }>().id;
@@ -53,22 +54,22 @@ export default function CollectableScreen() {
           {n.image_url ? <Image source={n.image_url} style={{ height: 320 }} contentFit="contain" /> : null}
           {listed && n.price_minor ? <Body>{`Listed at ${money(n.price_minor, n.currency)}`}</Body> : null}
           {auction && n.current_bid_minor ? <Body>{`Highest bid ${money(n.current_bid_minor, n.currency)}`}</Body> : null}
-          {!owned ? (!paid ? <Muted>Not sold in the app.</Muted> : (
-            <SignedIn why="Sign in to buy this.">
-              {listed && !auction ? <Button label="BUY" busy={buy.isPending} onPress={() => buy.mutate()} /> : null}
+          {!owned ? (!paid ? <Muted>{tr('Not sold in the app.')}</Muted> : (
+            <SignedIn why={tr('Sign in to buy this.')}>
+              {listed && !auction ? <Button label={tr('BUY')} busy={buy.isPending} onPress={() => buy.mutate()} /> : null}
               <Field label={auction ? 'Your bid (USD)' : 'Your offer (USD)'} value={amount} onChangeText={v => { setAmount(v); put.reset(); }} keyboardType="decimal-pad" />
               <Button secondary={!auction} label={auction ? 'PLACE BID' : 'MAKE OFFER'} disabled={!(offered > 0)} busy={put.isPending} onPress={() => put.mutate(auction ? 'bid' : 'offer')} />
-              {put.isSuccess ? <Muted>Sent.</Muted> : null}
+              {put.isSuccess ? <Muted>{tr('Sent.')}</Muted> : null}
             </SignedIn>
           )) : listed ? (
-            <Button secondary label="REMOVE LISTING" busy={act.isPending} onPress={() => act.mutate({ path: `/nft/listings/${id}`, method: 'DELETE' })} />
+            <Button secondary label={tr('REMOVE LISTING')} busy={act.isPending} onPress={() => act.mutate({ path: `/nft/listings/${id}`, method: 'DELETE' })} />
           ) : (
             <>
-              <Heading>Sell</Heading>
-              <Field label="Price (USD)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
-              <Button label="LIST FOR SALE" disabled={!(minor > 0)} busy={act.isPending} onPress={() => act.mutate({ path: `/nft/${id}/list`, body: { price_minor_units: minor, currency: 'USD' } })} />
-              <Heading>Send</Heading>
-              <PeoplePicker label="Who is it for?" picked={to ? [to.userId] : []} onPick={p => setTo(to?.userId === p.userId ? undefined : p)} />
+              <Heading>{tr('Sell')}</Heading>
+              <Field label={tr('Price (USD)')} value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
+              <Button label={tr('LIST FOR SALE')} disabled={!(minor > 0)} busy={act.isPending} onPress={() => act.mutate({ path: `/nft/${id}/list`, body: { price_minor_units: minor, currency: 'USD' } })} />
+              <Heading>{tr('Send')}</Heading>
+              <PeoplePicker label={tr('Who is it for?')} picked={to ? [to.userId] : []} onPick={p => setTo(to?.userId === p.userId ? undefined : p)} />
               <Button
                 secondary label={to ? `SEND TO ${personName(to).toUpperCase()}` : 'SEND'} disabled={!to} busy={act.isPending}
                 onPress={() => to && confirm('Send this collectable?', `It goes to ${personName(to)}${to.handle ? ` (@${to.handle})` : ''} and you cannot take it back.`, () =>

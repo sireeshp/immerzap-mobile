@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { spacing } from '@/theme/tokens';
 import { nameOf, switchesOf } from '@/alerts/switches';
 import { followNotice, openGameRoom, type NoticeAction, openApproval, registerForAlerts } from '@/alerts/push';
 import { apiBase } from '@/api/config';
@@ -8,6 +10,7 @@ import { useChannel } from '@/api/realtime';
 import { Button, Card, Chip, Empty, Heading, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Wrap } from '@/components/ui';
 import { usePages } from '@/social/api';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
 interface Notice {
   id: string; type: string; title: string; body: string; read?: boolean; created_at?: string;
@@ -24,19 +27,19 @@ function Preferences() {
   });
   return (
     <>
-      <Heading>Send me alerts about</Heading>
+      <Heading>{tr('Send me alerts about')}</Heading>
       <Wrap>
         {switchesOf(prefs.data).map(id => (
           <Chip key={id} label={nameOf(id)} on={!!prefs.data?.[id]} disabled={!prefs.data || save.isPending} onPress={() => save.mutate({ [id]: !prefs.data![id] })} />
         ))}
       </Wrap>
-      <Muted>Security alerts, purchase requests and the result of your bets are always sent.</Muted>
+      <Muted>{tr('Security alerts, purchase requests and the result of your bets are always sent.')}</Muted>
       <Problem error={prefs.error ?? save.error} />
     </>
   );
 }
 
-function Alerts() {
+function AlertsBody() {
   const client = useQueryClient();
   const { user } = useSession();
   useChannel(user ? `notifications:${user.userId}` : undefined, () => { client.invalidateQueries({ queryKey: ['notifications'] }); });
@@ -69,10 +72,22 @@ function Alerts() {
   };
 
   return (
-    <>
+    <Screen title={tr('Alerts')} list={{
+      data: newest,
+      key: n => n.id,
+      render: n => <Card icon={n.read ? undefined : 'fiber-manual-record'} title={n.title} detail={n.body} onPress={() => tap(n)} />,
+      onEnd: () => { if (notices.hasNextPage && !notices.isFetchingNextPage) notices.fetchNextPage(); },
+      empty: notices.data ? <Empty>{tr('No alerts yet.')}</Empty> : null,
+      footer: (
+        <View style={{ gap: spacing.m }}>
+          {notices.hasNextPage ? <Button secondary label={tr('MORE')} busy={notices.isFetchingNextPage} onPress={() => notices.fetchNextPage()} /> : null}
+          <Preferences />
+        </View>
+      ),
+    }}>
       {on === false ? (
         <Button
-          label="TURN ON ALERTS"
+          label={tr('TURN ON ALERTS')}
           onPress={() => registerForAlerts(true).then(ok => {
             setOn(ok);
             if (!ok) setError(new Error('Alerts are blocked. Allow them for Immerzap in your phone settings.'));
@@ -81,29 +96,27 @@ function Alerts() {
       ) : null}
       <Problem error={error ?? notices.error ?? deny.error ?? read.error} />
 
-      {approvals.data?.items.length ? <Heading>Waiting for your approval</Heading> : null}
+      {approvals.data?.items.length ? <Heading>{tr('Waiting for your approval')}</Heading> : null}
       {approvals.data?.items.map(a => (
         <Card key={a.approvalId} title={a.name} detail={`${money(a.amount_minor_units, a.currency)} · asked on ${a.requestedBy ?? 'your headset'}`}>
-          <Button label="REVIEW IN BROWSER" onPress={() => openApproval(approvalUrl(a.approvalId))} />
-          <Button secondary label="DENY" busy={deny.isPending} onPress={() => deny.mutate(a.approvalId)} />
+          <Button label={tr('REVIEW IN BROWSER')} onPress={() => openApproval(approvalUrl(a.approvalId))} />
+          <Button secondary label={tr('DENY')} busy={deny.isPending} onPress={() => deny.mutate(a.approvalId)} />
         </Card>
       ))}
 
       <Heading>{unread ? `Recent · ${unread} unread` : 'Recent'}</Heading>
-      {unread ? <Button secondary label="MARK ALL AS READ" busy={read.isPending} onPress={() => read.mutate('all')} /> : null}
+      {unread ? <Button secondary label={tr('MARK ALL AS READ')} busy={read.isPending} onPress={() => read.mutate('all')} /> : null}
       {notices.isLoading ? <Loading /> : null}
-      {notices.data && !newest.length ? <Empty>No alerts yet.</Empty> : null}
-      {newest.map(n => <Card key={n.id} icon={n.read ? undefined : 'fiber-manual-record'} title={n.title} detail={n.body} onPress={() => tap(n)} />)}
-      {notices.hasNextPage ? <Button secondary label="MORE" busy={notices.isFetchingNextPage} onPress={() => notices.fetchNextPage()} /> : null}
-      <Preferences />
-    </>
+    </Screen>
   );
 }
 
 export default function AlertsScreen() {
+  const { signedIn, ready } = useSession();
+  if (ready && signedIn) return <AlertsBody />;
   return (
-    <Screen title="Alerts">
-      <SignedIn why="Sign in to see your alerts."><Alerts /></SignedIn>
+    <Screen title={tr('Alerts')}>
+      <SignedIn why={tr('Sign in to see your alerts.')}><></></SignedIn>
     </Screen>
   );
 }

@@ -7,6 +7,7 @@ import { api } from '@/api/http';
 import { appleToken, googleAvailable, googleToken } from '@/auth/signIn';
 import { Button, Card, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
 import { useAct } from '@/social/api';
+import { tr } from '@/i18n/tr';
 
 const PROVIDERS = [['apple', 'Apple'], ['google', 'Google'], ['meta', 'Meta']] as const;
 
@@ -54,8 +55,8 @@ function Accounts() {
 
 export default function ConnectedScreen() {
   return (
-    <Screen title="Connected accounts">
-      <SignedIn why="Sign in to manage connected accounts."><Accounts /></SignedIn>
+    <Screen title={tr('Connected accounts')}>
+      <SignedIn why={tr('Sign in to manage connected accounts.')}><Accounts /></SignedIn>
     </Screen>
   );
 }

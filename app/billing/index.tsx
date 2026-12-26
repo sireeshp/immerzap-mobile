@@ -5,11 +5,12 @@ import { useState, useEffect } from 'react';
 import { AppState, Linking, Platform, Share } from 'react-native';
 import { api, type Request } from '@/api/http';
 import { refreshAccount } from '@/auth/signIn';
-import { Body, Button, Card, Field, go, Heading, Loading, money, Muted, Problem, Screen, SignedIn } from '@/components/ui';
+import { Body, Button, Card, Field, go, Heading, Loading, money, Muted, Problem, Screen, SignedIn, Windowed } from '@/components/ui';
 import { confirm, day, openPayment } from '@/shop/api';
 import { useSession } from '@/state/session';
 import { buyProduct } from '@/purchases/store';
 import { useStoreItems } from '@/purchases/useStoreItems';
+import { tr } from '@/i18n/tr';
 
 interface Sub { planId: string; status: string; currentPeriodEnd?: string | null; cancelAtPeriodEnd: boolean; platform?: string | null; addons: string[] }
 interface Addon { addonId: string; name: string; price_minor_units: number; currency: string }
@@ -31,7 +32,7 @@ function Credits() {
   if (!packs.data?.items.length && !note) return null;
   return (
     <>
-      <Heading>AI credits</Heading>
+      <Heading>{tr('AI credits')}</Heading>
       {packs.data?.items.map(p => {
         const store = inStore(p.addonId);
         const label = `${p.name}: ${p.grantsCredits} credits · ${store?.price ?? money(p.price_minor_units, p.currency || 'USD')}`;
@@ -41,7 +42,7 @@ function Credits() {
           </Card>
         ) : <Muted key={p.addonId}>{label}</Muted>;
       })}
-      {buy.isSuccess ? <Body>Done.</Body> : null}
+      {buy.isSuccess ? <Body>{tr('Done.')}</Body> : null}
       <Problem error={buy.error} />
       {note ? <Button secondary label={note.text.toUpperCase()} onPress={() => Linking.openURL(note.url)} /> : null}
     </>
@@ -57,12 +58,12 @@ function Phygital() {
   const url = redeem.data?.digital_asset_url;
   return (
     <>
-      <Heading>Item that came with a product</Heading>
-      <Field label="Code from the product" value={id} onChangeText={v => { setId(v); redeem.reset(); }} autoCapitalize="none" />
+      <Heading>{tr('Item that came with a product')}</Heading>
+      <Field label={tr('Code from the product')} value={id} onChangeText={v => { setId(v); redeem.reset(); }} autoCapitalize="none" />
       <Problem error={redeem.error} />
-      {redeem.data ? <Body>Claimed.</Body> : null}
-      {url?.startsWith('https://') ? <Button secondary label="OPEN YOUR ITEM" onPress={() => Linking.openURL(url)} /> : null}
-      <Button secondary label="CLAIM" disabled={!id.trim()} busy={redeem.isPending} onPress={() => redeem.mutate()} />
+      {redeem.data ? <Body>{tr('Claimed.')}</Body> : null}
+      {url?.startsWith('https://') ? <Button secondary label={tr('OPEN YOUR ITEM')} onPress={() => Linking.openURL(url)} /> : null}
+      <Button secondary label={tr('CLAIM')} disabled={!id.trim()} busy={redeem.isPending} onPress={() => redeem.mutate()} />
     </>
   );
 }
@@ -107,63 +108,63 @@ function Billing() {
           icon="workspace-premium" title={`${s.planId.toUpperCase()} plan`}
           detail={[paid && s.status, paid && s.currentPeriodEnd && `${s.cancelAtPeriodEnd ? 'Ends' : 'Renews'} ${day(s.currentPeriodEnd)}`, paid && s.cancelAtPeriodEnd && 'Cancelled at period end', paid && s.platform && `Billed through ${s.platform}`].filter(Boolean).join(' · ') || null}
         >
-          <Button label="SEE PLANS" onPress={() => go('/account/plans')} />
-          {paid && s.platform === STORE ? <Button secondary label="CANCEL OR CHANGE IN THE STORE" onPress={() => Linking.openURL(MANAGE)} /> : null}
+          <Button label={tr('SEE PLANS')} onPress={() => go('/account/plans')} />
+          {paid && s.platform === STORE ? <Button secondary label={tr('CANCEL OR CHANGE IN THE STORE')} onPress={() => Linking.openURL(MANAGE)} /> : null}
           {paid && (s.platform === 'apple' || s.platform === 'google') && s.platform !== STORE ? <Muted>{`Change or cancel it in the ${s.platform} store.`}</Muted> : null}
           {paid && s.platform === 'stripe' && s.status === 'active' ? (
-            <Button secondary label="PAUSE" busy={act.isPending} onPress={() => confirm('Pause your plan?', 'Plan benefits stop while it is paused.', () => act.mutate({ path: '/me/subscription/pause', method: 'POST' }))} />
+            <Button secondary label={tr('PAUSE')} busy={act.isPending} onPress={() => confirm('Pause your plan?', 'Plan benefits stop while it is paused.', () => act.mutate({ path: '/me/subscription/pause', method: 'POST' }))} />
           ) : null}
           {paid && s.platform === 'stripe' && !s.cancelAtPeriodEnd ? (
-            <Button secondary label="CANCEL PLAN" busy={act.isPending} onPress={() => confirm('Cancel your plan?', 'It stays until the end of the paid period.', () => act.mutate({ path: '/me/subscription/cancel', method: 'POST' }))} />
+            <Button secondary label={tr('CANCEL PLAN')} busy={act.isPending} onPress={() => confirm('Cancel your plan?', 'It stays until the end of the paid period.', () => act.mutate({ path: '/me/subscription/cancel', method: 'POST' }))} />
           ) : null}
         </Card>
       ) : null}
-      <Card icon="family-restroom" title="Family" detail="People you share your plan with" onPress={() => go('/billing/family')} />
+      <Card icon="family-restroom" title={tr('Family')} detail={tr('People you share your plan with')} onPress={() => go('/billing/family')} />
 
-      <Heading>Add-ons</Heading>
-      {addons.data?.items.filter(a => !creditsInStore(a.addonId)).map(a => {
+      <Heading>{tr('Add-ons')}</Heading>
+      <Windowed gap={12} items={addons.data?.items.filter(a => !creditsInStore(a.addonId)) ?? []} noun="add-ons" render={a => {
         const store = inStore(a.addonId);
         return (
           <Card key={a.addonId} title={a.name} detail={store?.price ?? money(a.price_minor_units, a.currency)}>
             {s?.addons.includes(a.addonId) ? (
-              <Button secondary label="REMOVE" busy={act.isPending} onPress={() => confirm(`Remove ${a.name}?`, 'You lose it straight away.', () => act.mutate({ path: `/me/subscription/addons/${encodeURIComponent(a.addonId)}`, method: 'DELETE' }))} />
+              <Button secondary label={tr('REMOVE')} busy={act.isPending} onPress={() => confirm(`Remove ${a.name}?`, 'You lose it straight away.', () => act.mutate({ path: `/me/subscription/addons/${encodeURIComponent(a.addonId)}`, method: 'DELETE' }))} />
             ) : (
               <>
                 {store ? <Button label={`BUY · ${a.name.toUpperCase()}`} busy={storeBuy.isPending} onPress={() => storeBuy.mutate(store.sku)} /> : null}
                 {checkout ? <Button secondary={!!store} label={store ? 'BUY ON THE WEB' : `BUY · ${a.name.toUpperCase()}`} busy={buy.isPending} onPress={() => buy.mutate(a.addonId)} />
-                  : store ? null : <Muted>Not sold in the app yet.</Muted>}
+                  : store ? null : <Muted>{tr('Not sold in the app yet.')}</Muted>}
               </>
             )}
           </Card>
         );
-      })}
+      }} />
 
       <Credits />
       <Phygital />
 
-      <Heading>Redeem a code</Heading>
-      <Field label="Bundle code" value={code} onChangeText={v => { setCode(v); redeem.reset(); }} autoCapitalize="characters" />
+      <Heading>{tr('Redeem a code')}</Heading>
+      <Field label={tr('Bundle code')} value={code} onChangeText={v => { setCode(v); redeem.reset(); }} autoCapitalize="characters" />
       <Problem error={redeem.error} />
       {redeem.data ? <Body>{`Done. Your ${redeem.data.granted} is active.`}</Body> : null}
-      <Button secondary label="REDEEM" disabled={!code.trim()} busy={redeem.isPending} onPress={() => redeem.mutate()} />
+      <Button secondary label={tr('REDEEM')} disabled={!code.trim()} busy={redeem.isPending} onPress={() => redeem.mutate()} />
 
-      <Heading>Receipts</Heading>
-      {receipts.data && !receipts.data.items.length ? <Muted>No receipts yet.</Muted> : null}
-      {receipts.data?.items.map(r => (
+      <Heading>{tr('Receipts')}</Heading>
+      {receipts.data && !receipts.data.items.length ? <Muted>{tr('No receipts yet.')}</Muted> : null}
+      <Windowed gap={12} items={receipts.data?.items ?? []} noun="receipts" render={r => (
         <Card key={r.id} title={r.productId} detail={[day(r.verifiedAt), r.platform, r.amount_minor_units != null && money(r.amount_minor_units, r.currency)].filter(Boolean).join(' · ')} />
-      ))}
+      )} />
 
-      <Heading>Your user ID</Heading>
-      <Muted>Friends need this to send you gifts and collectables.</Muted>
-      <Button secondary label="SHARE MY ID" disabled={!userId} onPress={() => Share.share({ message: userId! })} />
+      <Heading>{tr('Your user ID')}</Heading>
+      <Muted>{tr('Friends need this to send you gifts and collectables.')}</Muted>
+      <Button secondary label={tr('SHARE MY ID')} disabled={!userId} onPress={() => Share.share({ message: userId! })} />
     </>
   );
 }
 
 export default function BillingScreen() {
   return (
-    <Screen title="Billing">
-      <SignedIn why="Sign in to manage your plan."><Billing /></SignedIn>
+    <Screen title={tr('Billing')}>
+      <SignedIn why={tr('Sign in to manage your plan.')}><Billing /></SignedIn>
     </Screen>
   );
 }

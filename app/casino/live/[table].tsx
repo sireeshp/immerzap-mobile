@@ -5,12 +5,13 @@ import { useEffect, useState } from 'react';
 import { AccessNotice, useNeedsCheck } from '@/api/access';
 import { api } from '@/api/http';
 import { useChannel } from '@/api/realtime';
-import { Body, Button, Card, Chip, Field, Heading, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Wrap } from '@/components/ui';
+import { Body, Button, Card, Chip, Field, Heading, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Windowed, Wrap } from '@/components/ui';
 import { options, resultLine, words, type LiveBet, type LiveState, type LiveTable } from '@/casino/bets';
 import { Paytable, type Layout } from '@/play/Paytable';
 import { PlaySafe } from '@/play/PlaySafe';
 import { GameBoard, Tabs, useLandscape } from '@/components/layout';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
 const PHASE = { betting: 'Place your bets', closed: 'No more bets', flying: 'Flying', result: 'Result' };
 
@@ -71,19 +72,19 @@ function Table({ table }: { table: LiveTable & Layout }) {
             detail={`Round ${s.round}`}>
             {s.multiplier !== undefined ? <Heading>{s.multiplier.toFixed(2)}×</Heading> : null}
             {s.result ? <Body>{resultLine(s.result)}</Body> : null}
-            <Muted>Seed hash {s.seedHash.slice(0, 16)}…{s.seed ? `\nSeed ${s.seed}` : ''}</Muted>
+            <Muted>{tr('Seed hash')} {s.seedHash.slice(0, 16)}…{s.seed ? `\nSeed ${s.seed}` : ''}</Muted>
           </Card>
-          {mine.data ? <Muted>Balance {money(mine.data.balanceMinorUnits, '')} chips</Muted> : null}
+          {mine.data ? <Muted>{tr('Balance')} {money(mine.data.balanceMinorUnits, '')} {tr('chips')}</Muted> : null}
           <PlaySafe />
           <Tabs tabs={[
             {
               id: 'bets', title: 'Your bets', content: mine.data?.items.length ? mine.data.items.slice(0, 10).map(b => (
                 <Muted key={b.betId}>
-                  Round {b.round} · {Object.values(b.params).map(v => words(String(v))).join(' ') || 'flight'} · {money(b.stakeMinorUnits, '')} · {b.status === 'open' ? 'in play' : b.returnMinorUnits ? `returned ${money(b.returnMinorUnits, '')}${b.cashedOutAt ? ` at ${b.cashedOutAt}×` : ''}` : 'no win'}
+                  {tr('Round')} {b.round} · {Object.values(b.params).map(v => words(String(v))).join(' ') || 'flight'} · {money(b.stakeMinorUnits, '')} · {b.status === 'open' ? 'in play' : b.returnMinorUnits ? `returned ${money(b.returnMinorUnits, '')}${b.cashedOutAt ? ` at ${b.cashedOutAt}×` : ''}` : 'no win'}
                 </Muted>
-              )) : <Muted>No bets yet.</Muted>,
+              )) : <Muted>{tr('No bets yet.')}</Muted>,
             },
-            { id: 'results', title: 'Results', content: history.data?.items.map(r => <Muted key={r.round}>{resultLine(r.result)}</Muted>) },
+            { id: 'results', title: 'Results', content: history.data ? <Windowed items={history.data.items} step={30} noun="results" gap={0} render={r => <Muted key={r.round}>{resultLine(r.result)}</Muted>} /> : undefined },
             { id: 'rules', title: 'Rules', content: <Paytable {...table} /> },
           ]} />
         </>
@@ -96,15 +97,15 @@ function Table({ table }: { table: LiveTable & Layout }) {
           ) : (
             <Field key={k} label={`${words(k)} (${table.betParams[k]})`} value={params[k] ?? ''} onChangeText={t => setParams(p => ({ ...p, [k]: t }))} keyboardType="number-pad" />
           ))}
-          {crash ? <Field label="Cash out by itself at (optional)" value={auto} onChangeText={setAuto} keyboardType="decimal-pad" placeholder="2.00" /> : null}
+          {crash ? <Field label={tr('Cash out by itself at (optional)')} value={auto} onChangeText={setAuto} keyboardType="decimal-pad" placeholder="2.00" /> : null}
         </>
       )}
       action={(
         <>
           <Problem error={place.error ?? cashOut.error} />
           <AccessNotice feature="casino" />
-          {crash && s.phase === 'flying' && inFlight ? <Button label="CASH OUT" busy={cashOut.isPending} onPress={() => cashOut.mutate()} /> : null}
-          <Button label="PLACE BET" busy={place.isPending} disabled={!ready || unchecked} onPress={() => place.mutate()} />
+          {crash && s.phase === 'flying' && inFlight ? <Button label={tr('CASH OUT')} busy={cashOut.isPending} onPress={() => cashOut.mutate()} /> : null}
+          <Button label={tr('PLACE BET')} busy={place.isPending} disabled={!ready || unchecked} onPress={() => place.mutate()} />
         </>
       )}
     />
@@ -119,7 +120,7 @@ export default function LiveTableScreen() {
   return (
     <Screen title={table?.name ?? 'Live table'} chips fill={signedIn && !!table}>
       <Problem error={tables.error} />
-      <SignedIn why="Sign in to play.">{table ? <Table key={table.tableId} table={table} /> : <Loading />}</SignedIn>
+      <SignedIn why={tr('Sign in to play.')}>{table ? <Table key={table.tableId} table={table} /> : <Loading />}</SignedIn>
     </Screen>
   );
 }

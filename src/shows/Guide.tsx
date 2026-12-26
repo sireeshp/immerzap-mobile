@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Body, Button, Card, Heading, Muted } from '@/components/ui';
 import { Sheet } from '@/studio/Sheet';
 import type { Guide } from './api';
+import { tr } from '@/i18n/tr';
 
 export function GuideCard({ guide, title = 'How to play' }: { guide?: Guide; title?: string }) {
   if (!guide) return null;
@@ -11,7 +12,7 @@ export function GuideCard({ guide, title = 'How to play' }: { guide?: Guide; tit
       <Body>{guide.goal}</Body>
       {guide.steps?.map((s, i) => <Muted key={i}>{`${i + 1}. ${s}`}</Muted>)}
       {guide.scoring ? <Muted>{`Scoring: ${guide.scoring}`}</Muted> : null}
-      {guide.tips?.length ? <Heading>Tips</Heading> : null}
+      {guide.tips?.length ? <Heading>{tr('Tips')}</Heading> : null}
       {guide.tips?.map((t, i) => <Muted key={i}>{`• ${t}`}</Muted>)}
     </Card>
   );
@@ -25,8 +26,8 @@ export function HowToPlay({ guide, gameId, first }: { guide?: Guide; gameId: str
   const close = () => { seen.add(gameId); setOpen(false); };
   return (
     <>
-      <Button secondary label="HOW TO PLAY" onPress={() => setOpen(true)} />
-      {open ? <Sheet title="How to play" onClose={close}><GuideCard guide={guide} title="Before you start" /><Button label="GOT IT" onPress={close} /></Sheet> : null}
+      <Button secondary label={tr('HOW TO PLAY')} onPress={() => setOpen(true)} />
+      {open ? <Sheet title={tr('How to play')} onClose={close}><GuideCard guide={guide} title={tr('Before you start')} /><Button label={tr('GOT IT')} onPress={close} /></Sheet> : null}
     </>
   );
 }

@@ -4,11 +4,14 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/api/http';
-import { Body, Button, Card, go, Loading, Muted, Problem, Screen, useLeaveIfDisabled } from '@/components/ui';
+import { Body, Button, Card, go, Loading, Muted, Problem, Screen, useLeaveIfDisabled, Windowed } from '@/components/ui';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
 interface Placement { placementId: string; creative: { title?: string; text?: string; imageUrl?: string }; productId?: string; showSeconds: number; firedAt?: string }
-interface Match { matchId: string; home: string; away: string; league: string }
+interface Match { matchId: string; home: string | { name: string }; away: string | { name: string }; league: string }
+const nm = (s: string | { name: string }) => (typeof s === 'string' ? s : s.name);
+const sides = (m: Match) => `${nm(m.home)} v ${nm(m.away)}`;
 
 function Offers({ matchId }: { matchId: string }) {
   const { signedIn } = useSession();
@@ -38,13 +41,13 @@ function Offers({ matchId }: { matchId: string }) {
     <>
       {offers.isLoading ? <Loading /> : null}
       <Problem error={offers.error} />
-      {offers.data && !items.length ? <Muted>No drops for this match right now. Stay on this screen to catch the next one.</Muted> : null}
-      {items.map(p => (
+      {offers.data && !items.length ? <Muted>{tr('No drops for this match right now. Stay on this screen to catch the next one.')}</Muted> : null}
+      <Windowed gap={12} items={items} noun="drops" render={p => (
         <Card key={p.placementId} title={p.creative.title ?? 'Match drop'} detail={[p.creative.text, left(p) !== null && `${left(p)}s left`].filter(Boolean).join('\n')}>
           {p.creative.imageUrl ? <Image source={p.creative.imageUrl} style={{ height: 180 }} contentFit="contain" /> : null}
-          {p.productId ? <Button label="SHOP IT" onPress={() => { count(p.placementId, 'click'); go(`/shop/${encodeURIComponent(p.productId!)}`); }} /> : null}
+          {p.productId ? <Button label={tr('SHOP IT')} onPress={() => { count(p.placementId, 'click'); go(`/shop/${encodeURIComponent(p.productId!)}`); }} /> : null}
         </Card>
-      ))}
+      )} />
     </>
   );
 }
@@ -57,12 +60,16 @@ export default function MomentsScreen() {
   useLeaveIfDisabled(matches.error);
 
   return (
-    <Screen title="Match drops">
-      {matchId ? <Offers key={matchId} matchId={matchId} /> : <Body>Pick a match.</Body>}
+    <Screen
+      title={tr('Match drops')}
+      list={{
+        data: matches.data?.items ?? [],
+        key: m => m.matchId,
+        render: m => <Card icon={m.matchId === matchId ? 'radio-button-checked' : 'radio-button-unchecked'} title={sides(m)} detail={m.league} onPress={() => setPicked(m.matchId)} />,
+      }}
+    >
+      {matchId ? <Offers key={matchId} matchId={matchId} /> : <Body>{tr('Pick a match.')}</Body>}
       {!param ? <Problem error={matches.error} /> : null}
-      {matches.data?.items.map(m => (
-        <Card key={m.matchId} icon={m.matchId === matchId ? 'radio-button-checked' : 'radio-button-unchecked'} title={`${m.home} v ${m.away}`} detail={m.league} onPress={() => setPicked(m.matchId)} />
-      ))}
     </Screen>
   );
 }

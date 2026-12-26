@@ -7,6 +7,7 @@ import { useWindowDimensions } from 'react-native';
 import { api } from '@/api/http';
 import { Body, Button, Chip, Heading, leave as back, Loading, Muted, Problem, Screen, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
 interface Slide { slideId: string; title: string; body?: string; imageUrl?: string | null }
 interface Group { groupId: string; title: string; selectionType?: string; options: { value: string; label: string }[] }
@@ -55,7 +56,7 @@ export default function WelcomeScreen() {
           {slide.body ? <Body>{slide.body}</Body> : null}
           <Muted>{`${index + 1} of ${slides.length}`}</Muted>
           <Button label={index + 1 < slides.length || signedIn ? 'NEXT' : 'GET STARTED'} onPress={() => (index + 1 < slides.length || signedIn ? setIndex(index + 1) : leave())} />
-          <Button secondary label="SKIP" onPress={leave} />
+          <Button secondary label={tr('SKIP')} onPress={leave} />
         </>
       ) : null}
       {choosing && !loading ? (
@@ -66,11 +67,11 @@ export default function WelcomeScreen() {
               <Wrap>{g.options.map(o => <Chip key={o.value} label={o.label} on={picked[g.groupId]?.includes(o.value)} onPress={() => toggle(g, o.value)} />)}</Wrap>
             </Wrap>
           ))}
-          <Button label="SAVE" busy={save.isPending} disabled={!Object.values(picked).some(v => v.length)} onPress={() => save.mutate()} />
-          <Button secondary label="SKIP" onPress={leave} />
+          <Button label={tr('SAVE')} busy={save.isPending} disabled={!Object.values(picked).some(v => v.length)} onPress={() => save.mutate()} />
+          <Button secondary label={tr('SKIP')} onPress={leave} />
         </>
       ) : null}
-      {!slide && !signedIn && !loading ? <Button label="GET STARTED" onPress={leave} /> : null}
+      {!slide && !signedIn && !loading ? <Button label={tr('GET STARTED')} onPress={leave} /> : null}
     </Screen>
   );
 }

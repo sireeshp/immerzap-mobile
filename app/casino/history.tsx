@@ -1,8 +1,9 @@
 /** The last rounds played. */
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/http';
-import { Card, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled } from '@/components/ui';
+import { Card, Loading, money, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Windowed } from '@/components/ui';
 import { useCasinoGames } from './index';
+import { tr } from '@/i18n/tr';
 
 interface Past { roundId: string; gameId: string; status: string; stakeMinorUnits: number; returnMinorUnits: number; placedAt?: string; fair?: { nonce: number } }
 
@@ -15,8 +16,8 @@ function History() {
     <>
       {rounds.isLoading ? <Loading /> : null}
       <Problem error={rounds.error} />
-      {rounds.data && !rounds.data.items.length ? <Muted>No rounds yet.</Muted> : null}
-      {rounds.data?.items.map(r => (
+      {rounds.data && !rounds.data.items.length ? <Muted>{tr('No rounds yet.')}</Muted> : null}
+      {rounds.data ? <Windowed items={rounds.data.items} noun="rounds" render={r => (
         <Card
           key={r.roundId}
           title={games.data?.items.find(g => g.gameId === r.gameId)?.name ?? r.gameId}
@@ -27,15 +28,15 @@ function History() {
             r.fair ? `nonce ${r.fair.nonce}` : null,
           ].filter(Boolean).join(' · ')}
         />
-      ))}
+      )} /> : null}
     </>
   );
 }
 
 export default function HistoryScreen() {
   return (
-    <Screen title="My rounds">
-      <SignedIn why="Sign in to see your rounds."><History /></SignedIn>
+    <Screen title={tr('My rounds')}>
+      <SignedIn why={tr('Sign in to see your rounds.')}><History /></SignedIn>
     </Screen>
   );
 }

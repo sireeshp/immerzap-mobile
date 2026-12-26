@@ -4,9 +4,10 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useGate } from '@/api/gate';
 import { api } from '@/api/http';
-import { Card, Chip, Field, go, Heading, Loading, Muted, Problem, Screen, SignedIn, Wrap } from '@/components/ui';
+import { Card, Chip, Field, go, Heading, Loading, Muted, Problem, Screen, SignedIn, Windowed, Wrap } from '@/components/ui';
 import { enc } from '@/social/api';
 import { personName, useUserSearch, type Person } from '@/social/PeoplePicker';
+import { tr } from '@/i18n/tr';
 
 interface Item { contentId: string; moduleId: string; info?: { title?: string; subtitle?: string } }
 interface Spoken { contentId: string; startSeconds: number; text: string }
@@ -34,9 +35,9 @@ function Videos({ q }: { q: string }) {
     <>
       {found.isLoading ? <Loading /> : null}
       <Problem error={found.error} />
-      {found.data && !found.data.results.length ? <Muted>No videos with that in the title or description.</Muted> : null}
-      {found.data?.results.map(i => <Card key={i.contentId} title={i.info?.title ?? 'Video'} detail={i.info?.subtitle} onPress={() => open(i)} />)}
-      {spoken.data?.items.length ? <Heading>Said in a video</Heading> : null}
+      {found.data && !found.data.results.length ? <Muted>{tr('No videos with that in the title or description.')}</Muted> : null}
+      <Windowed gap={12} items={found.data?.results ?? []} noun="videos" render={i => <Card key={i.contentId} title={i.info?.title ?? 'Video'} detail={i.info?.subtitle} onPress={() => open(i)} />} />
+      {spoken.data?.items.length ? <Heading>{tr('Said in a video')}</Heading> : null}
       {spoken.data?.items.slice(0, 10).map(hit => <Said key={`${hit.contentId}-${hit.startSeconds}`} hit={hit} />)}
     </>
   );
@@ -56,7 +57,7 @@ function Browse({ onSearch }: { onSearch: (term: string) => void }) {
   if (!items.length) return null;
   return (
     <>
-      <Heading>Browse</Heading>
+      <Heading>{tr('Browse')}</Heading>
       <Wrap>
         {items.map(c => (
           <Chip key={c.id} label={c.label} onPress={() => {
@@ -75,8 +76,8 @@ function Suggested() {
   if (!list.data?.items.length) return null;
   return (
     <>
-      <Heading>People you could follow</Heading>
-      {list.data.items.map(p => <Card key={p.userId} icon="person-add" title={personName(p)} onPress={() => go(`/people/${enc(p.userId)}`)} />)}
+      <Heading>{tr('People you could follow')}</Heading>
+      <Windowed gap={12} items={list.data.items} noun="people" render={p => <Card key={p.userId} icon="person-add" title={personName(p)} onPress={() => go(`/people/${enc(p.userId)}`)} />} />
     </>
   );
 }
@@ -86,7 +87,7 @@ function People({ q }: { q: string }) {
   if (q.length < 2) {
     return (
       <>
-        <Muted>Type at least 2 characters.</Muted>
+        <Muted>{tr('Type at least 2 characters.')}</Muted>
         <Suggested />
       </>
     );
@@ -95,10 +96,10 @@ function People({ q }: { q: string }) {
     <>
       {found.isLoading ? <Loading /> : null}
       <Problem error={found.error} />
-      {found.data && !found.data.items.length ? <Muted>Nobody found.</Muted> : null}
-      {found.data?.items.map(p => (
+      {found.data && !found.data.items.length ? <Muted>{tr('Nobody found.')}</Muted> : null}
+      <Windowed gap={12} items={found.data?.items ?? []} noun="people" render={p => (
         <Card key={p.userId} icon="person" title={personName(p)} detail={p.handle ? `@${p.handle}` : null} onPress={() => go(`/people/${enc(p.userId)}`)} />
-      ))}
+      )} />
     </>
   );
 }
@@ -109,10 +110,10 @@ function Athletes({ q }: { q: string }) {
     <>
       {found.isLoading ? <Loading /> : null}
       <Problem error={found.error} />
-      {found.data && !found.data.items.length ? <Muted>No athletes found.</Muted> : null}
-      {found.data?.items.map(a => (
+      {found.data && !found.data.items.length ? <Muted>{tr('No athletes found.')}</Muted> : null}
+      <Windowed gap={12} items={found.data?.items ?? []} noun="athletes" render={a => (
         <Card key={a.athleteId} icon="star-outline" title={a.displayName ?? 'Athlete'} detail={a.sport} onPress={() => go(`/talent/channel/${enc(a.athleteId)}`)} />
-      ))}
+      )} />
     </>
   );
 }
@@ -134,18 +135,18 @@ export default function SearchScreen() {
   const trending = useQuery({ queryKey: ['trending'], queryFn: () => api<string[]>('/search/trending') });
 
   return (
-    <Screen title="Search">
-      <Field value={text} onChangeText={setText} placeholder="Search" autoFocus returnKeyType="search" />
+    <Screen title={tr('Search')}>
+      <Field value={text} onChangeText={setText} placeholder={tr('Search')} autoFocus returnKeyType="search" />
       <Wrap>{TABS.map(t => <Chip key={t} label={t} on={tab === t} onPress={() => setTab(t)} />)}</Wrap>
       {!q && tab === 'Videos' && trending.data?.length ? (
         <>
-          <Heading>Trending</Heading>
+          <Heading>{tr('Trending')}</Heading>
           <Wrap>{trending.data.map(term => <Chip key={term} label={term} onPress={() => { setText(term); setQ(term); }} />)}</Wrap>
         </>
       ) : null}
       {!q && tab === 'Videos' ? <Browse onSearch={term => { setText(term); setQ(term); }} /> : null}
       {tab === 'Videos' ? <Videos q={q} /> : null}
-      {tab === 'People' ? <SignedIn why="Sign in to find people."><People q={q} /></SignedIn> : null}
+      {tab === 'People' ? <SignedIn why={tr('Sign in to find people.')}><People q={q} /></SignedIn> : null}
       {tab === 'Athletes' ? <Athletes q={q} /> : null}
     </Screen>
   );

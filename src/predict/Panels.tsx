@@ -13,6 +13,7 @@ import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import type { ServerPanel } from '@/types/content';
 import { Box, LeaderRow } from './parts';
 import type { Challenge, Community, Leader, Wallet } from './api';
+import { tr } from '@/i18n/tr';
 
 /** Where "see all" goes, by what the panel reads. */
 const WHERE: [RegExp, string][] = [
@@ -30,11 +31,11 @@ function Body({ url, d }: { url: string; d: any }) {
   if (/^\/predictions\/leaderboard/.test(url)) return <View style={{ gap: 6 }}>{rows<Leader>(d, 'items').slice(0, 5).map(l => <LeaderRow key={l.userId} l={l} />)}</View>;
   if (/^\/predictions\/challenges/.test(url)) {
     const list = rows<Challenge>(d, 'challenges').filter(c => c.status === 'pending');
-    return list.length ? <View style={{ gap: 6 }}>{list.slice(0, 3).map(c => <Text key={c.challengeId} style={styles.line} numberOfLines={2}>{c.question}</Text>)}</View> : <Text style={styles.small}>No challenges waiting.</Text>;
+    return list.length ? <View style={{ gap: 6 }}>{list.slice(0, 3).map(c => <Text key={c.challengeId} style={styles.line} numberOfLines={2}>{c.question}</Text>)}</View> : <Text style={styles.small}>{tr('No challenges waiting.')}</Text>;
   }
   if (/^\/predictions\/community/.test(url)) {
     const list = rows<Community>(d, 'predictions');
-    return list.length ? <View style={{ gap: 6 }}>{list.slice(0, 3).map(c => <Text key={c.predictionId} style={styles.line} numberOfLines={2}>{c.question}</Text>)}</View> : <Text style={styles.small}>Nothing yet.</Text>;
+    return list.length ? <View style={{ gap: 6 }}>{list.slice(0, 3).map(c => <Text key={c.predictionId} style={styles.line} numberOfLines={2}>{c.question}</Text>)}</View> : <Text style={styles.small}>{tr('Nothing yet.')}</Text>;
   }
   if (/^\/betting\/wallet/.test(url)) {
     const w = d as Wallet;
@@ -42,7 +43,7 @@ function Body({ url, d }: { url: string; d: any }) {
   }
   if (/^\/betting\/bets/.test(url)) {
     const list = rows<{ betId: string; selections?: { label: string; match: string }[]; stakeMinorUnits?: number; currency?: string }>(d, 'bets');
-    return list.length ? <View style={{ gap: 6 }}>{list.slice(0, 3).map(b => <Text key={b.betId} style={styles.line} numberOfLines={1}>{b.selections?.[0]?.label} · {b.selections?.[0]?.match}</Text>)}</View> : <Text style={styles.small}>No open bets.</Text>;
+    return list.length ? <View style={{ gap: 6 }}>{list.slice(0, 3).map(b => <Text key={b.betId} style={styles.line} numberOfLines={1}>{b.selections?.[0]?.label} · {b.selections?.[0]?.match}</Text>)}</View> : <Text style={styles.small}>{tr('No open bets.')}</Text>;
   }
   return null;
 }
@@ -56,7 +57,7 @@ function Panel({ p }: { p: ServerPanel }) {
     <Box>
       <View style={styles.top}>
         <Text style={styles.h}>{p.title}</Text>
-        {to ? <Pressable accessibilityRole="link" onPress={() => go(to)}><Text style={styles.more}>See all</Text></Pressable> : null}
+        {to ? <Pressable accessibilityRole="link" onPress={() => go(to)}><Text style={styles.more}>{tr('See all')}</Text></Pressable> : null}
       </View>
       {q.isLoading ? <Loading /> : q.data ? <Body url={p.dataUrl} d={q.data} /> : null}
     </Box>

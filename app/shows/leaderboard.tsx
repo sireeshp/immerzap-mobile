@@ -6,6 +6,7 @@ import { api } from '@/api/http';
 import { Card, Chip, Empty, Loading, Problem, Screen, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { flatCatalog, type Catalog } from '@/shows/api';
+import { tr } from '@/i18n/tr';
 
 interface Row { rank: number; userId?: string; name?: string; points?: number; games?: number; roomId?: string; region?: string; score?: number }
 
@@ -31,24 +32,26 @@ export default function ShowLeaderboardScreen() {
     enabled: !(byInput || board === 'game') || !!game,
   });
   return (
-    <Screen title="Season leaderboard">
+    <Screen title={tr('Season leaderboard')} list={{
+      data: list.data?.items ?? [], key: (r, i) => String(r.userId ?? r.roomId ?? i),
+      render: r => (
+        <Card
+          title={`${r.rank}. ${board === 'rooms' ? `Room from ${r.region}` : r.name ?? 'Player'}${r.userId && r.userId === user?.userId ? ' (you)' : ''}`}
+          detail={board === 'rooms' ? `${r.score} points` : `${r.points} points · ${r.games} games`} />
+      ),
+    }}>
       <Wrap>
-        <Chip label="All games" on={board === 'all'} onPress={() => setBoard('all')} />
-        <Chip label="Game Night" on={board === 'night'} onPress={() => setBoard('night')} />
-        <Chip label="One game" on={board === 'game'} onPress={() => setBoard('game')} />
-        <Chip label="Room battle" on={board === 'rooms'} onPress={() => setBoard('rooms')} />
-        {ranked.length ? <Chip label="On phones" on={board === 'touch'} onPress={() => setBoard('touch')} /> : null}
-        {ranked.length ? <Chip label="In headsets" on={board === 'vr'} onPress={() => setBoard('vr')} /> : null}
+        <Chip label={tr('All games')} on={board === 'all'} onPress={() => setBoard('all')} />
+        <Chip label={tr('Game Night')} on={board === 'night'} onPress={() => setBoard('night')} />
+        <Chip label={tr('One game')} on={board === 'game'} onPress={() => setBoard('game')} />
+        <Chip label={tr('Room battle')} on={board === 'rooms'} onPress={() => setBoard('rooms')} />
+        {ranked.length ? <Chip label={tr('On phones')} on={board === 'touch'} onPress={() => setBoard('touch')} /> : null}
+        {ranked.length ? <Chip label={tr('In headsets')} on={board === 'vr'} onPress={() => setBoard('vr')} /> : null}
       </Wrap>
       {byInput || board === 'game' ? <Wrap>{picks.map(g => <Chip key={g.gameId} label={g.title} on={game === g.gameId} onPress={() => setGame(g.gameId)} />)}</Wrap> : null}
       {list.isLoading ? <Loading /> : null}
       <Problem error={list.error} />
-      {list.data && !list.data.items.length ? <Empty>No scores yet.</Empty> : null}
-      {list.data?.items.map(r => (
-        <Card key={r.userId ?? r.roomId}
-          title={`${r.rank}. ${board === 'rooms' ? `Room from ${r.region}` : r.name ?? 'Player'}${r.userId && r.userId === user?.userId ? ' (you)' : ''}`}
-          detail={board === 'rooms' ? `${r.score} points` : `${r.points} points · ${r.games} games`} />
-      ))}
+      {list.data && !list.data.items.length ? <Empty>{tr('No scores yet.')}</Empty> : null}
     </Screen>
   );
 }

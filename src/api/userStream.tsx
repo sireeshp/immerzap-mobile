@@ -18,7 +18,7 @@ const KEYS: Record<string, string[][]> = {
   'wallet.updated': [['betting']], 'reward.credited': [['betting'], ['predictions']],
   'prediction.settled': [['predictions'], ['betting']], 'match.wrapup': [['predictions']], 'invite.joined': [['invites'], ['predictions']], 'badge.unlocked': [['predictions']], 'shield.upgraded': [['predictions']],
   'challenge.received': [['predictions']], 'challenge.accepted': [['predictions']], 'challenge.expired': [['predictions']],
-  'leaderboard.updated': [['predictions']], 'eligibility.changed': [['betting'], ['access']], 'approval.updated': [['approvals']],
+  'leaderboard.updated': [['predictions']], 'eligibility.changed': [['betting'], ['access'], ['kyc']], 'identity_check': [['kyc'], ['access']], 'approval.updated': [['approvals']],
 };
 
 /** A reward line with its sign: a wrong pick now costs points (a negative value, status "deducted"). */

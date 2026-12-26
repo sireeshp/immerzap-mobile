@@ -38,7 +38,7 @@ export interface InviteSummary {
   welcomePoints?: number; pointsEarned?: number; dailyLimit?: number; remainingToday?: number;
 }
 export interface Invite { inviteId: string; to: string; channel: 'email' | 'sms' | string; status: 'sent' | 'joined' | 'expired' | string; sentAt?: string; joinedAt?: string; points?: number }
-export interface InviteResult { to: string; channel?: string; status: 'sent' | 'already_invited' | 'already_member' | 'invalid' | 'limit' | string; inviteId?: string }
+export interface InviteResult { to: string; channel?: string; status: 'sent' | 'already_invited' | 'already_member' | 'invalid' | 'limit' | string; inviteId?: string; person?: { userId: string; displayName?: string | null; handle?: string | null } | null }
 
 export const useInviteSummary = () => useQuery({ queryKey: ['invites', 'summary'], queryFn: () => api<InviteSummary>('/invites/summary'), retry: false });
 export const useInvites = () => useQuery({ queryKey: ['invites', 'list'], queryFn: async () => { const r = await api<Invite[] | { items: Invite[] }>('/invites'); return Array.isArray(r) ? r : r.items ?? []; }, retry: false });

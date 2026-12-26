@@ -9,6 +9,7 @@ import { Button, Muted, Problem, requireSignIn } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { enc } from '@/social/api';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : undefined);
@@ -48,14 +49,14 @@ function ChallengeCard({ c, title, matchId }: { c: Challenge; title: string; mat
           <Pressable key={o.id} accessibilityRole="button" accessibilityState={{ selected: picked }} disabled={!c.open || !!mine || answer.isPending}
             style={[styles.opt, picked && styles.on, right && styles.right]} onPress={() => { if (requireSignIn(signedIn)) answer.mutate(o.id); }}>
             <Text style={styles.t}>{o.label}{right ? '  ✓' : ''}</Text>
-            {count != null ? <Text style={styles.small}>{count} picked</Text> : null}
+            {count != null ? <Text style={styles.small}>{count} {tr('picked')}</Text> : null}
           </Pressable>
         );
       })}
       {mine && !revealed ? (
         <>
-          <Muted>Your answer is in. Reveal the real outcome when you are ready.</Muted>
-          <Button secondary label="REVEAL" busy={reveal.isPending} onPress={() => reveal.mutate()} />
+          <Muted>{tr('Your answer is in. Reveal the real outcome when you are ready.')}</Muted>
+          <Button secondary label={tr('REVEAL')} busy={reveal.isPending} onPress={() => reveal.mutate()} />
         </>
       ) : null}
       {revealed ? <Muted>{[c.you?.answered ? (c.you.correct ? `You were right${c.you.points ? ` +${c.you.points} pts` : ''}` : 'Not this time') : null, c.reveal?.correctPct != null ? `${c.reveal.correctPct}% got it` : null].filter(Boolean).join(' · ')}</Muted> : null}
@@ -74,7 +75,7 @@ export function MatchScenarios({ matchId, on }: { matchId: string; on: boolean }
   const last = d.whatIf?.recent?.[0] ?? d.recent?.[0];
   if (!items.length && last) items.push({ c: last, title: d.whatIf?.recent?.[0] ? 'What if…' : 'Scenario challenge' });
   if (!items.length) return null;
-  return <View style={{ gap: spacing.s }} testID="scenarios">{items.map(i => <ChallengeCard key={i.c.challengeId} {...i} matchId={matchId} />)}<Muted>Points only. Simulated scenarios are not real results.</Muted></View>;
+  return <View style={{ gap: spacing.s }} testID="scenarios">{items.map(i => <ChallengeCard key={i.c.challengeId} {...i} matchId={matchId} />)}<Muted>{tr('Points only. Simulated scenarios are not real results.')}</Muted></View>;
 }
 
 /* ---------------- Parallel: beat the ghost over ---------------- */
@@ -101,7 +102,7 @@ export function ParallelCard({ matchId, on }: { matchId: string; on: boolean }) 
   if (!d || (!r && !last && !arr(d.packs).length)) return null;
   return (
     <View style={styles.card} testID="parallel">
-      <Text style={styles.h}>Parallel: beat the ghost</Text>
+      <Text style={styles.h}>{tr('Parallel: beat the ghost')}</Text>
       {r ? (
         <>
           {r.story ? <Muted>{r.story}</Muted> : null}
@@ -123,11 +124,11 @@ export function ParallelCard({ matchId, on }: { matchId: string; on: boolean }) 
       {arr(d.packs).slice(0, 3).map(p => (
         <View key={str(p.packId) ?? str(p.id)} style={styles.between}>
           <View style={{ flex: 1 }}><Text style={styles.t}>{str(p.name)}</Text><Text style={styles.small}>{str(p.description) ?? 'Legend Ghost'}</Text></View>
-          {p.owned ? <Text style={styles.small}>Yours</Text> : <Pressable accessibilityRole="button" style={styles.chip} disabled={buy.isPending} onPress={() => { if (requireSignIn(signedIn)) buy.mutate(String(p.packId ?? p.id)); }}><Text style={styles.chipText}>{str(p.priceCredits) ? `${p.priceCredits} Credits` : 'Unlock'}</Text></Pressable>}
+          {p.owned ? <Text style={styles.small}>{tr('Yours')}</Text> : <Pressable accessibilityRole="button" style={styles.chip} disabled={buy.isPending} onPress={() => { if (requireSignIn(signedIn)) buy.mutate(String(p.packId ?? p.id)); }}><Text style={styles.chipText}>{str(p.priceCredits) ? `${p.priceCredits} Credits` : 'Unlock'}</Text></Pressable>}
         </View>
       ))}
       <Problem error={pick.error ?? buy.error} />
-      <Muted>Points only. Ghost overs come from recorded matches.</Muted>
+      <Muted>{tr('Points only. Ghost overs come from recorded matches.')}</Muted>
     </View>
   );
 }
@@ -153,7 +154,7 @@ export function AnalysisDepth({ matchId, on }: { matchId: string; on: boolean })
   const need402 = unlock.error instanceof ApiError && unlock.error.status === 402;
   return (
     <View style={styles.card} testID="analysis-depth">
-      <View style={styles.between}><Text style={styles.h}>Analysis depth</Text><Text style={styles.small}>Level {a.level}</Text></View>
+      <View style={styles.between}><Text style={styles.h}>{tr('Analysis depth')}</Text><Text style={styles.small}>{tr('Level')} {a.level}</Text></View>
       {a.levels.map(l => (
         <View key={l.level} style={styles.between}>
           <View style={{ flex: 1 }}><Text style={styles.t}>{l.level}. {l.name}{l.unlocked ? '  ✓' : ''}</Text>{l.description ? <Text style={styles.small}>{l.description}</Text> : null}</View>
@@ -166,7 +167,7 @@ export function AnalysisDepth({ matchId, on }: { matchId: string; on: boolean })
         </View>
       ) : null}
       {a.planUpsell ? <Muted>{a.planUpsell.text ?? a.planUpsell.message ?? ''}</Muted> : null}
-      {need402 ? <Muted>That needs more Credits. Price is shown before you spend.</Muted> : <Problem error={unlock.error} />}
+      {need402 ? <Muted>{tr('That needs more Credits. Price is shown before you spend.')}</Muted> : <Problem error={unlock.error} />}
       {a.notice ? <Muted>{a.notice}</Muted> : null}
     </View>
   );

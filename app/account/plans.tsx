@@ -7,6 +7,7 @@ import { api } from '@/api/http';
 import { Body, Button, Card, go, Loading, money, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled } from '@/components/ui';
 import { buyPlan, loadStorePlans, recoverPurchases } from '@/purchases/store';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
 interface Tier { planId: string; name: string; price_minor_units: number; currency: string; features: string[]; monthlyCredits?: number; imageUrl?: string | null }
 
@@ -32,16 +33,16 @@ export default function PlansScreen() {
   }
 
   return (
-    <Screen title="Plans">
+    <Screen title={tr('Plans')}>
       {!signedIn ? (
         <>
-          <Muted>Sign in to see plans and subscribe.</Muted>
-          <Button label="SIGN IN" onPress={() => requireSignIn(false)} />
+          <Muted>{tr('Sign in to see plans and subscribe.')}</Muted>
+          <Button label={tr('SIGN IN')} onPress={() => requireSignIn(false)} />
         </>
       ) : null}
       {tiers.isLoading || store.isLoading ? <Loading /> : null}
       <Problem error={tiers.error ?? store.error ?? error} />
-      {signedIn ? <Button secondary label="BILLING, RECEIPTS AND FAMILY" onPress={() => go('/billing')} /> : null}
+      {signedIn ? <Button secondary label={tr('BILLING, RECEIPTS AND FAMILY')} onPress={() => go('/billing')} /> : null}
       {message ? <Body>{message}</Body> : null}
       {tiers.data?.tiers.length ? <PlanCompare tiers={tiers.data.tiers} current={tier} rows={tiers.data.comparison} /> : null}
       {tiers.data?.tiers.map(t => {
@@ -56,21 +57,21 @@ export default function PlansScreen() {
           >
             {listed && !current ? (
               <Button
-                label="SUBSCRIBE" busy={busy === t.planId} disabled={!!busy}
+                label={tr('SUBSCRIBE')} busy={busy === t.planId} disabled={!!busy}
                 onPress={() => run(t.planId, () => buyPlan(listed))}
               />
             ) : null}
           </Card>
         );
       })}
-      {store.data && !store.data.length ? <Muted>Subscriptions are not available in this store yet.</Muted> : null}
+      {store.data && !store.data.length ? <Muted>{tr('Subscriptions are not available in this store yet.')}</Muted> : null}
       {signedIn && features.purchase_store_iap ? (
         <>
           <Button
-            secondary label="RESTORE PURCHASES" busy={busy === 'restore'} disabled={!!busy}
+            secondary label={tr('RESTORE PURCHASES')} busy={busy === 'restore'} disabled={!!busy}
             onPress={() => run('restore', async () => ((await recoverPurchases(true)) ? 'Purchases restored.' : 'Nothing to restore.'))}
           />
-          <Button secondary label="MANAGE SUBSCRIPTION" onPress={() => Linking.openURL(MANAGE)} />
+          <Button secondary label={tr('MANAGE SUBSCRIPTION')} onPress={() => Linking.openURL(MANAGE)} />
         </>
       ) : null}
     </Screen>

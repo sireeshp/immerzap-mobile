@@ -4,11 +4,12 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { api, ApiError } from '@/api/http';
 import { PlayerName } from '@/components/PlayerName';
-import { Button, Chip, Field, Heading, leave, Loading, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Wrap } from '@/components/ui';
+import { Button, Chip, Field, Heading, leave, Loading, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled, Windowed, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { enc, useAct } from '@/social/api';
 import { Chat } from '@/social/Chat';
 import { LiveCall, type Call } from '@/social/LiveCall';
+import { tr } from '@/i18n/tr';
 
 interface Room { name: string; host_id: string; is_public?: boolean; invite_code?: string; participants: { user_id: string; display_name?: string }[] }
 
@@ -30,10 +31,10 @@ function Inside({ id }: { id: string }) {
   if (locked) {
     return (
       <>
-        <Muted>This room is private. Ask its host for the invite code.</Muted>
-        <Field label="Invite code" value={code} onChangeText={setCode} autoCapitalize="characters" />
-        {given ? <Muted>That code did not work.</Muted> : null}
-        <Button label="JOIN" disabled={!code.trim() || code.trim() === given} onPress={() => setGiven(code.trim())} />
+        <Muted>{tr('This room is private. Ask its host for the invite code.')}</Muted>
+        <Field label={tr('Invite code')} value={code} onChangeText={setCode} autoCapitalize="characters" />
+        {given ? <Muted>{tr('That code did not work.')}</Muted> : null}
+        <Button label={tr('JOIN')} disabled={!code.trim() || code.trim() === given} onPress={() => setGiven(code.trim())} />
       </>
     );
   }
@@ -42,25 +43,25 @@ function Inside({ id }: { id: string }) {
     <>
       <Problem error={joined.error ?? room.error ?? act.error} />
       {joined.isLoading || room.isLoading ? <Loading /> : null}
-      <Button label="VOICE AND VIDEO" busy={act.isPending} disabled={!joined.isSuccess}
+      <Button label={tr('VOICE AND VIDEO')} busy={act.isPending} disabled={!joined.isSuccess}
         onPress={() => act.mutate(async () => setCall(await api<Call>(`${path}/livekit-token`, { method: 'POST' })))} />
-      <Button secondary label="LEAVE ROOM" busy={act.isPending} onPress={() => act.mutate(() => api(`${path}/leave`, { method: 'POST' }).then(leave))} />
+      <Button secondary label={tr('LEAVE ROOM')} busy={act.isPending} onPress={() => act.mutate(() => api(`${path}/leave`, { method: 'POST' }).then(leave))} />
       {host && room.data?.is_public === false ? (
         <>
-          {room.data.invite_code ? <Muted>Invite code: {room.data.invite_code}</Muted> : null}
-          <Button secondary label="NEW INVITE CODE" busy={act.isPending} onPress={renew} />
+          {room.data.invite_code ? <Muted>{tr('Invite code:')} {room.data.invite_code}</Muted> : null}
+          <Button secondary label={tr('NEW INVITE CODE')} busy={act.isPending} onPress={renew} />
         </>
       ) : null}
-      <Heading>Here now</Heading>
-      {room.data?.participants.map(p => (
+      <Heading>{tr('Here now')}</Heading>
+      {room.data ? <Windowed items={room.data.participants} noun="people" render={p => (
         <Wrap key={p.user_id}>
           <PlayerName userId={p.user_id} name={p.display_name || 'Fan'} />
           {host && p.user_id !== user?.userId ? (
-            <Chip label="Remove" onPress={() => act.mutate(() => api(`${path}/host/kick`, { body: { userId: p.user_id } }))} />
+            <Chip label={tr('Remove')} onPress={() => act.mutate(() => api(`${path}/host/kick`, { body: { userId: p.user_id } }))} />
           ) : null}
         </Wrap>
-      ))}
-      <Heading>Chat</Heading>
+      )} /> : null}
+      <Heading>{tr('Chat')}</Heading>
       <Chat path={`${path}/messages`} />
       <LiveCall call={call} onClose={() => setCall(null)} />
     </>
@@ -72,7 +73,7 @@ export default function RoomScreen() {
   const room = useQuery({ queryKey: ['room', id], queryFn: () => api<Room>(`/rooms/${enc(id)}`), retry: false });
   return (
     <Screen title={room.data?.name ?? 'Room'}>
-      <SignedIn why="Sign in to join this room."><Inside id={id} /></SignedIn>
+      <SignedIn why={tr('Sign in to join this room.')}><Inside id={id} /></SignedIn>
     </Screen>
   );
 }

@@ -8,6 +8,7 @@ import { Watched } from '@/analytics/attention';
 import { track } from '@/analytics/tracker';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import type { AdCreative, ContentItem, EndCard, PlacedAd, SponsorPlacement } from '@/types/content';
+import { tr } from '@/i18n/tr';
 
 type Spot = 'companion' | 'pause' | 'sponsor' | 'endcard';
 
@@ -36,10 +37,10 @@ export function AdCard({ ad, spot, contentId, onClose }: { ad: PlacedAd; spot: '
     <View style={styles.card}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Advert: ${ad.creative?.advertiserName ?? 'Sponsor'}`} onPress={() => open(ad.clickUrl ?? ad.creative?.ctaUrl)}>
         {ad.imageUrl ? <Image source={ad.imageUrl} style={styles.image} contentFit="cover" /> : null}
-        <Text style={styles.text}>AD · {ad.creative?.advertiserName ?? 'Sponsor'}{ad.creative?.ctaLabel ? `  ·  ${ad.creative.ctaLabel} ›` : ''}</Text>
+        <Text style={styles.text}>{tr('AD ·')} {ad.creative?.advertiserName ?? 'Sponsor'}{ad.creative?.ctaLabel ? `  ·  ${ad.creative.ctaLabel} ›` : ''}</Text>
       </Pressable>
       {onClose ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Close advert" onPress={onClose} hitSlop={12} style={styles.close}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Close advert')} onPress={onClose} hitSlop={12} style={styles.close}>
           <Text style={styles.text}>✕</Text>
         </Pressable>
       ) : null}
@@ -52,7 +53,7 @@ export function SponsorLine({ sponsor, contentId }: { sponsor: SponsorPlacement;
   const open = useAdvert(sponsor.creative, contentId, 'sponsor');
   return (
     <Pressable accessibilityRole="button" style={styles.card} onPress={() => open()}>
-      <Text style={styles.text}>Sponsored by {sponsor.provider ?? sponsor.creative?.advertiserName}{sponsor.creative?.ctaLabel ? `  ·  ${sponsor.creative.ctaLabel} ›` : ''}</Text>
+      <Text style={styles.text}>{tr('Sponsored by')} {sponsor.provider ?? sponsor.creative?.advertiserName}{sponsor.creative?.ctaLabel ? `  ·  ${sponsor.creative.ctaLabel} ›` : ''}</Text>
     </Pressable>
   );
 }
@@ -82,7 +83,7 @@ export function EndPanel({ card, next, contentId, onReplay }: { card?: EndCard; 
           <View style={styles.nextText}>
             <Text style={styles.text}>{held ? 'UP NEXT' : `UP NEXT IN ${left}`}</Text>
             <Text style={styles.title} numberOfLines={2}>{next.info?.title}</Text>
-            <Text style={styles.play}>▶ Play now</Text>
+            <Text style={styles.play}>{tr('▶ Play now')}</Text>
           </View>
         </Pressable>
       ) : card?.imageUrl ? <Image source={card.imageUrl} style={styles.image} contentFit="cover" /> : null}
@@ -90,9 +91,9 @@ export function EndPanel({ card, next, contentId, onReplay }: { card?: EndCard; 
       {card?.subtitle ? <Text style={styles.text}>{card.subtitle}</Text> : null}
       <View style={styles.row}>
         {next && !held ? (
-          <Pressable accessibilityRole="button" onPress={() => setHeld(true)} style={styles.button}><Text style={styles.text}>CANCEL</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setHeld(true)} style={styles.button}><Text style={styles.text}>{tr('CANCEL')}</Text></Pressable>
         ) : null}
-        <Pressable accessibilityRole="button" onPress={onReplay} style={styles.button}><Text style={styles.text}>WATCH AGAIN</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={onReplay} style={styles.button}><Text style={styles.text}>{tr('WATCH AGAIN')}</Text></Pressable>
         {card?.ctas?.map((c, i) => <EndButton key={i} cta={c} contentId={contentId} onOpen={() => setHeld(true)} />)}
       </View>
     </View>

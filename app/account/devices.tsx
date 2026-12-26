@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert } from 'react-native';
 import { api } from '@/api/http';
 import { Button, Card, Empty, Loading, Problem, Screen, SignedIn, useLeaveIfDisabled } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 
 interface DeviceRow { device_id: string; device_name?: string; platform?: string; last_seen_at?: string; current: boolean }
 
@@ -33,17 +34,17 @@ function Devices() {
         />
       ))}
       {(list.data?.length ?? 0) > 1 ? (
-        <Button secondary label="SIGN OUT EVERYWHERE ELSE" busy={remove.isPending} onPress={() => confirm('Sign out all other devices?', '/me/devices')} />
+        <Button secondary label={tr('SIGN OUT EVERYWHERE ELSE')} busy={remove.isPending} onPress={() => confirm('Sign out all other devices?', '/me/devices')} />
       ) : null}
-      {list.data?.length === 1 ? <Empty>Only this device is signed in.</Empty> : null}
+      {list.data?.length === 1 ? <Empty>{tr('Only this device is signed in.')}</Empty> : null}
     </>
   );
 }
 
 export default function DevicesScreen() {
   return (
-    <Screen title="Signed-in devices">
-      <SignedIn why="Sign in to see your devices."><Devices /></SignedIn>
+    <Screen title={tr('Signed-in devices')}>
+      <SignedIn why={tr('Sign in to see your devices.')}><Devices /></SignedIn>
     </Screen>
   );
 }

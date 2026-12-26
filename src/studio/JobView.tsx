@@ -7,6 +7,7 @@ import { api } from '@/api/http';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { Pill } from './Fields';
 import { nextFor, running, summaryOf, type Job, type Kind, type Tool } from './tools';
+import { tr } from '@/i18n/tr';
 
 function Player({ uri, audio }: { uri: string; audio?: boolean }) {
   const player = useVideoPlayer(uri);
@@ -62,9 +63,9 @@ export function JobView({ first, tools, onNext, onAgain, onCancelled }: {
             <ActivityIndicator color={colors.brand} />
             <View style={{ flex: 1 }}>
               <Text style={styles.strong}>{job.status === 'queued' ? 'Waiting to start' : 'Making it now'}</Text>
-              <Text style={styles.meta}>You can leave this page. It will be in your Library.</Text>
+              <Text style={styles.meta}>{tr('You can leave this page. It will be in your Library.')}</Text>
             </View>
-            <Pill label="Cancel" onPress={() => { cancel().catch(() => undefined); }} />
+            <Pill label={tr('Cancel')} onPress={() => { cancel().catch(() => undefined); }} />
           </View>
         </View>
       ) : null}
@@ -76,7 +77,7 @@ export function JobView({ first, tools, onNext, onAgain, onCancelled }: {
             : kind === 'audio' ? <Player uri={url} audio />
             : <Words uri={url} />}
           <Pressable accessibilityRole="link" onPress={() => { Linking.openURL(url).catch(() => undefined); }}>
-            <Text style={styles.link}>Open full size</Text>
+            <Text style={styles.link}>{tr('Open full size')}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -84,16 +85,16 @@ export function JobView({ first, tools, onNext, onAgain, onCancelled }: {
       {job.status === 'failed' || job.status === 'cancelled' ? (
         <View style={styles.card}>
           <Text style={styles.strong}>{job.status === 'failed' ? 'It stopped before finishing.' : 'Cancelled.'}</Text>
-          <Text style={styles.meta}>{job.error ? `${job.error} ` : ''}No credits were charged.</Text>
-          <View style={styles.next}><Pill label="Try again" onPress={() => onAgain(job)} /></View>
+          <Text style={styles.meta}>{job.error ? `${job.error} ` : ''}{tr('No credits were charged.')}</Text>
+          <View style={styles.next}><Pill label={tr('Try again')} onPress={() => onAgain(job)} /></View>
         </View>
       ) : null}
 
       {job.status === 'completed' && url ? (
         <View style={styles.next}>
-          {nextFor(tools, kind, job.feature_id).length ? <Text style={styles.meta}>Next</Text> : null}
+          {nextFor(tools, kind, job.feature_id).length ? <Text style={styles.meta}>{tr('Next')}</Text> : null}
           {nextFor(tools, kind, job.feature_id).map(t => <Pill key={t.id} label={t.title} price={t.credits_cost} onPress={() => onNext(t.id, kind, url)} />)}
-          <Pill label="Make another" onPress={() => onAgain(job)} />
+          <Pill label={tr('Make another')} onPress={() => onAgain(job)} />
         </View>
       ) : null}
     </View>

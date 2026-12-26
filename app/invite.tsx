@@ -1,12 +1,13 @@
 /** Invite friends by email or phone. They need no account yet; when they join with a verified number, you earn points. */
 import * as Clipboard from 'expo-clipboard';
-import { useLocalSearchParams } from 'expo-router';
+import { useRouteParams } from '@/components/sheetContext';
 import { useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '@/api/http';
-import { Button, Field, Heading, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
+import { Button, Field, go, Heading, Loading, Muted, Problem, Screen, SignedIn, Windowed } from '@/components/ui';
 import { contactOf, dialFor, maskContact, sendInvites, useInvites, useInviteSummary, useRefreshInvites, worth, type InviteResult } from '@/auth/invite';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 const SAYS: Record<string, string> = {
   sent: 'Invite sent', already_invited: 'Already invited', already_member: 'Already on Immerzap', invalid: 'Not a valid email or number', limit: 'Daily limit reached',
@@ -17,7 +18,7 @@ const STATUS: Record<string, { label: string; color: string }> = { joined: { lab
 const FOR: Record<string, string> = { match: 'this match', game: 'this game room', watch: 'this watch party', challenge: 'this challenge' };
 
 function Body() {
-  const { kind, target } = useLocalSearchParams<{ kind?: string; target?: string }>();
+  const { kind, target } = useRouteParams<{ kind?: string; target?: string }>();
   const context = kind && target ? { kind: String(kind), target: String(target) } : null;
   const summary = useInviteSummary();
   const list = useInvites();
@@ -45,37 +46,37 @@ function Body() {
   };
 
   if (summary.isLoading) return <Loading />;
-  if (unavailable) return <Muted>Invites are not available yet. Check back soon.</Muted>;
+  if (unavailable) return <Muted>{tr('Invites are not available yet. Check back soon.')}</Muted>;
   return (
     <>
       <View style={styles.hero}>
         <Text style={styles.big}>{s?.pointsEarned ?? 0}</Text>
-        <Text style={styles.sub}>points earned from invites</Text>
+        <Text style={styles.sub}>{tr('points earned from invites')}</Text>
         <View style={styles.row}>
-          <Text style={styles.stat}><Text style={styles.n}>{s?.joined ?? 0}</Text> joined</Text>
-          <Text style={styles.stat}><Text style={styles.n}>{s?.pending ?? 0}</Text> waiting</Text>
-          {s?.remainingToday != null ? <Text style={styles.stat}><Text style={styles.n}>{s.remainingToday}</Text> left today</Text> : null}
+          <Text style={styles.stat}><Text style={styles.n}>{s?.joined ?? 0}</Text> {tr('joined')}</Text>
+          <Text style={styles.stat}><Text style={styles.n}>{s?.pending ?? 0}</Text> {tr('waiting')}</Text>
+          {s?.remainingToday != null ? <Text style={styles.stat}><Text style={styles.n}>{s.remainingToday}</Text> {tr('left today')}</Text> : null}
         </View>
-        {worth(s) ? <Text style={styles.fine}>You earn {worth(s)} for each friend who joins. Real people only: each number counts once.</Text> : null}
+        {worth(s) ? <Text style={styles.fine}>{tr('You earn')} {worth(s)} {tr('for each friend who joins. Real people only: each number counts once.')}</Text> : null}
       </View>
 
       {s?.link ? (
         <View style={styles.card}>
-          <Heading>Share your link</Heading>
+          <Heading>{tr('Share your link')}</Heading>
           <Text style={styles.link} selectable>{s.link}</Text>
-          {s.code ? <Muted>Your code: {s.code}</Muted> : null}
+          {s.code ? <Muted>{tr('Your code:')} {s.code}</Muted> : null}
           <View style={styles.row}>
             <View style={{ flex: 1 }}><Button label={copied ? 'COPIED' : 'COPY LINK'} secondary onPress={() => { Clipboard.setStringAsync(s.link).then(() => setCopied(true)).catch(() => undefined); }} /></View>
-            <View style={{ flex: 1 }}><Button label="SHARE" onPress={() => { Share.share({ message: `Join me on Immerzap: ${s.link}`, url: s.link }).catch(() => undefined); }} /></View>
+            <View style={{ flex: 1 }}><Button label={tr('SHARE')} onPress={() => { Share.share({ message: `Join me on Immerzap: ${s.link}`, url: s.link }).catch(() => undefined); }} /></View>
           </View>
         </View>
       ) : null}
 
       <View style={styles.card}>
-        <Heading>Invite by email or phone</Heading>
-        <Muted>They do not need an account{context ? `, and the link takes them to ${FOR[context.kind] ?? 'it'}` : ''}. Add as many as you like, with the country code for numbers.</Muted>
-        <Field label="Email or mobile number" value={text} onChangeText={setText} autoCapitalize="none" keyboardType="email-address" onSubmitEditing={add} />
-        <Button secondary label="ADD" disabled={!text.trim()} onPress={add} />
+        <Heading>{tr('Invite by email or phone')}</Heading>
+        <Muted>{tr('They do not need an account')}{context ? `, and the link takes them to ${FOR[context.kind] ?? 'it'}` : ''}{tr('. Add as many as you like, with the country code for numbers.')}</Muted>
+        <Field label={tr('Email or mobile number')} value={text} onChangeText={setText} autoCapitalize="none" keyboardType="email-address" onSubmitEditing={add} />
+        <Button secondary label={tr('ADD')} disabled={!text.trim()} onPress={add} />
         {bad ? <Text style={styles.bad}>{bad}</Text> : null}
         {added.length ? (
           <View style={styles.chips}>
@@ -88,13 +89,21 @@ function Body() {
         ) : null}
         <Problem error={error} />
         <Button label={`SEND ${added.length || ''} INVITE${added.length === 1 ? '' : 'S'}`.replace('  ', ' ')} busy={busy} disabled={!added.length} onPress={send} />
-        {results.map(r => <Text key={r.to} style={[styles.result, r.status === 'sent' ? { color: '#2BD576' } : null]}>{maskContact(r.to)}: {SAYS[r.status] ?? r.status}</Text>)}
+        {results.map(r => (
+          <View key={r.to} style={{ gap: spacing.s }}>
+            <Text style={[styles.result, r.status === 'sent' ? { color: '#2BD576' } : null]}>{maskContact(r.to)}: {r.status === 'already_member' && r.person ? `Already on Immerzap as ${r.person.displayName ?? (r.person.handle ? `@${r.person.handle}` : 'a fan')}` : SAYS[r.status] ?? r.status}</Text>
+            {/* The profile has follow and message; the server only names people who allow it. */}
+            {r.status === 'already_member' && r.person ? <Button secondary label={tr('VIEW PROFILE AND FOLLOW')} onPress={() => go(`/people/${encodeURIComponent(r.person!.userId)}`)} /> : null}
+            {/* A challenge is a question about a match, so it is offered only when this screen was opened for one. */}
+            {r.status === 'already_member' && r.person && context?.kind === 'match' ? <Button label={tr('CHALLENGE THEM')} onPress={() => go(`/predict/create?matchId=${encodeURIComponent(context.target)}&invite=${encodeURIComponent(r.person!.userId)}&inviteName=${encodeURIComponent(r.person!.displayName ?? (r.person!.handle ? `@${r.person!.handle}` : ''))}`)} /> : null}
+          </View>
+        ))}
       </View>
 
       {list.data?.length ? (
         <View style={styles.card}>
-          <Heading>Your invites</Heading>
-          {list.data.map(i => {
+          <Heading>{tr('Your invites')}</Heading>
+          <Windowed items={list.data} noun="invites" gap={spacing.m} render={i => {
             const st = STATUS[i.status] ?? { label: i.status, color: colors.textMuted };
             return (
               <View key={i.inviteId} style={styles.invite}>
@@ -102,7 +111,7 @@ function Body() {
                 <Text style={[styles.state, { color: st.color }]}>{st.label}{i.status === 'joined' && i.points ? `  +${i.points}` : ''}</Text>
               </View>
             );
-          })}
+          }} />
         </View>
       ) : null}
     </>
@@ -111,8 +120,8 @@ function Body() {
 
 export default function InviteScreen() {
   return (
-    <Screen title="Invite friends" wide={720}>
-      <SignedIn why="Sign in to invite friends and earn points."><Body /></SignedIn>
+    <Screen title={tr('Invite friends')} wide={720}>
+      <SignedIn why={tr('Sign in to invite friends and earn points.')}><Body /></SignedIn>
     </Screen>
   );
 }

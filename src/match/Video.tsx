@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { apiBase } from '@/api/config';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import type { MatchExperience } from './api';
+import { tr } from '@/i18n/tr';
 
 function Player({ url, onError }: { url: string; onError: () => void }) {
   const player = useVideoPlayer(url, p => { p.play(); });
@@ -24,17 +25,17 @@ export function VideoPanel({ data }: { data: MatchExperience }) {
   const behind = v.latencyMs ? Math.round(v.latencyMs / 1000) : 0;
   const home = data.match.teams.find(t => t.teamId === s?.battingTeamId);
   return (
-    <View style={styles.box} accessibilityLabel="Live video">
-      {url && !failed ? <Player url={url} onError={() => setFailed(true)} /> : <View style={styles.off}><Text style={styles.offText}>Video isn't playing. Follow the ball-by-ball below.</Text></View>}
+    <View style={styles.box} accessibilityLabel={tr('Live video')}>
+      {url && !failed ? <Player url={url} onError={() => setFailed(true)} /> : <View style={styles.off}><Text style={styles.offText}>{tr('Video isn\'t playing. Follow the ball-by-ball below.')}</Text></View>}
       <View style={styles.badges} pointerEvents="none">
-        {data.match.status === 'live' ? <Text style={styles.live}>● LIVE</Text> : null}
-        {behind ? <Text style={styles.behind}>About {behind}s behind the data</Text> : null}
+        {data.match.status === 'live' ? <Text style={styles.live}>{tr('● LIVE')}</Text> : null}
+        {behind ? <Text style={styles.behind}>{tr('About')} {behind}{tr('s behind the data')}</Text> : null}
       </View>
       {s?.runs != null ? (
         <View style={styles.score} pointerEvents="none">
           <Text style={styles.scoreText}>{home?.shortName} {s.runs}/{s.wickets}</Text>
-          <Text style={styles.ov}>{s.oversDisplay} ov</Text>
-          {s.runsRequired != null ? <Text style={styles.need}>Need {s.runsRequired}</Text> : null}
+          <Text style={styles.ov}>{s.oversDisplay} {tr('ov')}</Text>
+          {s.runsRequired != null ? <Text style={styles.need}>{tr('Need')} {s.runsRequired}</Text> : null}
         </View>
       ) : null}
     </View>

@@ -8,6 +8,7 @@ import { Chip, Heading, Muted, Problem, requireSignIn, Wrap } from '@/components
 import { useSession } from '@/state/session';
 import { spacing } from '@/theme/tokens';
 import { nameOf } from './CaptionPicker';
+import { tr } from '@/i18n/tr';
 
 export interface Dub { lang: string; url: string }
 interface Answer { status: string; url?: string; jobId?: string }
@@ -51,16 +52,16 @@ export function DubPicker({ contentId, active, onChange }: {
   return (
     <View style={styles.box}>
       <Wrap>
-        <Chip label="Original audio" on={!active && !wanted} onPress={() => pick('')} />
+        <Chip label={tr('Original audio')} on={!active && !wanted} onPress={() => pick('')} />
         <Chip label={active ? `Dubbed: ${nameOf(active.lang)}` : 'Dub'} on={!!active || open} onPress={() => requireSignIn(signedIn) && setOpen(!open)} />
       </Wrap>
       {open && signedIn ? (
         <>
-          <Heading>Listen in</Heading>
+          <Heading>{tr('Listen in')}</Heading>
           <Wrap>{languages.data?.items.map(l => <Chip key={l} label={nameOf(l)} on={wanted === l} onPress={() => pick(l)} />)}</Wrap>
         </>
       ) : null}
-      {wanted && dub.isFetching ? <Muted>Making the {nameOf(wanted)} track. This can take a few minutes.</Muted> : null}
+      {wanted && dub.isFetching ? <Muted>{tr('Making the')} {nameOf(wanted)} {tr('track. This can take a few minutes.')}</Muted> : null}
       <Problem error={languages.error ?? dub.error} />
     </View>
   );

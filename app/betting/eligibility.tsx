@@ -7,6 +7,7 @@ import { api, ApiError } from '@/api/http';
 import { Body, Button, Card, Heading, leave, Loading, Muted, Problem, Remedy, Screen, SignedIn } from '@/components/ui';
 import { useExperience } from '@/play/betMode';
 import { colors } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 interface Check {
   mode: string; state: 'ok' | 'action_needed' | 'restricted' | 'off'; eligible: boolean; needs?: string | null; message?: string;
@@ -31,28 +32,28 @@ function Check() {
     <>
       <Heading>{check.isPending ? 'Checking your account' : 'Your account'}</Heading>
       {check.isPending ? <Loading /> : null}
-      {d?.selectionCleared ? <Muted>Updated: your selection was cleared.</Muted> : null}
+      {d?.selectionCleared ? <Muted>{tr('Updated: your selection was cleared.')}</Muted> : null}
       {d?.steps.map(s => (
         <Card key={s.id} title={s.label} detail={WORDS[s.state]}>
           <MaterialIcons name={ICON[s.state]} size={22} color={s.state === 'fail' ? colors.loss : colors.brand} />
         </Card>
       ))}
-      {d && d.state === 'ok' ? <Body>You can use this.</Body> : null}
+      {d && d.state === 'ok' ? <Body>{tr('You can use this.')}</Body> : null}
       {d && d.state === 'action_needed' ? <><Muted>{d.message}</Muted><Remedy reason={d.needs} /></> : null}
-      {d && d.state === 'restricted' ? <><Muted>{d.message ?? 'Not available for this account.'}</Muted><Button secondary label="SUPPORT LINE, 24 HOURS" onPress={() => Linking.openURL('https://www.begambleaware.org').catch(() => undefined)} /></> : null}
+      {d && d.state === 'restricted' ? <><Muted>{d.message ?? 'Not available for this account.'}</Muted><Button secondary label={tr('SUPPORT LINE, 24 HOURS')} onPress={() => Linking.openURL('https://www.begambleaware.org').catch(() => undefined)} /></> : null}
       {failed ? (
         <>
-          <Heading>We couldn't check your account</Heading>
+          <Heading>{tr('We couldn\'t check your account')}</Heading>
           <Muted>{((check.error as ApiError).detail as { message?: string } | undefined)?.message ?? "We haven't confirmed anything yet, so betting stays unavailable. Try again."}</Muted>
-          <Button label="RETRY" busy={check.isPending} onPress={() => run()} />
+          <Button label={tr('RETRY')} busy={check.isPending} onPress={() => run()} />
         </>
       ) : <Problem error={check.error} />}
-      <Button secondary label="BACK" onPress={leave} />
+      <Button secondary label={tr('BACK')} onPress={leave} />
     </>
   );
 }
 
 export default function EligibilityScreen() {
   const exp = useExperience();
-  return <Screen title="Account check"><SignedIn why={`Sign in to check your account for ${exp.labels.title.toLowerCase()}.`}><Check /></SignedIn></Screen>;
+  return <Screen title={tr('Account check')}><SignedIn why={`Sign in to check your account for ${exp.labels.title.toLowerCase()}.`}><Check /></SignedIn></Screen>;
 }

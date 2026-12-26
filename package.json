@@ -18,7 +18,8 @@
     "web:build": "expo export --platform web --output-dir dist && node scripts/web/seo.mjs dist",
     "web:serve": "node scripts/web/serve.mjs dist",
     "test:web": "node --test tests/web/*.test.mjs",
-    "check:jsx": "node scripts/check-jsx-text.js"
+    "check:jsx": "node scripts/check-jsx-text.js",
+    "strings": "node scripts/strings.mjs"
   },
   "dependencies": {
     "@bacons/apple-targets": "^5.0.0",

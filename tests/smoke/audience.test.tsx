@@ -62,7 +62,9 @@ it('says nothing during an advert', async () => {
 });
 
 it('is understood by the server', async () => {
-  const home = await api<{ modules: { items: { contentId: string }[] }[] }>('/containers/container_home');
-  await expect(api<{ audienceCount: number }>('/audience/heartbeat', { body: { contentId: home.modules[0]!.items[0]!.contentId, stopped: false } }))
+  const home = await api<{ modules: { items: { contentId: string; contentType: string }[] }[] }>('/containers/container_home');
+  // Only videos and live channels are watchable; match cards (bet_…) are after the backend deploy, and adverts and offers never.
+  const watchable = home.modules.flatMap(m => m.items).find(i => /^(video|immersive|live)\./.test(i.contentType))!;
+  await expect(api<{ audienceCount: number }>('/audience/heartbeat', { body: { contentId: watchable.contentId, stopped: false } }))
     .resolves.toEqual({ audienceCount: expect.any(Number) });
 });

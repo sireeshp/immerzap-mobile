@@ -30,8 +30,10 @@ it('fills every seat with computers when a phone can only watch', () => {
 });
 
 it('formats money from minor units', () => {
-  expect(money(150)).toBe('1.50 USD');
-  expect(money(5, 'eur')).toBe('0.05 EUR');
+  expect(money(150)).toMatch(/1\.50/);
+  expect(money(5, 'eur')).toMatch(/0\.05/);
+  // Whole units x100 in every currency: 1000 yen arrives as 100000 and has no decimals.
+  expect(money(100000, 'jpy')).toMatch(/1,000(?!\.)/);
 });
 
 it('locks content an unknown plan asks for', () => {

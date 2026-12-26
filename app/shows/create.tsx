@@ -15,6 +15,7 @@ import { GuideCard } from '@/shows/Guide';
 import { FieldInput } from '@/shows/Fields';
 import { colors, spacing } from '@/theme/tokens';
 import { VoiceChat, type ToolAnswer } from '@/voice/VoiceChat';
+import { tr } from '@/i18n/tr';
 
 interface Draft { title: string; description: string; language: string; items: Values[]; draftsLeftToday: number; note?: string }
 
@@ -120,17 +121,17 @@ function Editor({ form, saved }: { form: Builder; saved?: UserGame }) {
       <>
         {form.ai.available ? (
           <>
-            <Heading>Describe your game</Heading>
-            <Field label="One sentence is enough. For example: a cricket quiz for six friends" value={idea} onChangeText={setIdea} maxLength={500} multiline />
-            <Button label="MAKE IT FOR ME" busy={instant.isPending} disabled={idea.trim().length < 5} onPress={() => instant.mutate()} />
+            <Heading>{tr('Describe your game')}</Heading>
+            <Field label={tr('One sentence is enough. For example: a cricket quiz for six friends')} value={idea} onChangeText={setIdea} maxLength={500} multiline />
+            <Button label={tr('MAKE IT FOR ME')} busy={instant.isPending} disabled={idea.trim().length < 5} onPress={() => instant.mutate()} />
             <Problem error={instant.error} />
-            <Muted>The AI picks the format and writes it. You can change anything, then open a room.</Muted>
+            <Muted>{tr('The AI picks the format and writes it. You can change anything, then open a room.')}</Muted>
           </>
         ) : null}
         {fee ? <Muted>{`Saving a new game costs ${fee} play points. It is free with a membership.`}</Muted> : null}
         <Heading>{form.ai.available ? 'Or choose the kind of game' : 'What kind of game?'}</Heading>
         {form.creatorGuide ? (
-          <Card title="How making a game works">
+          <Card title={tr('How making a game works')}>
             {form.creatorGuide.steps?.map((x, i) => <Muted key={i}>{`${i + 1}. ${x}`}</Muted>)}
             {form.creatorGuide.earnings ? <Muted>{form.creatorGuide.earnings}</Muted> : null}
           </Card>
@@ -144,22 +145,22 @@ function Editor({ form, saved }: { form: Builder; saved?: UserGame }) {
   return (
     <>
       <Card title={template.title} detail={[template.description, typeof template.howItPlays === 'string' ? template.howItPlays : ''].filter(Boolean).join('\n')}>
-        {typeof template.howItPlays === 'object' ? <GuideCard guide={template.howItPlays} title="How it plays" /> : null}
+        {typeof template.howItPlays === 'object' ? <GuideCard guide={template.howItPlays} title={tr('How it plays')} /> : null}
         {template.tips?.map((t, i) => <Muted key={i}>{`• ${t}`}</Muted>)}
       </Card>
-      {!game ? <Button secondary label="CHANGE FORMAT" onPress={() => setTemplate(undefined)} /> : null}
+      {!game ? <Button secondary label={tr('CHANGE FORMAT')} onPress={() => setTemplate(undefined)} /> : null}
 
       {form.ai.available && left > 0 ? (
         <>
-          <Heading>Let the AI write it</Heading>
+          <Heading>{tr('Let the AI write it')}</Heading>
           <Field label={form.ai.instructionLabel} value={asked} onChangeText={setAsked} maxLength={form.ai.maxLength} multiline />
-          <Button label="WRITE IT FOR ME" busy={draft.isPending} disabled={asked.trim().length < 3} onPress={() => draft.mutate({ templateId: template.templateId, instruction: asked.trim(), count: 10 })} />
+          <Button label={tr('WRITE IT FOR ME')} busy={draft.isPending} disabled={asked.trim().length < 3} onPress={() => draft.mutate({ templateId: template.templateId, instruction: asked.trim(), count: 10 })} />
           <Muted>{`${left} AI drafts left today. You can change anything it writes.`}</Muted>
           <Problem error={draft.error} />
         </>
       ) : null}
       {note ? <Muted>{note}</Muted> : null}
-      {form.ai.voice?.available ? <Button secondary label="TALK IT THROUGH WITH AI" onPress={() => setTalking(true)} /> : null}
+      {form.ai.voice?.available ? <Button secondary label={tr('TALK IT THROUGH WITH AI')} onPress={() => setTalking(true)} /> : null}
       {talking ? (
         <Modal visible animationType="slide" onRequestClose={() => setTalking(false)}>
           <SafeAreaView style={{ flex: 1, backgroundColor: colors.void, padding: spacing.m }}>
@@ -189,28 +190,28 @@ function Editor({ form, saved }: { form: Builder; saved?: UserGame }) {
         <Button secondary label={`ADD A ${template.items.label.toUpperCase()}`} onPress={() => { setItems(now => [...now, blank(template.items.fields)]); setDirty(true); }} />
       ) : null}
 
-      <Heading>Name it</Heading>
+      <Heading>{tr('Name it')}</Heading>
       {form.fields.map(f => (
         <FieldInput key={f.key} field={f} fields={form.fields} values={about} onChange={v => { setAbout(now => ({ ...now, [f.key]: v })); setDirty(true); }} />
       ))}
       {!game && fee ? <Muted>{`Saving costs ${fee} play points. Free with a membership.`}</Muted> : null}
       <Problem error={save.error} />
       <Button label={game ? 'SAVE CHANGES' : 'SAVE'} busy={save.isPending} disabled={!String(about.title ?? '').trim() || !dirty} onPress={() => save.mutate()} />
-      {game?.listed === false ? <Muted>It waits for a check before others can find it. You can host it privately now.</Muted> : null}
+      {game?.listed === false ? <Muted>{tr('It waits for a check before others can find it. You can host it privately now.')}</Muted> : null}
 
       {game && !dirty ? (
         <>
-          <Heading>Host it</Heading>
+          <Heading>{tr('Host it')}</Heading>
           {form.room.fields.map(f => (
             <FieldInput key={f.key} field={f} fields={form.room.fields} values={room} onChange={v => setRoom(now => ({ ...now, [f.key]: v }))} />
           ))}
           <Problem error={host.error} />
-          <Button label="OPEN A ROOM" busy={host.isPending} onPress={() => host.mutate()} />
+          <Button label={tr('OPEN A ROOM')} busy={host.isPending} onPress={() => host.mutate()} />
         </>
       ) : null}
       {game ? (
         <>
-          <Button secondary label="DELETE THIS GAME" busy={remove.isPending} onPress={() => confirm('Delete this game?', 'It cannot be brought back.', () => remove.mutate())} />
+          <Button secondary label={tr('DELETE THIS GAME')} busy={remove.isPending} onPress={() => confirm('Delete this game?', 'It cannot be brought back.', () => remove.mutate())} />
           <Problem error={remove.error} />
         </>
       ) : null}
@@ -233,7 +234,7 @@ export default function CreateGameScreen() {
   const { gameId } = useLocalSearchParams<{ gameId?: string }>();
   return (
     <Screen title={gameId ? 'Your game' : 'Make a game'}>
-      <SignedIn why="Sign in to make and host your own games."><Create key={gameId} gameId={gameId} /></SignedIn>
+      <SignedIn why={tr('Sign in to make and host your own games.')}><Create key={gameId} gameId={gameId} /></SignedIn>
     </Screen>
   );
 }

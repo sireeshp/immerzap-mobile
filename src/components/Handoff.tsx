@@ -2,6 +2,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { api } from '@/api/http';
 import { Button, Card, Problem } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 
 export interface HandoffState {
   roomId?: string;
@@ -21,7 +22,7 @@ export function Handoff({ what, note }: { what: () => HandoffState; note: string
   }
   return (
     <>
-      <Button secondary label="CONTINUE IN HEADSET" busy={give.isPending} onPress={() => give.mutate()} />
+      <Button secondary label={tr('CONTINUE IN HEADSET')} busy={give.isPending} onPress={() => give.mutate()} />
       <Problem error={give.error} />
     </>
   );

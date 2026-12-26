@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '@/api/http';
 import { Button, Card, Chip, Field, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
 export interface Bracket { matchId: string; round: number; a: string | null; b: string | null; winner: string | null }
 export interface Tournament {
@@ -27,19 +28,19 @@ export default function TournamentsScreen() {
   });
 
   return (
-    <Screen title="Tournaments">
-      <Muted>Free to join.</Muted>
-      <Field label="Start your own" placeholder="Tournament name" value={title} onChangeText={setTitle} maxLength={80} />
+    <Screen title={tr('Tournaments')} list={{
+      data: list.data?.items ?? [], key: t => t.id,
+      render: t => <Card title={t.title} detail={`${t.status} · ${t.entrants.length}/${t.maxEntrants} players`} onPress={() => go(`/arena/tournaments/${encodeURIComponent(t.id)}`)} />,
+    }}>
+      <Muted>{tr('Free to join.')}</Muted>
+      <Field label={tr('Start your own')} placeholder={tr('Tournament name')} value={title} onChangeText={setTitle} maxLength={80} />
       <Wrap>{[4, 8, 16, 32].map(n => <Chip key={n} label={`${n} players`} on={size === n} onPress={() => setSize(n)} />)}</Wrap>
       <Problem error={create.error} />
-      <Button label="CREATE TOURNAMENT" busy={create.isPending} disabled={!title.trim()} onPress={() => requireSignIn(signedIn) && create.mutate()} />
-      <Heading>All tournaments</Heading>
+      <Button label={tr('CREATE TOURNAMENT')} busy={create.isPending} disabled={!title.trim()} onPress={() => requireSignIn(signedIn) && create.mutate()} />
+      <Heading>{tr('All tournaments')}</Heading>
       {list.isLoading ? <Loading /> : null}
       <Problem error={list.error} />
-      {list.data && !list.data.items.length ? <Muted>None yet.</Muted> : null}
-      {list.data?.items.map(t => (
-        <Card key={t.id} title={t.title} detail={`${t.status} · ${t.entrants.length}/${t.maxEntrants} players`} onPress={() => go(`/arena/tournaments/${encodeURIComponent(t.id)}`)} />
-      ))}
+      {list.data && !list.data.items.length ? <Muted>{tr('None yet.')}</Muted> : null}
     </Screen>
   );
 }

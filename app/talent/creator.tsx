@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '@/api/http';
 import { Body, Button, Field, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
 import { useAct } from '@/social/api';
+import { tr } from '@/i18n/tr';
 
 interface Application {
   status: string; reason?: string | null; eligible: boolean;
@@ -19,7 +20,7 @@ function Form() {
 
   return (
     <>
-      {status !== 'none' ? <Body>Your application is {status}.</Body> : null}
+      {status !== 'none' ? <Body>{tr('Your application is')} {status}.</Body> : null}
       {reason ? <Muted>{reason}</Muted> : null}
       {eligible ? (
         <>
@@ -28,7 +29,7 @@ function Form() {
               onChangeText={t => setAnswers(a => ({ ...a, [f.key]: t }))} />
           ))}
           <Problem error={send.error} />
-          <Button label="SEND APPLICATION" busy={send.isPending} disabled={fields.some(f => f.required && !answers[f.key]?.trim())}
+          <Button label={tr('SEND APPLICATION')} busy={send.isPending} disabled={fields.some(f => f.required && !answers[f.key]?.trim())}
             onPress={() => send.mutate(() => api('/creator/application', { body: { answers } }))} />
         </>
       ) : null}
@@ -38,8 +39,8 @@ function Form() {
 
 export default function CreatorScreen() {
   return (
-    <Screen title="Creator application">
-      <SignedIn why="Sign in to apply."><Form /></SignedIn>
+    <Screen title={tr('Creator application')}>
+      <SignedIn why={tr('Sign in to apply.')}><Form /></SignedIn>
     </Screen>
   );
 }

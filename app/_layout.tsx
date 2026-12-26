@@ -24,6 +24,7 @@ import { refreshAccount, renewSignIn } from '@/auth/signIn';
 import { Live } from '@/social/Live';
 import { RouteGate } from '@/api/gate';
 import { Toasts } from '@/api/toast';
+import { SignInPromptHost } from '@/components/SignInPrompt';
 import { AlertHost } from '@/web/AlertHost';
 import { UserStream } from '@/api/userStream';
 import { recoverPurchases } from '@/purchases/store';
@@ -34,7 +35,8 @@ export default function RootLayout() {
 
   // A 401 here is how a phone learns it was signed out from another device.
   const syncAccount = useCallback(() => {
-    refreshAccount().catch(() => undefined);
+    // A recent answer is enough on start; actions that change the account ask again themselves.
+    refreshAccount(10 * 60_000).catch(() => undefined);
     renewSignIn().catch(() => undefined);
   }, []);
 
@@ -56,7 +58,8 @@ export default function RootLayout() {
     // Once the sign-in sheet has gone: an alert raised while it closes can be lost.
     const ask = setTimeout(() => offerGuestWatched().catch(() => undefined), 800);
     return () => clearTimeout(ask);
-  }, [ready, token, syncAccount]);
+  // The token is swapped now and then; that must not run all of this again, only a different sign-in or sign-out.
+  }, [ready, !!token, syncAccount]);
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.void).catch(() => undefined);
@@ -120,6 +123,7 @@ export default function RootLayout() {
           <RouteGate />
           <UserStream />
           <Toasts />
+          <SignInPromptHost />
           {isWeb ? <AlertHost /> : null}
           <ShotDriver />
           {isWeb ? <TopNav /> : null}

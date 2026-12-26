@@ -9,6 +9,7 @@ import { Questions, typedAnswers, type Question } from '@/play/Questions';
 import { useSession } from '@/state/session';
 import { enc } from '@/social/api';
 import { type PaidGame, useMyPaidGames } from '.';
+import { tr } from '@/i18n/tr';
 
 export default function PaidGameScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -45,7 +46,7 @@ export default function PaidGameScreen() {
             <>
               <Questions questions={g.questions} value={value} onChange={(q, v) => setAnswers(a => ({ ...a, [q]: v }))} />
               <Problem error={enter.error} />
-              {enter.error instanceof ApiError && enter.error.status === 402 ? <Button secondary label="OPEN WALLET" onPress={() => go('/people/wallet')} /> : null}
+              {enter.error instanceof ApiError && enter.error.status === 402 ? <Button secondary label={tr('OPEN WALLET')} onPress={() => go('/people/wallet')} /> : null}
               <Button
                 label={`ENTER FOR ${money(g.entryFeeMinorUnits, g.currency)}`} busy={enter.isPending}
                 disabled={blocked || g.questions.some(q => value(q) === '')}

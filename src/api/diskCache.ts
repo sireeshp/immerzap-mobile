@@ -10,10 +10,18 @@ let generation = 0;
 /** Files are read as they are asked for, so there is nothing to bring in first. */
 export async function loadCache(): Promise<void> {}
 
-export function readCache<T>(key: string): T | undefined {
+interface Saved { saved: number; data: unknown }
+const isSaved = (v: unknown): v is Saved => !!v && typeof v === 'object' && 'saved' in v && 'data' in v;
+
+/** The saved copy; with `maxAgeMs`, only if it is that fresh (a copy from before dates were kept counts as old). */
+export function readCache<T>(key: string, maxAgeMs?: number): T | undefined {
   try {
     const f = file(key);
-    return f.exists ? (JSON.parse(f.textSync()) as T) : undefined;
+    if (!f.exists) return undefined;
+    const v: unknown = JSON.parse(f.textSync());
+    const saved = isSaved(v) ? v.saved : 0;
+    if (maxAgeMs != null && Date.now() - saved > maxAgeMs) return undefined;
+    return (isSaved(v) ? v.data : v) as T;
   } catch {
     return undefined;
   }
@@ -24,7 +32,7 @@ export async function cached<T>(key: string, load: Promise<T>): Promise<T> {
   const data = await load;
   if (started === generation) {
     try {
-      await file(key).write(JSON.stringify(data));
+      await file(key).write(JSON.stringify({ saved: Date.now(), data }));
     } catch {
       // A cache that cannot be written only costs a slower start.
     }

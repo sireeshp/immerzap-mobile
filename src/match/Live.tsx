@@ -1,11 +1,12 @@
 /** Live cricket reads from the server: same-ball comparison, phase analysis and series leaders. Each shows only when the server lists it. */
 import { StyleSheet, Text, View } from 'react-native';
-import { Loading } from '@/components/ui';
+import { Loading, Windowed } from '@/components/ui';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { askAbout } from './Chat';
 import { ChartView } from './Charts';
 import type { Analysis, BallComparison, Chart, MatchExperience, OverSummaries, SeriesStats } from './api';
 import { useResource } from './api';
+import { tr } from '@/i18n/tr';
 
 const words = (k: string) => k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').toLowerCase();
 const SIDE = { home: '#5B8BFF', away: '#FF3B57' };
@@ -41,8 +42,6 @@ export function BallCompare({ data }: { data: MatchExperience }) {
   );
 }
 
-const PHASE_ORDER = ['Powerplay', 'Middle overs', 'Death overs'];
-
 export function PhaseAnalysis({ data }: { data: MatchExperience }) {
   const q = useResource<Analysis>(data.resources.analysis, 'analysis', data.revision);
   if (!data.resources.analysis) return null;
@@ -53,19 +52,20 @@ export function PhaseAnalysis({ data }: { data: MatchExperience }) {
   const proj = a.projection;
   return (
     <View style={styles.card}>
-      <Text style={styles.h}>Match analysis</Text>
+      <Text style={styles.h}>{tr('Match analysis')}</Text>
       <Now now={a.now} />
       {proj?.runs != null ? (
         <View style={styles.proj}>
-          <Text style={styles.muted}>Projected total</Text>
+          <Text style={styles.muted}>{tr('Projected total')}</Text>
           <Text style={styles.big}>{proj.runs}</Text>
-          <Text style={styles.muted}>{proj.low != null && proj.high != null ? `Likely ${proj.low}–${proj.high}` : ''}{proj.atCurrentRate != null ? `${proj.low != null ? ' · ' : ''}${proj.atCurrentRate} at the current rate` : ''}</Text>
+          <Text style={styles.muted}>{proj.low != null && proj.high != null ? `Likely ${proj.low}–${proj.high}` : ''}{proj.atCurrentRate != null && proj.low == null ? `${proj.atCurrentRate} at the current rate` : ''}</Text>
         </View>
       ) : null}
       {a.phases?.length ? (
         <View style={{ gap: spacing.s }}>
-          <View style={styles.tr}><Text style={[styles.muted, { flex: 1.2 }]}>Phase</Text>{a.phases.map(s => <Text key={s.teamId} style={[styles.th, { color: SIDE[s.side as 'home' | 'away'] ?? colors.text }]}>{s.name}</Text>)}</View>
-          {PHASE_ORDER.map(ph => (
+          <View style={styles.tr}><Text style={[styles.muted, { flex: 1.2 }]}>{tr('Phase')}</Text>{a.phases.map(s => <Text key={s.teamId} style={[styles.th, { color: SIDE[s.side as 'home' | 'away'] ?? colors.text }]}>{s.name}</Text>)}</View>
+          {/* The server names the phases (Powerplay and Death overs in limited-overs, New ball and Second new ball in Tests). */}
+          {[...new Set(a.phases.flatMap(s => s.phases.map(p => p.phase)))].map(ph => (
             <View key={ph} style={styles.tr}>
               <Text style={[styles.name, { flex: 1.2 }]}>{ph}</Text>
               {a.phases!.map(s => {
@@ -74,13 +74,13 @@ export function PhaseAnalysis({ data }: { data: MatchExperience }) {
               })}
             </View>
           ))}
-          <Text style={styles.muted}>* still in progress</Text>
+          <Text style={styles.muted}>{tr('* still in progress')}</Text>
         </View>
       ) : null}
-      {a.partnership && nums(a.partnership) ? <Text style={styles.muted}>Partnership: {nums(a.partnership)}</Text> : null}
-      {a.lastFiveOvers && nums(a.lastFiveOvers) ? <Text style={styles.muted}>Last five overs: {nums(a.lastFiveOvers)}</Text> : null}
+      {a.partnership && nums(a.partnership) ? <Text style={styles.muted}>{tr('Partnership:')} {nums(a.partnership)}</Text> : null}
+      {a.lastFiveOvers && nums(a.lastFiveOvers) ? <Text style={styles.muted}>{tr('Last five overs:')} {nums(a.lastFiveOvers)}</Text> : null}
       {a.insights?.map((t, i) => <Text key={i} style={styles.insight}>• {t}</Text>)}
-      <Text style={styles.link} accessibilityRole="button" onPress={() => askAbout('Explain the match analysis so far')}>Ask AI about this</Text>
+      <Text style={styles.link} accessibilityRole="button" onPress={() => askAbout('Explain the match analysis so far')}>{tr('Ask AI about this')}</Text>
     </View>
   );
 }
@@ -89,27 +89,30 @@ const SIDES = ['#5B8BFF', '#FF3B57', '#00E0C7', '#FFC857'];
 
 /** The chance of each result from the main market's own probabilities (not a pick, so it lives with the analysis). */
 export function WinProbability({ data }: { data: MatchExperience }) {
-  const sel = (data.markets[0]?.selections ?? []).filter(x => x.probability != null);
+  // The winner market, with the Draw when the server offers one (Tests), so each result has its own part of the bar.
+  const main = data.markets.find(m => /win/i.test(`${(m as { marketType?: string }).marketType ?? ''} ${m.name}`) && m.selections.some(x => x.probability != null)) ?? data.markets[0];
+  const sel = (main?.selections ?? []).filter(x => x.probability != null);
+  const tone = (x: { label: string }, i: number) => (/^draw$/i.test(x.label) ? '#8A93A6' : SIDES[i % SIDES.length]);
   if (sel.length < 2) return null;
   return (
     <View style={styles.card}>
-      <Text style={styles.h}>Live Win Probability</Text>
+      <Text style={styles.h}>{tr('Live Win Probability')}</Text>
       {/* A side at 1-2% is too thin to see as a bar segment: the favourite fills the bar and that side is a small dot with its value. */}
       <View style={styles.winRow}>
         <View style={styles.winBar}>
-          {sel.map((x, i) => (x.probability! < 0.03 ? null : <View key={x.selectionId} style={{ flex: x.probability!, backgroundColor: SIDES[i % SIDES.length] }} />))}
+          {sel.map((x, i) => (x.probability! < 0.03 ? null : <View key={`${x.selectionId ?? x.label}-${i}`} style={{ flex: x.probability!, backgroundColor: tone(x, i) }} />))}
         </View>
         {sel.map((x, i) => (x.probability! < 0.03 ? (
-          <View key={x.selectionId} style={styles.winTiny}>
-            <View style={[styles.winDotBig, { backgroundColor: SIDES[i % SIDES.length] }]} />
+          <View key={`${x.selectionId ?? x.label}-${i}`} style={styles.winTiny}>
+            <View style={[styles.winDotBig, { backgroundColor: tone(x, i) }]} />
             <Text style={styles.winTinyText}>{Math.max(1, Math.round(x.probability! * 100))}%</Text>
           </View>
         ) : null))}
       </View>
       <View style={styles.winLegend}>
         {sel.map((x, i) => (
-          <View key={x.selectionId} style={styles.winItem}>
-            <View style={[styles.winDot, { backgroundColor: SIDES[i % SIDES.length] }]} />
+          <View key={`${x.selectionId ?? x.label}-${i}`} style={styles.winItem}>
+            <View style={[styles.winDot, { backgroundColor: tone(x, i) }]} />
             <Text style={styles.winText}>{x.label} <Text style={styles.winPct}>{Math.round(x.probability! * 100)}%</Text></Text>
           </View>
         ))}
@@ -127,11 +130,11 @@ export function OverByOver({ data }: { data: MatchExperience }) {
   const team = (id?: string) => data.match.teams.find(t => t.teamId === id)?.shortName;
   return (
     <View style={styles.card}>
-      <Text style={styles.h}>Over by over</Text>
-      {list.map(o => (
+      <Text style={styles.h}>{tr('Over by over')}</Text>
+      <Windowed items={list} step={12} noun="overs" render={o => (
         <View key={`${o.inningsNo ?? 0}-${o.over}`} style={styles.over}>
           <View style={styles.ovHead}>
-            <Text style={styles.ovTitle}>Over {o.over}{o.inProgress ? <Text style={styles.ovLive}>  IN PROGRESS</Text> : null}</Text>
+            <Text style={styles.ovTitle}>{tr('Over')} {o.over}{o.inProgress ? <Text style={styles.ovLive}>  {tr('IN PROGRESS')}</Text> : null}</Text>
             {o.score ? <Text style={styles.ovScore}>{o.score}</Text> : null}
           </View>
           <Text style={styles.muted}>{[o.teamName ?? team(o.teamId), o.runs != null ? `${o.runs} ${o.runs === 1 ? 'run' : 'runs'}` : '', o.wickets ? `${o.wickets} ${o.wickets === 1 ? 'wicket' : 'wickets'}` : '', o.phase].filter(Boolean).join(' · ')}</Text>
@@ -143,8 +146,8 @@ export function OverByOver({ data }: { data: MatchExperience }) {
           {o.summary ? <Text style={styles.now}>{o.summary}</Text> : null}
           {o.highlights?.map((h, i) => <Text key={i} style={styles.insight}>• {h}</Text>)}
         </View>
-      ))}
-      {q.data?.source ? <Text style={styles.muted}>Source: {q.data.source}</Text> : null}
+      )} />
+      {q.data?.source ? <Text style={styles.muted}>{tr('Source:')} {q.data.source}</Text> : null}
     </View>
   );
 }
@@ -162,8 +165,8 @@ export function SeriesLeaders({ data }: { data: MatchExperience }) {
     k === 'mostRuns' ? `${p.runs} runs` : k === 'bestStrikeRate' ? `SR ${p.strikeRate}` : k === 'mostWickets' ? `${p.wickets} wkts` : `econ ${p.economy}`;
   return (
     <View style={styles.card}>
-      <Text style={styles.h}>This series</Text>
-      {s.matches != null ? <Text style={styles.muted}>After {s.matches} {s.matches === 1 ? 'match' : 'matches'}{s.series ? ` · ${s.series}` : ''}</Text> : null}
+      <Text style={styles.h}>{tr('This series')}</Text>
+      {s.matches != null ? <Text style={styles.muted}>{tr('After')} {s.matches} {s.matches === 1 ? 'match' : 'matches'}{s.series ? ` · ${s.series}` : ''}</Text> : null}
       {groups.map(([k, label]) => (
         <View key={k} style={{ gap: 2 }}>
           <Text style={styles.sub}>{label}</Text>

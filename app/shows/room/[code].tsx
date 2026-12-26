@@ -3,13 +3,14 @@ import { useLocalSearchParams } from 'expo-router';
 import { Screen, SignedIn } from '@/components/ui';
 import { RoomPlay } from '@/shows/RoomPlay';
 import { useSession } from '@/state/session';
+import { tr } from '@/i18n/tr';
 
 export default function ShowRoomScreen() {
   const { code, night } = useLocalSearchParams<{ code: string; night?: string }>();
   const { signedIn } = useSession();
   return (
-    <Screen title="Game room" fill={signedIn}>
-      <SignedIn why="Sign in to play.">
+    <Screen title={tr('Game room')} fill={signedIn}>
+      <SignedIn why={tr('Sign in to play.')}>
         <RoomPlay key={code} code={code} nightId={night} />
       </SignedIn>
     </Screen>

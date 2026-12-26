@@ -45,14 +45,25 @@ export async function loadCache(): Promise<void> {
   });
 }
 
-export const readCache = <T>(key: string): T | undefined => memory.get(key) as T | undefined;
+interface Saved { saved: number; data: unknown }
+const isSaved = (v: unknown): v is Saved => !!v && typeof v === 'object' && 'saved' in v && 'data' in v;
+
+/** The saved copy; with `maxAgeMs`, only if it is that fresh (a copy from before dates were kept counts as old). */
+export function readCache<T>(key: string, maxAgeMs?: number): T | undefined {
+  const v = memory.get(key);
+  if (v === undefined) return undefined;
+  const saved = isSaved(v) ? v.saved : 0;
+  if (maxAgeMs != null && Date.now() - saved > maxAgeMs) return undefined;
+  return (isSaved(v) ? v.data : v) as T;
+}
 
 export async function cached<T>(key: string, load: Promise<T>): Promise<T> {
   const started = generation;
   const data = await load;
   if (started === generation) {
-    memory.set(key, data);
-    void write(store => store.put(data, key));
+    const entry: Saved = { saved: Date.now(), data };
+    memory.set(key, entry);
+    void write(store => store.put(entry, key));
   }
   return data;
 }

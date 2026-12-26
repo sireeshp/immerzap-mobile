@@ -8,6 +8,7 @@ import { Body, Button, Heading, Loading, Muted, Problem, Screen, SignedIn, useLe
 import { PlayerName } from '@/components/PlayerName';
 import { Questions, typedAnswers, type Question } from '@/play/Questions';
 import { gameLine, type Game } from './index';
+import { tr } from '@/i18n/tr';
 
 interface Detail extends Game {
   questions: Question[]; creatorId: string; joined: boolean; myAnswers: Record<string, string | number> | null;
@@ -54,37 +55,37 @@ function GameView({ id, code }: { id: string; code?: string }) {
   return (
     <>
       <Body>{g.title}</Body>
-      <Muted>{gameLine(g)} · pot {g.pot} chips · entry {g.entry_chips}{'\n'}Closes {new Date(g.closes_at).toLocaleString()}</Muted>
+      <Muted>{gameLine(g)} {tr('· pot')} {g.pot} {tr('chips · entry')} {g.entry_chips}{'\n'}{tr('Closes')} {new Date(g.closes_at).toLocaleString()}</Muted>
       {g.inviteCode ? (
         <Button secondary label={`SHARE INVITE CODE ${g.inviteCode}`} onPress={() => Share.share({ message: `Join my Immerzap game "${g.title}" with code ${g.inviteCode}` })} />
       ) : null}
 
       {entering || posting ? (
         <>
-          {posting ? <Heading>Post the real result</Heading> : null}
+          {posting ? <Heading>{tr('Post the real result')}</Heading> : null}
           <Questions questions={g.questions} value={value} onChange={(q, v) => setAnswers(a => ({ ...a, [q]: v }))} />
           {posting ? (
-            <Button label="POST RESULT" busy={busy} disabled={!filled} onPress={() => act('resolve', { outcome: typed() })} />
+            <Button label={tr('POST RESULT')} busy={busy} disabled={!filled} onPress={() => act('resolve', { outcome: typed() })} />
           ) : (
             <Button label={g.joined ? 'UPDATE MY ENTRY' : 'JOIN'} busy={busy} disabled={!filled} onPress={() => act('enter', { answers: typed(), inviteCode: code ?? g.inviteCode })} />
           )}
         </>
       ) : g.joined ? (
-        <Muted>You are in this game.</Muted>
+        <Muted>{tr('You are in this game.')}</Muted>
       ) : null}
 
       {g.status === 'resolved' ? (
         <>
-          <Muted>The result is posted. Winnings are paid after a 10 minute dispute window.</Muted>
-          {g.joined ? <Button secondary label="DISPUTE RESULT" busy={busy} onPress={() => act('dispute')} /> : null}
-          <Button label="PAY OUT" busy={busy} onPress={() => act('finalize')} />
+          <Muted>{tr('The result is posted. Winnings are paid after a 10 minute dispute window.')}</Muted>
+          {g.joined ? <Button secondary label={tr('DISPUTE RESULT')} busy={busy} onPress={() => act('dispute')} /> : null}
+          <Button label={tr('PAY OUT')} busy={busy} onPress={() => act('finalize')} />
         </>
       ) : null}
       <Problem error={error} />
 
-      {g.results?.length ? <Heading>Results</Heading> : null}
+      {g.results?.length ? <Heading>{tr('Results')}</Heading> : null}
       {g.results?.map(r => <PlayerName key={r.userId} userId={r.userId} name={r.name ?? 'Player'} after={`: ${r.score} points, won ${r.won} chips`} />)}
-      {g.seedHash ? <Muted>Fair draw. Seed hash: {g.seedHash}{g.serverSeed ? `\nServer seed: ${g.serverSeed}` : ''}</Muted> : null}
+      {g.seedHash ? <Muted>{tr('Fair draw. Seed hash:')} {g.seedHash}{g.serverSeed ? `\nServer seed: ${g.serverSeed}` : ''}</Muted> : null}
     </>
   );
 }
@@ -92,8 +93,8 @@ function GameView({ id, code }: { id: string; code?: string }) {
 export default function GameScreen() {
   const { id, code } = useLocalSearchParams<{ id: string; code?: string }>();
   return (
-    <Screen title="Game" chips>
-      <SignedIn why="Sign in to play."><GameView id={id} code={code} /></SignedIn>
+    <Screen title={tr('Game')} chips>
+      <SignedIn why={tr('Sign in to play.')}><GameView id={id} code={code} /></SignedIn>
     </Screen>
   );
 }

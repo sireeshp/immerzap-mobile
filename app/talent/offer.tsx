@@ -6,6 +6,7 @@ import { Button, Chip, Field, Heading, Loading, Muted, Problem, Screen, SignedIn
 import { useSession } from '@/state/session';
 import { enc, useAct, when } from '@/social/api';
 import { KINDS, type Talent } from '.';
+import { tr } from '@/i18n/tr';
 
 const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
 
@@ -18,12 +19,12 @@ function Slots({ talent }: { talent: Talent }) {
 
   return (
     <>
-      <Heading>Your free times</Heading>
-      {talent.availability?.flatMap(s => s.windows).map(w => <Muted key={w.start}>{when(w.start)} to {when(w.end)}</Muted>)}
-      <Field label="Start (YYYY-MM-DD HH:MM, your time)" value={start} onChangeText={setStart} placeholder="2027-01-31 18:00" />
-      <Field label="Length in minutes" value={minutes} onChangeText={t => setMinutes(t.replace(/\D/g, ''))} keyboardType="number-pad" />
+      <Heading>{tr('Your free times')}</Heading>
+      {talent.availability?.flatMap(s => s.windows).map(w => <Muted key={w.start}>{when(w.start)} {tr('to')} {when(w.end)}</Muted>)}
+      <Field label={tr('Start (YYYY-MM-DD HH:MM, your time)')} value={start} onChangeText={setStart} placeholder="2027-01-31 18:00" />
+      <Field label={tr('Length in minutes')} value={minutes} onChangeText={t => setMinutes(t.replace(/\D/g, ''))} keyboardType="number-pad" />
       <Problem error={act.error} />
-      <Button label="ADD TIME" busy={act.isPending} disabled={!valid}
+      <Button label={tr('ADD TIME')} busy={act.isPending} disabled={!valid}
         onPress={() => act.mutate(async () => {
           await api('/talent/me/slots', { body: { start: at.toISOString(), end: new Date(at.getTime() + Number(minutes) * 60_000).toISOString() } });
           setStart('');
@@ -47,12 +48,12 @@ function Apply({ approved }: { approved?: Talent }) {
   return (
     <>
       <Heading>{approved ? 'Your details' : 'Apply'}</Heading>
-      <Field label="Public name" value={name} onChangeText={setName} maxLength={64} />
+      <Field label={tr('Public name')} value={name} onChangeText={setName} maxLength={64} />
       <Wrap>{KINDS.map(k => <Chip key={k} label={k} on={kind === k} onPress={() => setKind(k)} />)}</Wrap>
-      <Field label="About you" value={bio} onChangeText={setBio} multiline maxLength={500} />
-      <Field label="Sports (comma separated)" value={sports} onChangeText={setSports} />
-      <Field label="Language codes (comma separated)" value={languages} onChangeText={setLanguages} autoCapitalize="none" />
-      <Field label="Price per minute (USD)" value={rate} onChangeText={setRate} keyboardType="decimal-pad" />
+      <Field label={tr('About you')} value={bio} onChangeText={setBio} multiline maxLength={500} />
+      <Field label={tr('Sports (comma separated)')} value={sports} onChangeText={setSports} />
+      <Field label={tr('Language codes (comma separated)')} value={languages} onChangeText={setLanguages} autoCapitalize="none" />
+      <Field label={tr('Price per minute (USD)')} value={rate} onChangeText={setRate} keyboardType="decimal-pad" />
       <Problem error={act.error} />
       {status ? <Muted>{status === 'approved' ? 'Saved.' : `Sent. Your application is ${status}.`}</Muted> : null}
       <Button secondary={!!approved} label={approved ? 'SAVE' : 'SEND APPLICATION'} busy={act.isPending}
@@ -75,7 +76,7 @@ function Offer() {
   if (me.isLoading) return <Loading />;
   return (
     <>
-      {me.data ? <Slots talent={me.data} /> : <Muted>Applications are checked before your profile appears.</Muted>}
+      {me.data ? <Slots talent={me.data} /> : <Muted>{tr('Applications are checked before your profile appears.')}</Muted>}
       <Apply approved={me.data} />
     </>
   );
@@ -83,8 +84,8 @@ function Offer() {
 
 export default function OfferScreen() {
   return (
-    <Screen title="Offer your time">
-      <SignedIn why="Sign in to offer your time."><Offer /></SignedIn>
+    <Screen title={tr('Offer your time')}>
+      <SignedIn why={tr('Sign in to offer your time.')}><Offer /></SignedIn>
     </Screen>
   );
 }
