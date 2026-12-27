@@ -1,4 +1,5 @@
 /** An open room: who is here, voice and video, and chat. */
+import { FeatureUpgrade } from '@/components/UpgradeCard';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -42,6 +43,7 @@ function Inside({ id }: { id: string }) {
   return (
     <>
       <Problem error={joined.error ?? room.error ?? act.error} />
+      <FeatureUpgrade feature="voice_call" />
       {joined.isLoading || room.isLoading ? <Loading /> : null}
       <Button label={tr('VOICE AND VIDEO')} busy={act.isPending} disabled={!joined.isSuccess}
         onPress={() => act.mutate(async () => setCall(await api<Call>(`${path}/livekit-token`, { method: 'POST' })))} />

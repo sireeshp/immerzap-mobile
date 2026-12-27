@@ -1,4 +1,5 @@
 /** Your plan, add-ons, receipts and codes. New plans are bought on the Plans screen. */
+import { convertOffer } from '@/offers/api';
 import { useDigitalCheckout } from '@/api/access';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
@@ -28,7 +29,7 @@ function Credits() {
   const packs = useQuery({ queryKey: ['credit-packs'], queryFn: () => api<Packs>('/credits/packs') });
   const note = packs.data?.websiteNote;
   const inStore = useStoreItems('ai_credits');
-  const buy = useMutation({ mutationFn: (sku: string) => buyProduct(sku) });
+  const buy = useMutation({ mutationFn: (sku: string) => buyProduct(sku), onSuccess: () => convertOffer() });
   if (!packs.data?.items.length && !note) return null;
   return (
     <>

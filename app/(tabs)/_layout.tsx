@@ -7,6 +7,7 @@ import { useExperience } from '@/play/betMode';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLayout } from '@/api/client';
+import { appRoute, useNavigation } from '@/api/navigation';
 import { activePath, BEFORE_LAYOUT, splitTabs, tabsOf } from '@/api/nav';
 import { isWeb } from '@/web/nav';
 import { iconFor } from '@/theme/icons';
@@ -21,9 +22,16 @@ function ServerTabBar() {
   // The Bet tab is called Predict for people who play for points; the server says which.
   const named = (layout?.navigation?.items?.length ? layout.navigation.items : BEFORE_LAYOUT)
     .map(i => (i.itemId === 'nav_bet' && !exp.legacy ? { ...i, label: exp.labels.tab } : i));
-  const tabs = tabsOf(named);
+  const nav = useNavigation()?.tabs;
+  // The server's own split (main tabs, and what goes behind More) when it sends one.
+  const fromServer = (t: { id: string; label: string; icon?: string; route: string; badge?: string | number | null }) =>
+    ({ item: { itemId: t.id, label: t.label, iconName: t.icon, badgeCount: typeof t.badge === 'number' ? t.badge : t.badge ? Number(t.badge) || undefined : undefined } as (typeof named)[number], path: appRoute(t.route) });
+  const tabs = nav?.all?.length ? nav.all.map(fromServer) : tabsOf(named);
   const here = activePath(tabs, pathname);
-  const { main, more } = splitTabs(tabs);
+  const split = nav?.main?.length
+    ? { main: nav.main.map(fromServer), more: (nav.more?.items ?? []).filter(i => i.route).map(i => fromServer({ id: i.id, label: i.label, icon: i.icon, route: i.route!, badge: i.badge })) }
+    : splitTabs(tabs);
+  const { main, more } = split;
   const [sheet, setSheet] = useState(false);
   const moreOn = more.some(t => t.path === here);
   const tint = layout?.branding?.branding?.primaryColorHex ?? colors.text;

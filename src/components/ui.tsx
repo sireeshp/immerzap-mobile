@@ -23,6 +23,7 @@ import { isPredict, useExperience } from '@/play/betMode';
 import { LockableScroll } from './layout';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
+import { UpgradeNotice } from '@/components/UpgradeCard';
 
 /** A screen can float something over its corner, such as a help button, from deep inside its own content. */
 const FloatingContext = createContext<(node: ReactNode) => void>(() => undefined);
@@ -73,7 +74,7 @@ export function Windowed<T>({ items, render, step = 20, gap = spacing.s, noun = 
   );
 }
 
-export function Screen({ title, children, chips, screenId, fill, center, wide, backTo, list }: {
+export function Screen({ title, children, chips, screenId, fill, center, wide, backTo, list, dialogTitle }: {
   title: string; children?: ReactNode;
   /** The body is one long list: draws only the rows near the viewport. `children` become the part above the list. */
   list?: ScreenList;
@@ -89,6 +90,8 @@ export function Screen({ title, children, chips, screenId, fill, center, wide, b
   wide?: number;
   /** Where Back goes when the screen belongs to a parent (such as a match); otherwise it goes to the previous screen. */
   backTo?: Href;
+  /** What a dialog over the match says in its heading (the action), when `title` is the match. */
+  dialogTitle?: string;
 }) {
   const path = usePathname();
   const server = useScreenText(screenId);
@@ -106,13 +109,19 @@ export function Screen({ title, children, chips, screenId, fill, center, wide, b
     return (
       <View style={{ flex: 1 }}>
         <View style={styles.header}>
-          <Text style={styles.title} numberOfLines={1}>{server?.title || title}</Text>
+          <Text style={styles.title} numberOfLines={1}>{dialogTitle || server?.title || title}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={tr('Close')} onPress={sheet.close} hitSlop={12}>
             <MaterialIcons name="close" size={24} color={colors.text} />
           </Pressable>
         </View>
         <LockableScroll contentStyle={styles.body}>
-          <View style={styles.stack}>{children}</View>
+          <View style={styles.stack}>
+            {dialogTitle && title !== dialogTitle ? <Text style={styles.muted}>{title}</Text> : null}
+            {children}
+            {list ? list.data.map((it, i) => <View key={list.key ? list.key(it, i) : String((it as { id?: unknown })?.id ?? i)}>{list.render(it, i)}</View>) : null}
+            {list && !list.data.length ? list.empty : null}
+            {list?.footer}
+          </View>
         </LockableScroll>
       </View>
     );
@@ -268,6 +277,9 @@ export function Empty({ children, screenId }: { children: ReactNode; screenId?: 
 export function Problem({ error }: { error: unknown }) {
   if (!error) return null;
   const reason = error instanceof ApiError ? error.reason : undefined;
+  // A plan that lacks the feature: the server's words and its ready card, not a plain error.
+  const d = error instanceof ApiError && error.status === 402 ? (error.detail as { code?: string; message?: string } | undefined) : undefined;
+  if (d && typeof d === 'object' && d.code === 'upgrade_required') return <UpgradeNotice message={d.message} card={d as any} />;
   return (
     <>
       <Text style={styles.error} accessibilityRole="alert">{(error as Error).message ?? String(error)}</Text>

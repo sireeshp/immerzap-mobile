@@ -9,7 +9,10 @@ import { colors, sizes, spacing, typography } from '@/theme/tokens';
 // react-native-webview 14 types don't resolve against RN 0.88 JSX typings yet.
 const WebView = RNWebView as unknown as React.ComponentType<React.ComponentProps<typeof RNWebView>>;
 
-export interface Call { url: string; token: string }
+import type { UpgradeCardData } from '@/api/entitlements';
+import { UpgradeNotice } from '@/components/UpgradeCard';
+/** `perks` and `upgrade` come with the token: who may speak or use the camera is the server's call, and what to offer when not. */
+export interface Call { url: string; token: string; /** Going live: what is published (the camera, or the screen with its sound). */ source?: 'camera' | 'screen'; perks?: { canSpeak?: boolean; canVideo?: boolean; vip?: boolean }; upgrade?: UpgradeCardData[] }
 
 const page = (call: Call, micOn: boolean, viewOnly = false) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,7 +29,7 @@ const page = (call: Call, micOn: boolean, viewOnly = false) => `<!doctype html>
   button.on{background:#5b8bff;border-color:#5b8bff}
 </style>
 <div id="status">Connecting…</div><div id="tiles"></div>
-${viewOnly ? '' : '<nav><button id="mic">Mic</button><button id="cam">Camera</button></nav>'}
+${viewOnly ? '' : `<nav>${call.perks?.canSpeak === false ? '' : '<button id="mic">Mic</button>'}${call.perks?.canVideo === false || call.source === 'screen' ? '' : '<button id="cam">Camera</button>'}${call.source === 'screen' ? '<button id="scr">Share screen</button>' : ''}</nav>`}
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.19.2/dist/livekit-client.umd.js"></script>
 <script>
 (async () => {
@@ -72,9 +75,11 @@ ${viewOnly ? '' : '<nav><button id="mic">Mic</button><button id="cam">Camera</bu
       try { await set(!isOn()); } catch (e) { status.textContent = 'Allow microphone and camera access to use them'; }
       button.classList.toggle('on', isOn());
     };
-    mic.onclick = () => toggle(mic, () => room.localParticipant.isMicrophoneEnabled, v => room.localParticipant.setMicrophoneEnabled(v));
-    cam.onclick = () => toggle(cam, () => room.localParticipant.isCameraEnabled, v => room.localParticipant.setCameraEnabled(v));
-    if (${micOn}) mic.onclick();
+    if (mic) mic.onclick = () => toggle(mic, () => room.localParticipant.isMicrophoneEnabled, v => room.localParticipant.setMicrophoneEnabled(v));
+    if (cam) cam.onclick = () => toggle(cam, () => room.localParticipant.isCameraEnabled, v => room.localParticipant.setCameraEnabled(v));
+    const scr = document.getElementById('scr');
+    if (scr) scr.onclick = () => toggle(scr, () => room.localParticipant.isScreenShareEnabled, v => room.localParticipant.setScreenShareEnabled(v, { audio: true }));
+    if (${micOn} && mic) mic.onclick();
   } catch (e) {
     status.textContent = 'Call unavailable: ' + e.message;
   }
@@ -84,6 +89,7 @@ ${viewOnly ? '' : '<nav><button id="mic">Mic</button><button id="cam">Camera</bu
 /** `micOn={false}` for audiences: they listen first and unmute if they want to. */
 export function LiveCall({ call, onClose, micOn = true, viewOnly = false }: { call: Call | null; onClose: () => void; micOn?: boolean; viewOnly?: boolean }) {
   const [ready, setReady] = useState(Platform.OS !== 'android');
+  const cards = call?.upgrade ?? [];
 
   // Android asks at run time; the page can only use what the app has been given.
   useEffect(() => {
@@ -100,6 +106,7 @@ export function LiveCall({ call, onClose, micOn = true, viewOnly = false }: { ca
         <Pressable style={styles.close} onPress={onClose} accessibilityRole="button">
           <Text style={styles.closeText}>{viewOnly ? 'CLOSE' : 'CLOSE CALL'}</Text>
         </Pressable>
+        {!viewOnly && cards.length ? <View style={{ gap: 8, paddingHorizontal: 12, paddingBottom: 8 }}>{cards.map((c, i) => <UpgradeNotice key={i} card={c} />)}</View> : null}
         <View style={{ flex: 1 }}>
           {call && ready ? (
             <WebView

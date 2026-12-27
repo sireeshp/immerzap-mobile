@@ -10,6 +10,7 @@ import { useSession } from '@/state/session';
 import { api } from './http';
 import { openStream, type SseEvent } from './sse';
 import { showToast } from './toast';
+import { showMoment } from './moments';
 
 interface Envelope { eventId?: string; eventType?: string; sequence?: number; payload?: Record<string, any> }
 
@@ -51,6 +52,9 @@ export function handleUserEvent(client: QueryClient, e: SseEvent, seen: Set<stri
   // Replays after a reconnect carry events we already applied.
   if (env.eventId) { if (seen.has(env.eventId)) return null; seen.add(env.eventId); if (seen.size > 200) seen.delete(seen.values().next().value as string); }
   for (const queryKey of KEYS[type] ?? []) client.invalidateQueries({ queryKey });
+  // A server nudge ({title, body, button, action}) shows as the same dismissible card.
+  if (type === 'nudge') showMoment({ title: env.payload?.title, body: env.payload?.body, action: { label: env.payload?.button ?? env.payload?.action?.label, route: env.payload?.action?.route } }, env.eventId ?? `${Date.now()}`);
+  if (type === 'match.moment') showMoment(env.payload ?? {}, env.eventId ?? `${Date.now()}`);
   const say = sayEvent(type, env.payload);
   if (say) showToast(say.text, say.to, say.tone);
   return env;

@@ -6,7 +6,8 @@ export interface FantasyMatch {
 }
 export interface Constraints { size: number; budget: number; max_per_team: number; roles: Record<string, [number, number]>; captainMultiplier?: number; viceCaptainMultiplier?: number; maxBackups?: number }
 export interface Player { id: string; name: string; image?: string | null; side: 'home' | 'away'; role: string; credits: number | null; playing: boolean; unavailable: boolean; reason?: string; points?: number | null; selectedByPct?: number }
-export interface FantasyDetail extends FantasyMatch { constraints: Constraints; playersAnnounced: boolean; lineupConfirmed: boolean; note?: string; players: Player[] }
+export interface FantasyDetail extends FantasyMatch { constraints: Constraints; playersAnnounced: boolean; lineupConfirmed: boolean; note?: string; lockedNote?: string; actions?: FantasyAction[]; players: Player[] }
+export interface FantasyAction { actionId: string; label: string; type?: string; method?: string; route?: string }
 export interface Team { teamId: string; matchId: string; name?: string | null; number?: number; players: string[]; captain?: string; viceCaptain?: string; credits?: number; backups?: string[]; points?: number }
 export interface Contest {
   contestId: string; matchId: string; name: string; kind: string; currency: string; entryFee: number; maxEntries: number; entries: number; spotsLeft: number;

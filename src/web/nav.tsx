@@ -4,8 +4,9 @@ import { Link, usePathname, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useLayout } from '@/api/client';
+import { appRoute, useNavigation } from '@/api/navigation';
 import { BEFORE_LAYOUT, linksThatFit, tabsOf } from '@/api/nav';
-import { useSession } from '@/state/session';
+import { HeaderActions, useMoreLinks } from '@/components/HeaderActions';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
 
@@ -15,7 +16,10 @@ const WIDE = 900;
 
 /** The website's header is the same navigation the phone's tabs are. */
 export function useMenu() {
+  const server = useNavigation()?.tabs?.all;
+  // Every hook runs on every render, before any early return.
   const items = useLayout().data?.navigation?.items;
+  if (server?.length) return server.map(t => ({ id: t.id, path: appRoute(t.route), label: t.label }));
   return tabsOf(items?.length ? items : BEFORE_LAYOUT).map(t => ({ id: t.item.itemId ?? t.path, path: t.path, label: t.item.label ?? '' }));
 }
 
@@ -31,7 +35,9 @@ export function TopNav() {
   const { width } = useWindowDimensions();
   const path = usePathname();
   const menu = useMenu();
-  const { signedIn } = useSession();
+  const fallback = useMoreLinks();
+  const serverMore = useNavigation()?.menus?.more?.sections?.flatMap(sec => sec.items).filter(i => i.route);
+  const account = serverMore?.length ? serverMore.map(i => ({ label: i.label, path: appRoute(i.route!) })) : fallback;
   const [open, setOpen] = useState(false);
   // The page is built ahead of time without knowing the screen, so it decides once it is running.
   const [running, setRunning] = useState(false);
@@ -52,10 +58,10 @@ export function TopNav() {
       {main.map(m => <Item key={m.id} path={m.path} label={m.label} on={path === m.path} />)}
       <View style={styles.moreWrap}>
         <Pressable
-          accessibilityRole="button" accessibilityLabel={tr('More')} accessibilityState={{ expanded: moreOpen }}
+          accessibilityRole="button" accessibilityLabel={tr('Explore')} accessibilityState={{ expanded: moreOpen }}
           style={[styles.moreButton, (moreOn || moreOpen) && styles.linkOn]} onPress={() => setMoreOpen(o => !o)}
         >
-          <Text style={[styles.moreText, (moreOn || moreOpen) && { color: colors.text }]}>{tr('More')}</Text>
+          <Text style={[styles.moreText, (moreOn || moreOpen) && { color: colors.text }]}>{tr('Explore')}</Text>
           <MaterialIcons name={moreOpen ? 'expand-less' : 'expand-more'} size={18} color={moreOn || moreOpen ? colors.text : colors.textMuted} />
         </Pressable>
         <View style={[styles.moreMenu, !moreOpen && styles.moreHidden]} role="menu">
@@ -73,20 +79,14 @@ export function TopNav() {
           <Text style={styles.name}>{tr('IMMERZAP')}</Text>
         </Link>
         {wide ? <View style={styles.links} role="navigation">{links}</View> : <View style={{ flex: 1 }} />}
-        <Link href={'/account/language' as Href} accessibilityLabel={tr('Language')} style={styles.icon}>
-          <MaterialIcons name="language" size={24} color={colors.text} />
-        </Link>
-        <Link href="/search" accessibilityLabel={tr('Search')} style={styles.icon}>
-          <MaterialIcons name="search" size={24} color={colors.text} />
-        </Link>
-        <Link href={(signedIn ? '/account' : '/sign-in') as Href} style={styles.sign}>{signedIn ? 'Account' : 'Sign in'}</Link>
+        <HeaderActions wide={wide} menu={wide} />
         {wide ? null : (
           <Pressable accessibilityRole="button" accessibilityLabel={tr('Menu')} accessibilityState={{ expanded: open }} onPress={() => setOpen(o => !o)}>
             <MaterialIcons name={open ? 'close' : 'menu'} size={28} color={colors.text} />
           </Pressable>
         )}
       </View>
-      {!wide && open ? <View style={styles.drop} role="navigation">{all}</View> : null}
+      {!wide && open ? <View style={styles.drop} role="navigation">{all}{account.map(l => <Item key={l.path} path={l.path} label={l.label} on={path === l.path} />)}</View> : null}
     </View>
   );
 }
@@ -97,11 +97,12 @@ const FOOTER: [string, string][] = [
 ];
 
 export function WebFooter() {
+  const server = useNavigation()?.web?.footer;
   if (!isWeb) return null;
   return (
     <View style={styles.footer} role="contentinfo">
       <View style={styles.footerLinks}>
-        {FOOTER.map(([path, label]) => <Link key={path} href={path as Href} style={styles.footerLink}>{label}</Link>)}
+        {(server?.length ? server.filter(i => i.route || i.url).map((i): [string, string] => [i.route ? appRoute(i.route) : i.url!, i.label]) : FOOTER).map(([path, label]) => <Link key={path + label} href={path as Href} style={styles.footerLink}>{label}</Link>)}
       </View>
       <Text style={styles.small}>{tr('Immerzap — live sports, entertainment and immersive experiences.')}</Text>
     </View>

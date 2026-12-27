@@ -408,14 +408,18 @@ export interface ContentItem {
   playAt?: string;
   /** The sub-heading it sits under inside a panel. */
   group?: string;
+  /** What tapping it does, when the server says so (Home's shelves). */
+  action?: ItemAction;
 }
+
+export interface ItemAction { type: 'OpenScreen' | 'Call' | string; route?: string; method?: string; label?: string; tab?: string; focus?: string; removeWhenDone?: boolean }
 
 export type ShelfStyle = 'banner' | 'row' | 'grid' | 'list';
 export type CardSize = 'small' | 'medium' | 'large';
 /** How the admin wants a shelf drawn on this device. */
 export interface Display { style?: ShelfStyle; cardSize?: CardSize }
 
-export interface CardAction { actionId: string; label: string }
+export interface CardAction { actionId: string; label: string; type?: string; route?: string; method?: string; tab?: string; focus?: string }
 export interface SponsorBadge { label: string; logoUrl?: string; colorHex?: string }
 export interface Collaboration {
   id?: string; kind: string; name: string; logoUrl?: string; linkUrl?: string;
@@ -434,6 +438,9 @@ export interface ContainerModule {
   display?: Display;
   /** "center": the shelf to keep in the middle. */
   position?: string;
+  total?: number;
+  /** "View all": opens the full list behind a short row. */
+  viewAll?: { label?: string; type?: string; route?: string; count?: number };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -442,6 +449,8 @@ export interface ContainerModule {
 
 export interface ContainerResponse {
   containerId?: string;
+  /** "shelves": draw `modules` top to bottom, each as its own kind of shelf. */
+  layout?: string;
   title?: string;
   containerScope?: string;
   autoCloseWithVideo?: boolean;

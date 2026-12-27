@@ -1,5 +1,8 @@
 /** Live sessions (hangouts, pods, star sessions, concerts) and open watch rooms. */
-import { useQuery } from '@tanstack/react-query';
+import { OfferSlot } from '@/offers/OfferSlot';
+import { FeatureUpgrade } from '@/components/UpgradeCard';
+import { useLocalSearchParams } from 'expo-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { spacing } from '@/theme/tokens';
@@ -16,7 +19,7 @@ export interface LiveSession {
   tierRequired?: string | null; eventId?: string | null; maxParticipants: number; participantCount: number;
   private: boolean; brand?: { name: string } | null; status: string; inviteCode?: string | null;
 }
-interface Room { id: string; name: string; participant_count?: number }
+interface Room { id: string; name: string; participant_count?: number; vip?: boolean }
 
 export const KIND_NAMES: Record<string, string> = {
   hangout: 'VIP hangout', vip_pod: 'VIP pod', pod: 'Group pod', star_session: 'Star session', concert: 'Concert',
@@ -83,6 +86,30 @@ function JoinRow({ onCreate }: { onCreate: () => void }) {
   );
 }
 
+/** A chat room with voice. "VIP" gives everyone in it video; the server says whether this plan may, and answers 402 with its own card when not. */
+function NewRoomForm() {
+  const { signedIn } = useSession();
+  const client = useQueryClient();
+  const [name, setName] = useState('');
+  const [vip, setVip] = useState(false);
+  const { sport, game } = useLocalSearchParams<{ sport?: string; game?: string }>();
+  const make = useMutation({
+    mutationFn: () => api<Room>('/rooms', { body: { name: name.trim(), description: null, is_public: true, content_id: null, max_participants: 50, ...(sport ? { sport } : {}), ...(game ? { game } : {}), ...(vip ? { vip: true } : {}) } }),
+    onSuccess: r => { setName(''); client.invalidateQueries({ queryKey: ['rooms'] }); go(`/rooms/${enc(r.id)}`); },
+  });
+  return (
+    <>
+      <Heading>{tr('Open room')}</Heading>
+      <Field label={tr('Room name')} value={name} onChangeText={setName} maxLength={60} />
+      <Wrap>
+        <Chip label={tr('VIP room: video for everyone')} on={vip} onPress={() => setVip(v => !v)} />
+      </Wrap>
+      <Button label={tr('CREATE ROOM')} busy={make.isPending} disabled={!name.trim()} onPress={() => requireSignIn(signedIn) && make.mutate()} />
+      <Problem error={make.error} />
+    </>
+  );
+}
+
 function CreateSheet() {
   const { signedIn } = useSession();
   const [title, setTitle] = useState('');
@@ -102,6 +129,7 @@ function CreateSheet() {
           setTitle('');
           openSession(made.id, made.inviteCode);
         })} />
+      <NewRoomForm />
       <Muted>{tr('To host a watch-along for one match, open the match and choose Together.')}</Muted>
       <Problem error={act.error} />
     </>
@@ -109,13 +137,15 @@ function CreateSheet() {
 }
 
 function OpenRooms() {
-  const rooms = useQuery({ queryKey: ['rooms'], queryFn: () => api<{ items: Room[] }>('/rooms') });
+  const { sport, game } = useLocalSearchParams<{ sport?: string; game?: string }>();
+  const filter = [sport && `sport=${encodeURIComponent(sport)}`, game && `game=${encodeURIComponent(game)}`].filter(Boolean).join('&');
+  const rooms = useQuery({ queryKey: ['rooms', filter], queryFn: () => api<{ items: Room[] }>(`/rooms${filter ? `?${filter}` : ''}`) });
   if (!rooms.data?.items.length) return null;
   return (
     <>
       <Heading>{tr('Open rooms')}</Heading>
       {rooms.data.items.map(r => (
-        <Card key={r.id} icon="chat" title={r.name} detail={`${r.participant_count ?? 0} here`} onPress={() => go(`/rooms/${enc(r.id)}`)} />
+        <Card key={r.id} icon={r.vip ? 'videocam' : 'chat'} title={r.name} detail={[r.vip ? tr('VIP room, video for everyone') : null, `${r.participant_count ?? 0} here`].filter(Boolean).join(' · ')} onPress={() => go(`/rooms/${enc(r.id)}`)} />
       ))}
     </>
   );
@@ -123,7 +153,8 @@ function OpenRooms() {
 
 export default function RoomsScreen() {
   const gate = useGate();
-  const [create, setCreate] = useState(false);
+  const { sport: forSport, game: forGame, create: wantCreate } = useLocalSearchParams<{ sport?: string; game?: string; create?: string }>();
+  const [create, setCreate] = useState(!!(forSport || forGame || wantCreate));
   const sessions = useQuery({ queryKey: ['cowatch'], queryFn: () => api<{ items: LiveSession[] }>('/cowatch') });
   const items = sessions.data?.items ?? [];
   return (
@@ -137,7 +168,7 @@ export default function RoomsScreen() {
             detail={[KIND_NAMES[s.kind] ?? s.kind, s.scheduledAt ? when(s.scheduledAt) : s.status, `${s.participantCount}/${s.maxParticipants}`].join(' · ')}
             onPress={() => openSession(s.id)} />
         ),
-        footer: <View style={{ gap: spacing.m }}>{sessions.isLoading ? <Loading /> : null}<Problem error={sessions.error} />{gate('watch_rooms') ? <OpenRooms /> : null}</View>,
+        footer: <View style={{ gap: spacing.m }}><FeatureUpgrade feature="vip_room" /><OfferSlot surface="rooms" />{sessions.isLoading ? <Loading /> : null}<Problem error={sessions.error} />{gate('watch_rooms') ? <OpenRooms /> : null}</View>,
       }}
     >
           <View style={{ gap: spacing.m }}>

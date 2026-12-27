@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { convertOffer } from '@/offers/api';
 import { useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import { useFeatures } from '@/api/client';
@@ -18,7 +19,7 @@ const MANAGE = Platform.OS === 'ios'
 export default function PlansScreen() {
   const { signedIn, tier } = useSession();
   const features = useFeatures();
-  const tiers = useQuery({ queryKey: ['tiers'], queryFn: () => api<{ tiers: Tier[]; comparison?: Comparison[] }>('/subscriptions/tiers'), enabled: signedIn });
+  const tiers = useQuery({ queryKey: ['tiers'], queryFn: () => api<{ tiers: Tier[]; comparison?: Comparison[] }>('/subscriptions/tiers') });
   const store = useQuery({ queryKey: ['store-plans'], queryFn: loadStorePlans, enabled: signedIn && features.purchase_store_iap === true, retry: false });
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
@@ -29,14 +30,14 @@ export default function PlansScreen() {
     setBusy(id);
     setError(undefined);
     setMessage('');
-    try { setMessage((await work()) || ''); } catch (e) { setError(e); } finally { setBusy(''); }
+    try { setMessage((await work()) || ''); convertOffer(); } catch (e) { setError(e); } finally { setBusy(''); }
   }
 
   return (
     <Screen title={tr('Plans')}>
       {!signedIn ? (
         <>
-          <Muted>{tr('Sign in to see plans and subscribe.')}</Muted>
+          <Muted>{tr('Sign in to subscribe.')}</Muted>
           <Button label={tr('SIGN IN')} onPress={() => requireSignIn(false)} />
         </>
       ) : null}

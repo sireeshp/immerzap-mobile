@@ -127,7 +127,7 @@ describe('moments from the server', () => {
     expect(g.__dismissed).toEqual(['old']);
   });
   test('the Alerts list tells the app to open a match or My bets', () => {
-    followNotice({ action: 'OpenMatch', matchId: 'm 1' }); expect(mockPush).toHaveBeenCalledWith('/betting/m%201');
+    followNotice({ action: 'OpenMatch', matchId: 'm 1' }); expect(mockPush).toHaveBeenCalledWith('/match/m%201');
     followNotice({ action: 'OpenBets', betId: 'b1' }); expect(mockPush).toHaveBeenLastCalledWith('/betting/bets');
     mockPush.mockClear(); followNotice({ action: 'OpenMatch' }); expect(mockPush).not.toHaveBeenCalled();
   });

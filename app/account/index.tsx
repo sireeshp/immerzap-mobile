@@ -1,10 +1,13 @@
 import { can } from '@/predict/api';
+import { OfferSlot } from '@/offers/OfferSlot';
+import { FeatureUpgrade } from '@/components/UpgradeCard';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { spacing } from '@/theme/tokens';
 import { api } from '@/api/http';
 import { getEnvironment, ENVIRONMENTS, saveEnvironment } from '@/api/config';
 import { useMenu } from '@/api/menu';
+import { openNavItem, useNavigation, type AccountMenu } from '@/api/navigation';
 import { useGate, featureForPath } from '@/api/gate';
 import { pathForScreen } from '@/api/menu';
 import { APP_ONLY } from '@/account/appOnly';
@@ -86,7 +89,27 @@ function AppOnlyEntries({ top }: { top: boolean }) {
 /** Predict-only entries and the capability the server must grant for each. */
 const PREDICT_CAP: Record<string, string> = { '/predict/leaderboard': 'leaderboards', '/predict/achievements': 'badges', '/predict/challenges': 'challengeFriends', '/predict/community': 'communityPredictions' };
 
+/** The account menu exactly as the server sends it: who this is, its sections, the footer and the buttons. */
+function ServerAccount({ menu }: { menu: AccountMenu }) {
+  return (
+    <Screen title={menu.title ?? tr('Account')}>
+      <FeatureUpgrade feature="video_call" />
+      <OfferSlot surface="account" />
+      {menu.header?.signedIn ? <Card icon={iconFor(menu.header.icon ?? 'person')} title={menu.header.title ?? ''} detail={menu.header.subtitle} /> : menu.header?.note ? <Muted>{menu.header.note}</Muted> : null}
+      {(menu.sections ?? []).map(sec => (
+        <View key={sec.id} style={{ gap: spacing.s }}>
+          {sec.title ? <Heading>{sec.title}</Heading> : null}
+          {sec.items.map(i => <Card key={i.id} icon={iconFor(i.icon)} title={i.label} detail={i.kind === 'value' ? i.value : i.badge ? String(i.badge) : i.detail} onPress={i.kind === 'value' ? undefined : () => openNavItem(i)} />)}
+        </View>
+      ))}
+      {(menu.footer ?? []).map(i => <Card key={i.id} icon={iconFor(i.icon)} title={i.label} detail={i.detail} onPress={() => openNavItem(i)} />)}
+      {(menu.buttons ?? []).map(i => <Button key={i.id} secondary label={i.label.toUpperCase()} onPress={() => openNavItem(i)} />)}
+    </Screen>
+  );
+}
+
 export default function AccountScreen() {
+  const serverMenu = useNavigation()?.menus?.account;
   const { signedIn, user, tier } = useSession();
   // The server writes this screen's words only when it can hold a conversation.
   const voice = useScreenText('screen_voice');
@@ -115,8 +138,11 @@ export default function AccountScreen() {
     [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: deleteAccount }],
   );
 
+  if (serverMenu) return <ServerAccount menu={serverMenu} />;
   return (
     <Screen title={tr('Account')}>
+      <FeatureUpgrade feature="video_call" />
+      <OfferSlot surface="account" />
       <AppOnlyEntries top />
       <ServerMenu />
       <AppOnlyEntries top={false} />

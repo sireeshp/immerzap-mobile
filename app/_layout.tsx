@@ -23,6 +23,7 @@ import { listenForAlertTaps, registerForAlerts } from '@/alerts/push';
 import { refreshAccount, renewSignIn } from '@/auth/signIn';
 import { Live } from '@/social/Live';
 import { RouteGate } from '@/api/gate';
+import { MomentBanner } from '@/api/moments';
 import { Toasts } from '@/api/toast';
 import { SignInPromptHost } from '@/components/SignInPrompt';
 import { AlertHost } from '@/web/AlertHost';
@@ -123,6 +124,7 @@ export default function RootLayout() {
           <RouteGate />
           <UserStream />
           <Toasts />
+          <MomentBanner />
           <SignInPromptHost />
           {isWeb ? <AlertHost /> : null}
           <ShotDriver />

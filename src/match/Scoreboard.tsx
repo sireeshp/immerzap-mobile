@@ -108,6 +108,7 @@ export function Scoreboard({ data }: { data: MatchExperience }) {
         </View>
       ) : null}
       {s?.summary ? <Text style={[styles.summary, over && styles.result]}>{s.summary}</Text> : null}
+      {!over && data.currentPlayers && match.status === 'live' && !live.batters.length && !live.bowler ? <Text style={styles.summary}>{tr('Waiting for the openers')}</Text> : null}
       {live.batters.length || live.bowler ? (
         <View style={styles.now}>
           <View style={styles.nowCol}>

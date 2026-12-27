@@ -61,8 +61,8 @@ export default function SessionScreen() {
   const code = found.data?.inviteCode ?? invite;
 
   const join = () => requireSignIn(signedIn) && act.mutate(async () => {
-    const r = await api<{ session: LiveSession; livekitToken: string; url: string }>(`${path}/join${invite ? `?inviteCode=${enc(invite)}` : ''}`, { method: 'POST' });
-    setJoined({ session: r.session, call: { url: r.url, token: r.livekitToken } });
+    const r = await api<{ session: LiveSession; livekitToken: string; url: string; perks?: Call['perks']; upgrade?: Call['upgrade'] }>(`${path}/join${invite ? `?inviteCode=${enc(invite)}` : ''}`, { method: 'POST' });
+    setJoined({ session: r.session, call: { url: r.url, token: r.livekitToken, perks: r.perks, upgrade: r.upgrade } });
     setInCall(true);
   });
 

@@ -1,4 +1,5 @@
 import { useRoomy } from '@/theme/roomy';
+import { OfferSlot } from '@/offers/OfferSlot';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 import {
@@ -18,6 +19,8 @@ import { Credits } from '@/components/Credits';
 import { useLayout } from '@/api/client';
 import { Image } from 'expo-image';
 import { ModuleRow, moduleParts } from '@/components/ModuleRow';
+import { HeaderActions } from '@/components/HeaderActions';
+import { Shelf } from './Shelves';
 import { isPanel, panelParts } from '@/components/Panels';
 import { ConsentBanner } from '@/components/ConsentBanner';
 import { ContinueWatching } from '@/components/ContinueWatching';
@@ -36,6 +39,8 @@ import { colors, sizes, spacing, typography } from '@/theme/tokens';
 import { track } from '@/analytics/tracker';
 import type { ContainerModule, ContainerResponse } from '@/types/content';
 import { tr } from '@/i18n/tr';
+import { useChannel } from '@/api/realtime';
+import { LiveActions } from '@/live/LiveActions';
 
 interface ContainerScreenProps {
   containerId: string;
@@ -82,6 +87,17 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
     track({ type: 'screen_view', meta: { containerId, title } });
   }, [containerId, title]);
 
+  // Home is kept, not polled: the server says when it changed. Guests have no socket, so they ask now and then.
+  const home = containerId === 'container_home';
+  const listening = useChannel(home ? 'lobby:sports' : undefined, f => {
+    if (f.type === 'home.changed') refetch();
+  });
+  useEffect(() => {
+    if (!home || listening) return;
+    const t = setInterval(() => refetch(), 180_000);
+    return () => clearInterval(t);
+  }, [home, listening, refetch]);
+
   const onRefresh = useCallback(() => {
     refetch();
   }, [refetch]);
@@ -106,13 +122,17 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
   const top = data?.featuredMatches?.items?.length && !data.modules?.some(m => m.moduleId === 'top_matches') ? [data.featuredMatches] : [];
   const combinedModules: ContainerModule[] =
     top.concat(centred(data?.modules ?? []), paged);
-  const betting = hasBetting(combinedModules);
+  // Home is a screen of its own: its shelves in the server's order, not the Predict list.
+  const shelves = data?.layout === 'shelves';
+  const betting = !shelves && hasBetting(combinedModules);
   // Every module is a tab along the top; only the open one is listed below.
-  const tabs = betting ? [] : (data?.modules ?? []).concat(paged).filter(m => (m.items?.length ?? 0) > 0);
+  const tabs = betting || shelves ? [] : (data?.modules ?? []).concat(paged).filter(m => (m.items?.length ?? 0) > 0);
   const current = tabs.find(m => m.moduleId === openPanel) ?? tabs[0];
   const tabName = (m: ContainerModule) => m.title || m.moduleId || 'More';
   // Each row is one slice of a shelf, so the list below can leave out the ones far from the screen.
-  const rows: { key: string; node: ReactNode }[] = betting
+  const rows: { key: string; node: ReactNode }[] = shelves
+    ? combinedModules.filter(m => (m.items?.length ?? 0) > 0).map(m => ({ key: m.moduleId ?? m.title ?? 'shelf', node: <Shelf module={m} /> }))
+    : betting
     ? [{ key: 'bet', node: <BetHub modules={combinedModules} notice={combinedModules.flatMap(m => m.items ?? []).find(i => i.info?.betting?.simulated)?.info?.betting?.chipsNotice} panels={data?.panels} /> }]
     : current
       ? (isPanel(current) ? panelParts(current, roomy) : moduleParts(current, roomy)).map(x => ({ key: `${current.moduleId}-${x.key}`, node: <ModuleRow module={x.module} part={x.part} /> }))
@@ -142,17 +162,14 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
         {/* The website header has these. */}
         {isWeb ? null : (
           <>
-            <Pressable accessibilityRole="button" accessibilityLabel={tr('Search')} hitSlop={8} style={{ marginRight: spacing.m }} onPress={() => go('/search')}>
-              <MaterialIcons name="search" size={30} color={colors.text} />
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={tr('Account')} hitSlop={8} onPress={() => go('/account')}>
-              <MaterialIcons name="account-circle" size={32} color={colors.text} />
-            </Pressable>
+            <HeaderActions />
           </>
         )}
       </View>
 
       {containerId === 'container_home' ? <View style={isWeb && styles.page}><ConsentBanner /></View> : null}
+      <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><OfferSlot surface={containerId.replace('container_', '').replace('bet', 'predict')} /></View>
+      {['container_live', 'container_predict', 'container_bet', 'container_play'].includes(containerId) ? <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><LiveActions /></View> : null}
       {/* Everything you have going on, across sports, at the top of Play. */}
       {containerId === 'container_play' ? <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><MyPlayShelf /></View> : null}
 

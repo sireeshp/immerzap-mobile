@@ -66,7 +66,7 @@ export function openApproval(url: unknown): boolean {
   return true;
 }
 
-export interface NoticeAction { action: 'JoinParty' | 'JoinGameRoom' | 'OpenScreen' | 'OpenMatch' | 'OpenBets' | 'None'; code?: string; screenId?: string; roomId?: string; matchId?: string; betId?: string }
+export interface NoticeAction { action: 'JoinParty' | 'JoinGameRoom' | 'OpenScreen' | 'OpenMatch' | 'OpenBets' | 'None'; code?: string; screenId?: string; roomId?: string; matchId?: string; betId?: string; tab?: string }
 
 const go = (path: string) => router.push(path as Href);
 
@@ -77,7 +77,7 @@ export function followNotice(open?: NoticeAction) {
   if (open?.action === 'JoinParty' && open.code) return go(`/watch/${encodeURIComponent(open.code)}`);
   if (open?.action === 'JoinGameRoom' && open.roomId) return openGameRoom(open.roomId);
   if (open?.action === 'OpenBets') return go('/betting/bets');
-  if (open?.action === 'OpenMatch' && open.matchId) return go(`/betting/${encodeURIComponent(open.matchId)}`);
+  if (open?.action === 'OpenMatch' && open.matchId) return go(`/match/${encodeURIComponent(open.matchId)}${open.tab ? `?tab=${encodeURIComponent(open.tab)}` : ''}`);
   if (open?.action !== 'OpenScreen') return;
   const path = Object.keys(SCREEN_PATHS).find(p => SCREEN_PATHS[p] === open.screenId);
   if (path) go(path);

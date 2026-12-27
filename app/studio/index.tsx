@@ -1,4 +1,5 @@
 /** AI Studio on one screen: say what you want, see the price, make it, use it again. */
+import { OfferSlot } from '@/offers/OfferSlot';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
@@ -33,6 +34,7 @@ export default function StudioScreen() {
   if (signedIn) return <Studio />;
   return (
     <Screen title={tr('AI Studio')} center>
+      <OfferSlot surface="ai_studio" />
       <SignedIn why={tr('Sign in to make pictures, videos and stories with AI.')}>{null}</SignedIn>
     </Screen>
   );

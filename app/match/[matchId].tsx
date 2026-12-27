@@ -3,6 +3,9 @@
  * (`capabilities`); each becomes a panel. Wide screens spread the panels over three columns (watch · read · pick),
  * a phone stacks them with the picks right after the scoreboard. Nothing here knows which tab opened it.
  */
+import { LiveActions } from '@/live/LiveActions';
+import { OfferSlot } from '@/offers/OfferSlot';
+import { FeatureUpgrade } from '@/components/UpgradeCard';
 import { MatchSheetHost, showInSheet } from '@/match/MatchSheet';
 import { MatchTop10 } from '@/match/Top10';
 import { MatchActions } from '@/match/Actions';
@@ -158,7 +161,7 @@ const MAXW = 1480;
 const phaseLabel = (d: unknown) => { const x = d as { phase?: { label?: string }; match?: { phase?: { label?: string } } }; return x.phase?.label ?? x.match?.phase?.label; };
 
 export default function MatchScreen() {
-  const { matchId } = useLocalSearchParams<{ matchId: string }>();
+  const { matchId, tab: wantTab } = useLocalSearchParams<{ matchId: string; tab?: string }>();
   const match = useMatchExperience(matchId);
   const exp = useExperience();
   const { width, gutter } = useRoomy();
@@ -179,6 +182,14 @@ export default function MatchScreen() {
   // The pinned score line only appears once the big score has scrolled out of view.
   const [pinned, setPinned] = useState(false);
   useEffect(() => { registerScroller({ scrollTo: y => scroll.current?.scrollTo({ y, animated: true }), y: () => scrolled.current }); return () => registerScroller(null); }, []);
+  // A push or card names the tab to open: Fantasy is a dialog over the match, the others are tabs.
+  const opened = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!wantTab || !d || opened.current === wantTab) return;
+    opened.current = wantTab;
+    if (wantTab === 'fantasy') showInSheet(`/fantasy/${encodeURIComponent(matchId)}`);
+    else setTimeout(() => showTab(wantTab), 200);
+  }, [wantTab, !!d]);
   if (unknown) return null;
 
   const cols = width >= 760 ? 2 : 1;
@@ -244,6 +255,8 @@ export default function MatchScreen() {
       <ScrollView ref={scroll} onScroll={e => { const y = e.nativeEvent.contentOffset.y; scrolled.current = y; setPinned(p => (p ? y > 300 : y > 420)); }} scrollEventThrottle={50} style={{ flex: 1 }} contentContainerStyle={{ padding: gutter, paddingBottom: 120, maxWidth: MAXW, width: '100%', alignSelf: 'center' }}>
         {match.isLoading ? <Loading /> : null}
         {match.error && !unknown ? <Problem error={match.error} /> : null}
+        {d && p && !over ? <View style={{ marginBottom: spacing.m, gap: spacing.s }}><FeatureUpgrade feature="video_call" /><LiveActions matchId={d.matchId} sport={d.match.sport} />
+          <OfferSlot surface="match" sport={d.match.sport} matchId={d.matchId} phase={d.match.lifecycle === 'innings_break' ? 'break' : d.match.status === 'live' ? 'live' : 'pre'} /></View> : null}
         {d && p ? <View style={{ marginBottom: spacing.m }}><MatchActions matchId={d.matchId} predictLabel={exp.labels?.tab ?? 'Predict'} hasPlay={!!d.experience.layout?.tabs.some(t => t.id === 'play')} hasChat={!!d.experience.layout?.tabs.some(t => t.id === 'wall')} over={isOver(d.match.status)} /></View> : null}
         {d && p ? (
           cols === 2 ? (

@@ -1,4 +1,5 @@
 /** One match: build a team (captain, vice), join the contests, follow the standings. */
+import { OfferSlot } from '@/offers/OfferSlot';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useContext } from 'react';
@@ -6,7 +7,7 @@ import { SheetContext, useRouteParams } from '@/components/sheetContext';
 import { useEffect, useState } from 'react';
 import { api } from '@/api/http';
 import { Body, Button, Card, Chip, Field, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled, Wrap } from '@/components/ui';
-import { fixture, whenWords, type Contest, type FantasyDetail, type Standings, type Team } from '@/fantasy/api';
+import { fixture, whenWords, type Contest, type MyEntry, type FantasyDetail, type Standings, type Team } from '@/fantasy/api';
 import { useSession } from '@/state/session';
 import { tr } from '@/i18n/tr';
 
@@ -51,7 +52,37 @@ function Contests({ matchId, team, focus }: { matchId: string; team?: Team; focu
   );
 }
 
+/** What a match that has started offers: the server names the actions; building a team is closed. */
+function Locked({ m, matchId, view, setView }: { m: FantasyDetail; matchId: string; view?: string; setView: (v?: string) => void }) {
+  const { signedIn } = useSession();
+  const sheet = useContext(SheetContext);
+  const mine = useQuery({ queryKey: ['fantasy', 'entries', matchId], queryFn: () => api<{ items?: MyEntry[] }>(`/fantasy/me/entries?matchId=${matchId}`), enabled: signedIn && view === 'my_teams' });
+  const pts = useQuery({ queryKey: ['fantasy', matchId, 'points'], queryFn: () => api<any>(`/fantasy/matches/${matchId}/points`), enabled: view === 'points' });
+  const rows: string[] = view === 'points'
+    ? ((pts.data?.items ?? pts.data?.players ?? (Array.isArray(pts.data) ? pts.data : [])) as any[]).map(r => [r.name ?? r.player ?? r.title, r.points != null ? `${r.points} pts` : null].filter(Boolean).join('  '))
+    : (mine.data?.items ?? []).map(e => `${e.teamName ?? tr('Team')} · ${e.contest}${e.rank ? ` · #${e.rank}` : ''}${e.points != null ? ` · ${e.points} pts` : ''}`);
+  return (
+    <>
+      <Body>{m.lockedNote ?? tr('Teams are closed: the match has started.')}</Body>
+      <Wrap>
+        {(m.actions ?? []).map(a => (
+          <Chip key={a.actionId} label={a.label} on={view === a.actionId} onPress={() => {
+            if (a.type === 'OpenScreen' && a.actionId === 'next') { if (!sheet?.open(a.route ?? '/fantasy/matches')) go(a.route ?? '/fantasy/matches'); return; }
+            setView(view === a.actionId ? undefined : a.actionId);
+          }} />
+        ))}
+      </Wrap>
+      {view === 'my_teams' && !signedIn ? <Muted>{tr('Sign in to see your teams.')}</Muted> : null}
+      {mine.isLoading || pts.isLoading ? <Loading /> : null}
+      <Problem error={mine.error ?? pts.error} />
+      {(view === 'my_teams' || view === 'points') && !mine.isLoading && !pts.isLoading && !rows.length ? <Muted>{tr('Nothing here yet.')}</Muted> : null}
+      {rows.map((r, i) => <Body key={i}>{r}</Body>)}
+    </>
+  );
+}
+
 export default function FantasyMatchScreen() {
+  const [view, setView] = useState<string | undefined>();
   const sheet = useContext(SheetContext);
   const { matchId: raw, contest } = useRouteParams<{ matchId: string; contest?: string }>();
   const matchId = encodeURIComponent(raw);
@@ -101,7 +132,7 @@ export default function FantasyMatchScreen() {
   const show = open ? pool : pool.filter(p => picked.includes(p.id));
 
   return (
-    <Screen title={m ? fixture(m) : 'Match'} list={{
+    <Screen title={m ? fixture(m) : 'Match'} dialogTitle={tr('Fantasy')} list={{
       data: show, key: p => p.id,
       render: p => (
         <Card
@@ -133,14 +164,16 @@ export default function FantasyMatchScreen() {
               />
             </>
           ) : null}
-          <Contests matchId={matchId} team={current} focus={contest} />
+          {!m?.locked || view === 'contests' ? <Contests matchId={matchId} team={current} focus={contest} /> : null}
         </>
       ),
     }}>
       {match.isLoading ? <Loading /> : null}
       <Problem error={match.error ?? teams.error} />
+      <OfferSlot surface="fantasy" matchId={decodeURIComponent(matchId)} />
       {m ? <Muted>{[m.league, whenWords(m)].filter(Boolean).join(' · ')}</Muted> : null}
-      {m && !m.playersAnnounced ? <><Muted>{m.note ?? 'Teams not announced yet.'}</Muted><Button secondary label={tr('PREDICT THE XI')} onPress={() => (sheet?.open(`/fantasy/xi/${matchId}`) ? undefined : go(`/fantasy/xi/${matchId}`))} /></> : null}
+      {m?.locked ? <Locked m={m} matchId={matchId} view={view} setView={setView} /> : null}
+      {m && !m.locked && !m.playersAnnounced ? <><Muted>{m.note ?? 'Teams not announced yet.'}</Muted><Button secondary label={tr('PREDICT THE XI')} onPress={() => (sheet?.open(`/fantasy/xi/${matchId}`) ? undefined : go(`/fantasy/xi/${matchId}`))} /></> : null}
       {current?.points != null && !open ? <Body>{tr('Your team:')} {current.points} {tr('points')}</Body> : null}
       {open && c ? (
         <Muted>
