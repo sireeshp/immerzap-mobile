@@ -19,7 +19,7 @@ test('set up one AI seat and open the lobby', async () => {
   await fireEvent.press(screen.getByLabelText('Bluffer'));
   await fireEvent.press(screen.getByLabelText('Sharp'));
   await fireEvent.press(screen.getByText('OPEN LOBBY'));
-  expect(onCreate).toHaveBeenCalledWith({ seats: 8, ai: 1, isPublic: false, ranked: false, surprise: false, aiSeats: [{ personality: 'Bluffer', difficulty: 'sharp' }] });
+  expect(onCreate).toHaveBeenCalledWith({ pace: 'standard', seats: 8, ai: 1, isPublic: false, ranked: false, surprise: false, aiSeats: [{ personality: 'Bluffer', difficulty: 'sharp' }] });
 });
 
 test('public room with no AI is ranked', async () => {
@@ -29,4 +29,12 @@ test('public room with no AI is ranked', async () => {
   await fireEvent.press(screen.getByLabelText('PUBLIC'));
   await fireEvent.press(screen.getByText('OPEN LOBBY'));
   expect(onCreate.mock.calls[0][0]).toMatchObject({ ai: 0, isPublic: true, ranked: true });
+});
+
+test('choosing a relaxed pace is sent with the room', async () => {
+  const onCreate = jest.fn();
+  await render(wrap(<CreateRoom title="Majority Trap" busy={false} onCreate={onCreate} />));
+  await fireEvent.press(screen.getByLabelText('Relaxed'));
+  await fireEvent.press(screen.getByText('SKIP TO LOBBY'));
+  expect(onCreate.mock.calls[0][0]).toMatchObject({ pace: 'relaxed' });
 });

@@ -111,7 +111,7 @@ function Guide({ data, play }: { data: MatchExperience; play: PlayData }) {
   };
   return (
     <View style={{ gap: spacing.s }}>
-      <Text style={styles.h}>{play.guide?.phase === 'after' ? 'After the match' : play.guide?.phase === 'before' ? 'Before the start' : 'Right now'}</Text>
+      <Text style={styles.h}>{tr(play.guide?.phase === 'after' ? 'After the match' : play.guide?.phase === 'before' ? 'Before the start' : 'Right now')}</Text>
       {items.map(it => (
         <View key={it.id} style={[styles.card, locked(it) && { opacity: 0.55 }]}>
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: locked(it) }} onPress={() => run(it)} style={{ gap: 2 }}>

@@ -12,7 +12,8 @@ import { tr } from '@/i18n/tr';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
 
 export type AiSeat = { model?: string; personality: string; difficulty: 'easy' | 'normal' | 'sharp' };
-export type RoomSetup = { seats: number; ai: number; isPublic: boolean; ranked: boolean; surprise: boolean; aiSeats: AiSeat[] };
+export type Pace = 'relaxed' | 'standard' | 'quick';
+export type RoomSetup = { pace: Pace; seats: number; ai: number; isPublic: boolean; ranked: boolean; surprise: boolean; aiSeats: AiSeat[] };
 type Model = { key: string; name: string; maker?: string; tier?: string; about?: string; creditsPerMessage?: number; free?: boolean; default?: boolean };
 
 export const AI_COUNTS = [0, 1, 3, 5, 11];
@@ -42,6 +43,7 @@ export function CreateRoom({ title, busy, error, onCreate, canPublic = true }: {
   title: string; busy: boolean; error?: string; onCreate: (setup: RoomSetup) => void; canPublic?: boolean;
 }) {
   const [step, setStep] = useState<'room' | 'ai'>('room');
+  const [pace, setPace] = useState<Pace>('standard');
   const [seats, setSeats] = useState(8);
   const [ai, setAi] = useState(3);
   const [isPublic, setPublic] = useState(false);
@@ -57,7 +59,7 @@ export function CreateRoom({ title, busy, error, onCreate, canPublic = true }: {
   const patch = (p: Partial<AiSeat>) => setAiSeats(list.map((x, i) => (i === which ? { ...x, ...p } : x)));
   const ranked = isPublic && ai === 0;
   const valid = validAi(seats, ai);
-  const finish = () => onCreate({ seats, ai, isPublic, ranked, surprise, aiSeats: surprise ? [] : list.slice(0, ai) });
+  const finish = () => onCreate({ pace, seats, ai, isPublic, ranked, surprise, aiSeats: surprise ? [] : list.slice(0, ai) });
   const friends = Math.max(0, seats - 1 - ai);
 
   if (step === 'room') {
@@ -84,6 +86,12 @@ export function CreateRoom({ title, busy, error, onCreate, canPublic = true }: {
         </View>
 
         <View style={s.card}>
+          <Text style={s.cardTitle}>{tr('PACE')}</Text>
+          <View style={s.row}>{(['relaxed', 'standard', 'quick'] as const).map(x => <Chip key={x} label={tr(x[0]!.toUpperCase() + x.slice(1))} on={pace === x} onPress={() => setPace(x)} />)}</View>
+          <Text style={s.hint}>{tr('Relaxed gives everyone more time to think. Quick is for people who know the game.')}</Text>
+        </View>
+
+        <View style={s.card}>
           <Text style={s.cardTitle}>{tr('WHO CAN JOIN')}</Text>
           {([[false, 'PRIVATE', 'Join by room code or invite link. Your group, your rules.'], [true, 'PUBLIC', 'Anyone can join. Table talk uses preset messages only.']] as const).map(([v, t, d]) => (
             <Pressable key={t} accessibilityRole="radio" accessibilityLabel={t} disabled={v && !canPublic} onPress={() => setPublic(v)} style={[s.opt, isPublic === v && s.optOn, v && !canPublic && { opacity: 0.4 }]}>
@@ -97,7 +105,7 @@ export function CreateRoom({ title, busy, error, onCreate, canPublic = true }: {
         {!valid ? <Text style={s.err}>{tr('A room needs 4 to 20 players in total, with at least one seat for you.')}</Text> : null}
         {error ? <Text style={s.err}>{error}</Text> : null}
         {ai > 0 ? <Button label={tr('SET UP AI PLAYERS')} disabled={!valid} onPress={() => { setWhich(0); setStep('ai'); }} /> : null}
-        <Button secondary={ai > 0} label={ai > 0 ? tr('SKIP TO LOBBY') : tr('OPEN LOBBY')} busy={busy} disabled={!valid} onPress={() => onCreate({ seats, ai, isPublic, ranked, surprise: ai > 0, aiSeats: [] })} />
+        <Button secondary={ai > 0} label={ai > 0 ? tr('SKIP TO LOBBY') : tr('OPEN LOBBY')} busy={busy} disabled={!valid} onPress={() => onCreate({ pace, seats, ai, isPublic, ranked, surprise: ai > 0, aiSeats: [] })} />
       </View>
     );
   }

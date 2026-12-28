@@ -1,3 +1,4 @@
+import { AiAssistant } from '@/ai/Assistant';
 import { router, Stack, type Href } from 'expo-router';
 import { isWeb, TopNav } from '@/web/nav';
 import '@/web/alert';
@@ -146,6 +147,7 @@ export default function RootLayout() {
               }}
             />
           </Stack> : null}
+          <AiAssistant />
         </QueryProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

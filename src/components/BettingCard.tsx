@@ -40,16 +40,29 @@ export function firstMarket(markets: BettingMarket[] = []): BettingMarket[] {
 }
 
 /** The server's lifecycle words for the badge when it sent none. */
-const LIFECYCLE: Record<string, string> = {
-  starting_soon: 'STARTING SOON', delayed: 'DELAYED', toss: 'TOSS', lineup_confirmed: 'LINEUPS', paused: 'PAUSED', innings_break: 'INNINGS BREAK', rain_delay: 'RAIN DELAY',
-  interrupted: 'INTERRUPTED', postponed: 'POSTPONED', abandoned: 'ABANDONED', cancelled: 'CANCELLED', completed: 'FT', result_pending: 'RESULT PENDING', settled: 'SETTLED', corrected: 'CORRECTED',
-};
+const lifecycleWord = (k?: string): string | undefined => k ? ({
+  starting_soon: tr('STARTING SOON'),
+  delayed: tr('DELAYED'),
+  toss: tr('TOSS'),
+  lineup_confirmed: tr('LINEUPS'),
+  paused: tr('PAUSED'),
+  innings_break: tr('INNINGS BREAK'),
+  rain_delay: tr('RAIN DELAY'),
+  interrupted: tr('INTERRUPTED'),
+  postponed: tr('POSTPONED'),
+  abandoned: tr('ABANDONED'),
+  cancelled: tr('CANCELLED'),
+  completed: tr('FT'),
+  result_pending: tr('RESULT PENDING'),
+  settled: tr('SETTLED'),
+  corrected: tr('CORRECTED'),
+} as Record<string, string>)[k] : undefined;
 
 function Status({ status, label, color }: { status?: string; label?: string; color?: string }) {
   if (status === 'live') {
-    return <View style={styles.live}><View style={styles.dot} /><Text style={styles.liveText}>{label || 'LIVE'}</Text></View>;
+    return <View style={styles.live}><View style={styles.dot} /><Text style={styles.liveText}>{label || tr('LIVE')}</Text></View>;
   }
-  return <View style={[styles.tag, color ? { borderColor: color } : null]}><Text style={[styles.tagText, color ? { color } : null]}>{label || (status === 'finished' ? 'FT' : 'UPCOMING')}</Text></View>;
+  return <View style={[styles.tag, color ? { borderColor: color } : null]}><Text style={[styles.tagText, color ? { color } : null]}>{label || (status === 'finished' ? tr('FT') : tr('UPCOMING'))}</Text></View>;
 }
 
 /** "Starts in 5 min", counted down here from the seconds the server sent. */
@@ -83,7 +96,7 @@ export function BettingCard({ item }: { item: ContentItem }) {
   const open = betting.status !== 'finished';
   const main = item.actions?.[0];
   const teams = betting.teams ?? [];
-  const badge = info.badgeLabel === 'SOON' ? 'UPCOMING' : info.badgeLabel || (betting.lifecycle ? LIFECYCLE[betting.lifecycle] : undefined);
+  const badge = info.badgeLabel === 'SOON' ? tr('UPCOMING') : info.badgeLabel || lifecycleWord(betting.lifecycle);
   const wait = useStartsIn(betting.startsInSeconds, betting.status !== 'live' && betting.status !== 'finished');
   // The real date and time in the viewer's zone, next to the countdown.
   const seriesId = (info as { seriesId?: string }).seriesId ?? (betting as { seriesId?: string }).seriesId;

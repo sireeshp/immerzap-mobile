@@ -8,10 +8,10 @@ import { tr } from '@/i18n/tr';
 export function GuideCard({ guide, title = 'How to play' }: { guide?: Guide; title?: string }) {
   if (!guide) return null;
   return (
-    <Card title={title}>
+    <Card title={tr(title)}>
       <Body>{guide.goal}</Body>
       {guide.steps?.map((s, i) => <Muted key={i}>{`${i + 1}. ${s}`}</Muted>)}
-      {guide.scoring ? <Muted>{`Scoring: ${guide.scoring}`}</Muted> : null}
+      {guide.scoring ? <Muted>{`${tr('Scoring')}: ${guide.scoring}`}</Muted> : null}
       {guide.tips?.length ? <Heading>{tr('Tips')}</Heading> : null}
       {guide.tips?.map((t, i) => <Muted key={i}>{`• ${t}`}</Muted>)}
     </Card>

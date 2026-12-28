@@ -11,6 +11,7 @@ import { enc, useAct } from '@/social/api';
 import { GuideCard } from '@/shows/Guide';
 import { flatCatalog, flatRules, startingBots, type Catalog, type Guide, type Room, type Tier } from '@/shows/api';
 import { tr } from '@/i18n/tr';
+import { chosenLanguage } from '@/i18n/language';
 import { CreateRoom, type RoomSetup } from '@/shows/CreateRoom';
 import { DailyCard } from '@/shows/Daily';
 import { RankCard, useRank } from '@/shows/Rank';
@@ -24,9 +25,11 @@ export default function ShowGameScreen() {
   const game = catalog.data?.items.find(g => g.gameId === gameId);
   const packs = useQuery({ queryKey: ['show-packs', gameId], queryFn: () => api<{ items: { packId: string; title: string }[] }>(`/game-shows/${enc(gameId)}/content-packs`) });
   const [region, setRegion] = useState('global');
-  const [language, setLanguage] = useState('en');
+  // Instructions and the room start in the language this person chose; they can still pick another.
+  const [language, setLanguage] = useState(() => (chosenLanguage() ?? 'en').split('-')[0]!);
   const rules = useQuery({ queryKey: ['show-rules', gameId, language], queryFn: () => api<{ howToPlay: string; guide?: Guide }>(`/game-shows/${enc(gameId)}/rules?lang=${language}`) });
   const [bots, setBots] = useState<number>();
+  const [pace, setPace] = useState<'relaxed' | 'standard' | 'quick'>('standard');
   const [difficulty, setDifficulty] = useState<'quick' | 'standard' | 'expert'>('standard');
   const [table, setTable] = useState(0);
   const mine = useQuery({ queryKey: ['points'], queryFn: () => api<{ points: number; entryTiers?: Tier[]; offer?: { reason: string } | null }>('/points'), enabled: signedIn, retry: false });
@@ -48,15 +51,15 @@ export default function ShowGameScreen() {
   // Enough computer players to start alone, unless the person chooses otherwise.
   const fill = bots ?? startingBots(game);
   const create = () => requireSignIn(signedIn) && act.mutate(async () => {
-    const room = await api<Room>('/game-shows/rooms', { body: { gameId, bots: fill, region, language, ...(gameId === 'secret_circle' ? { difficulty } : {}), ...(table ? { entryPoints: table } : {}), contentPackIds: pack ? [pack] : [], ...(open ? { public: true } : {}) } });
+    const room = await api<Room>('/game-shows/rooms', { body: { gameId, bots: fill, region, language, ...(gameId === 'secret_circle' ? { difficulty } : {}), ...(gameId === 'invisible_hand' ? { pace } : {}), ...(table ? { entryPoints: table } : {}), contentPackIds: pack ? [pack] : [], ...(open ? { public: true } : {}) } });
     router.push(`/shows/room/${enc(room.roomId)}` as never);
   });
   const playNow = () => requireSignIn(signedIn) && act.mutate(async () => {
-    const room = await api<Room>(game.playNow!, { body: { gameId, region, language, ...(gameId === 'secret_circle' ? { difficulty, ...(bots !== undefined ? { bots: Math.max(1, bots) } : {}) } : {}), ...(table ? { entryPoints: table } : {}) } });
+    const room = await api<Room>(game.playNow!, { body: { gameId, region, language, ...(gameId === 'invisible_hand' ? { pace } : {}), ...(gameId === 'secret_circle' ? { difficulty, ...(bots !== undefined ? { bots: Math.max(1, bots) } : {}) } : {}), ...(table ? { entryPoints: table } : {}) } });
     router.push(`/shows/room/${enc(room.roomId)}` as never);
   });
   const createTrap = (x: RoomSetup) => requireSignIn(signedIn) && act.mutate(async () => {
-    const room = await api<Room>('/game-shows/rooms', { body: { gameId, bots: x.ai, maxPlayers: x.seats, region, language, public: x.isPublic, ranked: x.ranked, ...(x.surprise ? { aiSurprise: true } : { aiSeats: x.aiSeats }) } });
+    const room = await api<Room>('/game-shows/rooms', { body: { gameId, bots: x.ai, maxPlayers: x.seats, pace: x.pace, region, language, public: x.isPublic, ranked: x.ranked, ...(x.surprise ? { aiSurprise: true } : { aiSeats: x.aiSeats }) } });
     router.push(`/shows/room/${enc(room.roomId)}` as never);
   });
   const openField = catalog.data!.roomFields?.find(f => f.key === 'public');
@@ -109,6 +112,12 @@ export default function ShowGameScreen() {
       ) : null}
       <Heading>{tr('AI players')}</Heading>
       <Wrap>{[...new Set([0, fill, 1, 3, 5, 11])].filter(n => n < game.maxPlayers).sort((x, y) => x - y).map(n => <Chip key={n} label={String(n)} on={fill === n} onPress={() => setBots(n)} />)}</Wrap>
+      {gameId === 'invisible_hand' ? (
+        <>
+          <Heading>{tr('Pace')}</Heading>
+          <Wrap>{(['relaxed', 'standard', 'quick'] as const).map(x => <Chip key={x} label={tr(x[0]!.toUpperCase() + x.slice(1))} on={pace === x} onPress={() => setPace(x)} />)}</Wrap>
+        </>
+      ) : null}
       {gameId === 'secret_circle' ? (
         <>
           <Heading>{tr('How clever the AI players are')}</Heading>

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n/tr';
 /**
  * Bet or Predict, from `GET /betting/experience`. The server says which one this person
  * gets (real money, or free picks that earn points) and every word that changes with it.
@@ -88,6 +89,6 @@ export const usePredictSummary = (enabled: boolean) =>
 export function resultWords(labels: Labels, result: string): string {
   if (result === 'correct' || result === 'won') return labels.won;
   if (result === 'missed' || result === 'lost') return labels.lost;
-  if (result === 'void') return 'Void';
+  if (result === 'void') return tr('Void');
   return labels.pending;
 }

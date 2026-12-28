@@ -102,7 +102,7 @@ function ContentCardBase({
   }
 
   const audience = item.audienceCount
-    ? `${item.audienceCount.toLocaleString()} watching${item.audienceSimulated ? ' (demo)' : ''}`
+    ? `${item.audienceCount.toLocaleString()} ${tr('watching')}${item.audienceSimulated ? ` ${tr('(demo)')}` : ''}`
     : '';
   const extra = (
     <>

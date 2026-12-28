@@ -59,15 +59,15 @@ const plain = (v: unknown): string => {
   return '';
 };
 /** One plain line saying what to do in this step, shown under the round bar. */
-const NOW: Record<string, string> = {
-  brief: 'NOW: read the market and tap Ready. Prices and your hand stay on screen.',
-  pitch: 'NOW: say one thing about one good. It can be a bluff. Everyone sees it.',
-  offers: 'NOW: send up to two secret swaps. Give a good, ask for a good.',
-  respond: 'NOW: accept the offers you like. Accept none to keep your hand.',
-  final: 'NOW: last round. Hold, Double Down or Reverse before prices move.',
-  shock: 'NOW: nothing to do. Watch the prices move.',
-  accuse: 'NOW: name a rival and the good you think is their favourite, or skip.',
-};
+const nowLine = (phase: string): string | undefined => ({
+  brief: tr('NOW: read the market and tap Ready. Prices and your hand stay on screen.'),
+  pitch: tr('NOW: say one thing about one good. It can be a bluff. Everyone sees it.'),
+  offers: tr('NOW: send up to two secret swaps. Give a good, ask for a good.'),
+  respond: tr('NOW: accept the offers you like. Accept none to keep your hand.'),
+  final: tr('NOW: last round. Hold, Double Down or Reverse before prices move.'),
+  shock: tr('NOW: nothing to do. Watch the prices move.'),
+  accuse: tr('NOW: name a rival and the good you think is their favourite, or skip.'),
+})[phase];
 const describe = (c: Counts) => Object.entries(c).filter(([, n]) => n > 0).map(([g, n]) => `${n} ${goodOf(g).name}`).join(' + ') || '—';
 
 function Pill({ text, tone = colors.brandHi }: { text: string; tone?: string }) {
@@ -222,7 +222,8 @@ export function InvisibleHand({ room, me, busy, left, host, send, start, startBu
         {left !== undefined ? <Pill text={clock(left)} tone={left <= 5 ? colors.live : colors.warning} /> : null}
       </View>
       <Steps phase={phase} />
-      {NOW[phase] ? <Text style={s.nowLine}>{tr(NOW[phase]!)}</Text> : null}
+      {nowLine(phase) ? <Text style={s.nowLine}>{nowLine(phase)}</Text> : null}
+      {(room.you?.extensionsLeft ?? 0) > 0 && ['pitch', 'offers', 'respond'].includes(phase) ? <Button secondary label={tr('NEED MORE TIME? +15 SECONDS')} busy={busy} onPress={() => send({ extend: true })} /> : null}
     </>
   ) : null;
 

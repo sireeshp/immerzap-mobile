@@ -36,12 +36,12 @@ export default function ShowsScreen() {
   // Headings and cards in one flat list so only the rows near the viewport are drawn.
   const rows: { key: string; node: ReactNode }[] = [
     ...families.flatMap(f => [
-      { key: `h-${f}`, node: <Heading>{label(f)}</Heading> },
+      { key: `h-${f}`, node: <Heading>{games.find(g => g.family === f)?.familyLabel ?? label(f)}</Heading> },
       ...games.filter(g => g.family === f).map(g => ({
         key: g.gameId,
         node: (
           <Card title={g.title} onPress={() => go(`/shows/${enc(g.gameId)}`)}
-            detail={`${g.touchEdition ? 'Touch Edition · ' : ''}${g.minPlayers}-${g.maxPlayers} players · about ${g.durationMinutes} min${g.minimumAge >= 18 ? ' · 18+' : ''}${now(g.gameId)}`} />
+            detail={g.tagline && !g.touchEdition && g.minimumAge < 18 ? `${g.tagline.split(' · ').slice(-1)[0]} · ${g.durationMinutes} ${tr('min')}${now(g.gameId)}` : `${g.touchEdition ? 'Touch Edition · ' : ''}${g.minPlayers}-${g.maxPlayers} players · about ${g.durationMinutes} min${g.minimumAge >= 18 ? ' · 18+' : ''}${now(g.gameId)}`} />
         ),
       })),
     ]),

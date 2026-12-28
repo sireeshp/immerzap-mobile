@@ -9,7 +9,7 @@ export interface ShowGame {
   rulesVersion?: string;
   /** Where to start a game with AI players straight away. */
   playNow?: string;
-  gameId: string; family: string; title: string; minimumAge: number; touchEdition?: boolean; crossPlay?: 'full' | 'ranked_by_input' | 'headset_to_play'; controls?: { touch: string; vr: string }; minPlayers: number; maxPlayers: number;
+  gameId: string; family: string; familyLabel?: string; tagline?: string; title: string; minimumAge: number; touchEdition?: boolean; crossPlay?: 'full' | 'ranked_by_input' | 'headset_to_play'; controls?: { touch: string; vr: string }; minPlayers: number; maxPlayers: number;
   durationMinutes: number; imageUrl?: string; howToPlay: string; playAt: string; available: boolean; aiPlayerSupport: boolean;
 }
 
@@ -34,6 +34,8 @@ export interface Room {
   teams?: Record<string, string> | null;
   difficulty?: 'quick' | 'standard' | 'expert';
   maxPlayers?: number; aiCount?: number; ranked?: boolean; isPublic?: boolean;
+  /** How long each step lasts; phaseSeconds is this step's full length, extensions included. */
+  pace?: 'relaxed' | 'standard' | 'quick'; phaseSeconds?: number;
   /** Present once a game has finished. */
   summary?: Record<string, any>;
   /** What talking is allowed right now; chat and voice are always drawn, greyed with `reason` when closed. */
@@ -47,7 +49,7 @@ export interface Room {
   you?: {
     score: number; private: Record<string, any>; moved: boolean; yourTurn: boolean;
     /** What to do right now, in one sentence. */
-    help?: string; exampleMove?: unknown; isHost?: boolean;
+    help?: string; exampleMove?: unknown; isHost?: boolean; extensionsLeft?: number;
   };
   /** Only the host gets this. */
   hostControls?: { canEndPhase?: boolean; canCall?: boolean; callOptions?: string[]; callHelp?: string };

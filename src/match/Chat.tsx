@@ -37,6 +37,7 @@ export function AskAi({ data }: { data: MatchExperience }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [q, setQ] = useState('');
   const next = useRef(1);
+  const card = useRef<{ scrollIntoView?: (o: object) => void } | null>(null);
   const insights = useResource<Insights>(data.resources.ai, 'insights', data.revision);
   const charts = useResource<{ charts: Chart[] }>(data.resources.charts, 'charts', data.revision);
   const ask = useMutation({
@@ -51,6 +52,8 @@ export function AskAi({ data }: { data: MatchExperience }) {
     setTurns(t => [...t, { id, q: question }]);
     setQ('');
     ask.mutate({ id, question });
+    // The conversation can be far below the bar the question was typed in: bring it into view so the answer is seen arriving.
+    setTimeout(() => card.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }), 150);
   };
   const w = useWanted();
   useEffect(() => { if (w && w.n > consumed) { consumed = w.n; send(w.text); } });
@@ -58,7 +61,7 @@ export function AskAi({ data }: { data: MatchExperience }) {
   const last = turns[turns.length - 1]?.a;
   const chips = last?.followUpQuestions ?? insights.data?.suggestedQuestions?.map(x => x.text) ?? [];
   return (
-    <View style={styles.card}>
+    <View ref={card as never} style={styles.card}>
       <View style={styles.head}>
         <Text style={styles.title}>{tr('Match analyst')}</Text>
         <Text style={styles.badge}>{tr('GROUNDED')}</Text>
@@ -95,7 +98,7 @@ export function AskAi({ data }: { data: MatchExperience }) {
           </View>
         ))}
       </ScrollView>
-      {chips.length ? <Text style={styles.label}>{turns.length ? 'FOLLOW-UPS' : 'TRY ASKING'}</Text> : null}
+      {chips.length ? <Text style={styles.label}>{turns.length ? tr('FOLLOW-UPS') : tr('TRY ASKING')}</Text> : null}
       <View style={styles.chips}>{chips.slice(0, 4).map(c => <Pressable key={c} style={styles.chip} onPress={() => send(c)} accessibilityRole="button"><Text style={styles.chipText}>{c}</Text></Pressable>)}</View>
       <View style={styles.inputRow}>
         <TextInput value={q} onChangeText={setQ} placeholder={tr('Ask about this match')} placeholderTextColor={colors.textDim} style={styles.input} onSubmitEditing={() => send(q)} accessibilityLabel={tr('Ask about this match')} />

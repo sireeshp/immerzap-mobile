@@ -59,7 +59,7 @@ export function FeaturedHero({ item, size = 'large' }: FeaturedHeroProps) {
     if (item.contentId) openItem(item);
   }
 
-  const ctaLabel = locked ? 'UNLOCK' : info.canEnableAR ? 'WATCH IN AR' : 'WATCH';
+  const ctaLabel = locked ? tr('UNLOCK') : info.canEnableAR ? tr('WATCH IN AR') : tr('WATCH');
   const ctaIcon = locked ? 'lock' : info.canEnableAR ? 'view-in-ar' : info.is360 ? 'vrpano' : 'play-arrow';
 
   return (
