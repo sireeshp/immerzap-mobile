@@ -26,3 +26,5 @@ expo-env.d.ts
 store-assets/
 dist-uat/
 dist-uat-qa/
+dist-qa/
+dist-prod/

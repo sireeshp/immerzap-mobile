@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Muted, Remedy } from '@/components/ui';
 import { refreshGeo, useGeoPermission } from './geo';
 import { api } from './http';
+import { useKyc } from '@/kyc/status';
 import { tr } from '@/i18n/tr';
 
 export interface FeatureAccess {
@@ -48,13 +49,14 @@ export function AccessNotice({ feature }: { feature: string }) {
   const access = useAccess()[feature];
   const location = useGeoPermission();
   const needs = access?.needs;
+  const kyc = useKyc();
   const check = needs === 'verify_age' || needs === 'verify_identity';
   const lost = access?.reason === 'location_unknown' || access?.reason === 'location_conflict';
   return (
     <>
       {check ? (
         <>
-          <Muted>{needs === 'verify_age' ? 'Confirm your age to use this.' : 'Confirm your identity to use this.'}</Muted>
+          {kyc.inProgress ? null : <Muted>{needs === 'verify_age' ? 'Confirm your age to use this.' : 'Confirm your identity to use this.'}</Muted>}
           <Remedy reason={needs} />
         </>
       ) : null}

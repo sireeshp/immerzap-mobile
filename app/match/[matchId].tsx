@@ -5,6 +5,7 @@
  */
 import { LiveActions } from '@/live/LiveActions';
 import { OfferSlot } from '@/offers/OfferSlot';
+import { forgetContinue, noteContinue } from '@/continue/store';
 import { FeatureUpgrade } from '@/components/UpgradeCard';
 import { MatchSheetHost, showInSheet } from '@/match/MatchSheet';
 import { MatchTop10 } from '@/match/Top10';
@@ -77,7 +78,9 @@ function panels(data: MatchExperience, exp: Experience, tv: { wait: number; set:
   if (over) watch.push(<FinishedHero key="hero" data={data} />);
   if (on.has('overview')) { if (!over) watch.push(<Fresh key="fresh" data={data} />); watch.push(<Scoreboard key="score" data={data} />); watch.push(<BreakBanner key="break" data={data} />);
     if (!over) { watch.push(<BillboardTicker key="billboard" matchId={data.matchId} on />); watch.push(<TvDelay key="tv" data={data} value={tv.wait} onChange={tv.set} />); } watch.push(<MatchAd key="ad-score" data={data} slot="below_scoreboard" />); }
-  watch.push(<MatchStreams key="streams" data={data} />);
+  // An esports match with a broadcast leads with the player; everywhere else the streams sit under the score.
+  const esports = data.experience.layout?.family === 'esports' || data.match.sport === 'generic';
+  if (esports) watch.unshift(<MatchStreams key="streams" data={data} first />); else watch.push(<MatchStreams key="streams" data={data} />);
   if (matchupOn && !over && (has('players', 'playerStatistics') || on.has('overview'))) watch.push(<AtTheCrease key="crease" data={data} />);
   // Everything below the live score sits behind four tabs; the Stats & AI tab has its own pills, and a pill with nothing to show is left out.
   const isWicket = (c: { chartId: string }) => /wicket/i.test(c.chartId);
@@ -173,6 +176,14 @@ export default function MatchScreen() {
   // A match the sports engine does not know is a plain feed match: its own screen.
   const unknown = match.error instanceof ApiError && match.error.status === 404;
   useEffect(() => { if (unknown) router.replace(`/betting/${encodeURIComponent(matchId)}` as Href); }, [unknown, matchId]);
+  // Home's Continue row: a match that is on or coming, until it is over.
+  useEffect(() => {
+    if (!live) return;
+    const t = live.match.teams;
+    const id = live.matchId;
+    if (isOver(live.match.status)) { forgetContinue('match', id); return; }
+    noteContinue({ kind: 'match', id, title: t.length >= 2 ? `${t[0]!.name} v ${t[1]!.name}` : live.match.title, sub: [live.match.status === 'live' ? 'Live' : undefined, live.match.competition].filter(Boolean).join(' · '), images: t.slice(0, 2).map(x => x.logoUrl ?? x.flagUrl).filter((u): u is string => !!u), route: `/match/${encodeURIComponent(id)}` });
+  }, [live?.matchId, live?.match.status]);
   useMatchStream(matchId, d?.realtime?.url, !!d && !isOver(d.match.status));
   const merchOn = useGate()(featureForPath('/shop/products'));
   useMatchAudience(matchId, !!d && !isOver(d.match.status));
@@ -291,7 +302,7 @@ const styles = StyleSheet.create({
   restricted: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.l },
   fab: { position: 'absolute', right: spacing.l, bottom: spacing.xl, minHeight: 48, paddingHorizontal: spacing.l, borderRadius: radius.pill, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.s, padding: spacing.m, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
-  barInput: { flex: 1, minHeight: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, color: colors.text, paddingHorizontal: spacing.l, fontSize: sizes.m },
+  barInput: { flex: 1, minHeight: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.borderHi, backgroundColor: colors.void, color: colors.text, paddingHorizontal: spacing.l, fontSize: sizes.m },
   barBtn: { minHeight: 44, paddingHorizontal: spacing.l, borderRadius: radius.pill, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   barAlt: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.predict },
   barAltText: { color: colors.text, fontSize: sizes.m, fontWeight: '800' },

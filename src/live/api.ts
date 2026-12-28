@@ -19,7 +19,7 @@ export const useLiveNow = (sport?: string, game?: string) =>
 
 export const useCanGoLive = () => {
   const { signedIn } = useSession();
-  return useQuery({ queryKey: ['live-eligibility', signedIn], queryFn: () => api<{ eligible?: boolean; allowed?: boolean; message?: string; reason?: string }>('/live/eligibility'), enabled: signedIn, retry: false });
+  return useQuery({ queryKey: ['live-eligibility', signedIn], queryFn: () => api<{ canStream?: boolean; applyUrl?: string | null; maxOpen?: number }>('/live/eligibility'), enabled: signedIn, retry: false });
 };
 
 export type LiveSource = 'camera' | 'screen' | 'obs';
@@ -27,11 +27,10 @@ export interface Published { token: string; url: string; room?: string; source?:
 
 /** Makes the stream, gets the publish token, and starts it. OBS has its own address and key from the create answer. */
 export async function goLive(body: { title: string; sport?: string; game?: string; matchId?: string; source: LiveSource; visibility: string; rightsConfirmed: boolean }) {
-  const made = await api<{ id?: string; streamId?: string; publish?: { rtmpUrl?: string; streamKey?: string } }>('/live/streams', { body });
-  const id = made.id ?? made.streamId!;
+  const made = await api<{ streamId: string; publish?: { rtmpUrl?: string; streamKey?: string } }>('/live/streams', { body });
+  const id = made.streamId;
   if (body.source === 'obs') return { id, obs: made.publish };
-  const token = await api<Published>(`/live/streams/${encodeURIComponent(id)}/publish-token`, { method: 'POST' })
-    .catch(() => api<Published>(`/live/streams/${encodeURIComponent(id)}/publish-token`));
+  const token = await api<Published>(`/live/streams/${encodeURIComponent(id)}/publish-token`, { method: 'POST' });
   await api(`/live/streams/${encodeURIComponent(id)}/start`, { method: 'POST' });
   return { id, call: { url: token.url, token: token.token, source: body.source } };
 }

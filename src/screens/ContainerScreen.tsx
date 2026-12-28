@@ -40,6 +40,7 @@ import { track } from '@/analytics/tracker';
 import type { ContainerModule, ContainerResponse } from '@/types/content';
 import { tr } from '@/i18n/tr';
 import { useChannel } from '@/api/realtime';
+import { ResumeGame } from '@/shows/resume';
 import { LiveActions } from '@/live/LiveActions';
 
 interface ContainerScreenProps {
@@ -120,18 +121,28 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
   const brand = layout?.branding?.branding;
   // "Top matches" now arrives beside the modules; an older server still sends it as one of them.
   const top = data?.featuredMatches?.items?.length && !data.modules?.some(m => m.moduleId === 'top_matches') ? [data.featuredMatches] : [];
+  // Videos are browsed, not swiped: every shelf there is a wrapping grid, even where the server says row.
+  const asGrid = (m: ContainerModule): ContainerModule => (containerId === 'container_vod' && m.display?.style !== 'grid' ? { ...m, display: { ...m.display, style: 'grid' } } : m);
   const combinedModules: ContainerModule[] =
-    top.concat(centred(data?.modules ?? []), paged);
+    top.concat(centred(data?.modules ?? []), paged).map(asGrid);
   // Home is a screen of its own: its shelves in the server's order, not the Predict list.
   const shelves = data?.layout === 'shelves';
   const betting = !shelves && hasBetting(combinedModules);
   // Every module is a tab along the top; only the open one is listed below.
-  const tabs = betting || shelves ? [] : (data?.modules ?? []).concat(paged).filter(m => (m.items?.length ?? 0) > 0);
+  const tabs = betting || shelves ? [] : (data?.modules ?? []).concat(paged).map(asGrid).filter(m => (m.items?.length ?? 0) > 0);
   const current = tabs.find(m => m.moduleId === openPanel) ?? tabs[0];
   const tabName = (m: ContainerModule) => m.title || m.moduleId || 'More';
   // Each row is one slice of a shelf, so the list below can leave out the ones far from the screen.
+  const homeShelves = containerId === 'container_home' && shelves && !data?.modules?.some(m => m.moduleId === 'continue_watching');
+  const shelfRows = shelves ? combinedModules.filter(m => (m.items?.length ?? 0) > 0).map(m => ({ key: m.moduleId ?? m.title ?? 'shelf', node: <Shelf module={m} /> })) : [];
+  if (homeShelves) {
+    // Continue sits right after the Live matches shelf (or after the live hero, or first, when those are not there).
+    const at = shelfRows.findIndex(r => r.key === 'home_live');
+    const hero = shelfRows.findIndex(r => r.key === 'home_hero');
+    shelfRows.splice((at >= 0 ? at : hero >= 0 ? hero : 0) + 1, 0, { key: 'continue', node: <ContinueWatching /> });
+  }
   const rows: { key: string; node: ReactNode }[] = shelves
-    ? combinedModules.filter(m => (m.items?.length ?? 0) > 0).map(m => ({ key: m.moduleId ?? m.title ?? 'shelf', node: <Shelf module={m} /> }))
+    ? shelfRows
     : betting
     ? [{ key: 'bet', node: <BetHub modules={combinedModules} notice={combinedModules.flatMap(m => m.items ?? []).find(i => i.info?.betting?.simulated)?.info?.betting?.chipsNotice} panels={data?.panels} /> }]
     : current
@@ -169,6 +180,7 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
 
       {containerId === 'container_home' ? <View style={isWeb && styles.page}><ConsentBanner /></View> : null}
       <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><OfferSlot surface={containerId.replace('container_', '').replace('bet', 'predict')} /></View>
+      {containerId === 'container_play' ? <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><ResumeGame /></View> : null}
       {['container_live', 'container_predict', 'container_bet', 'container_play'].includes(containerId) ? <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><LiveActions /></View> : null}
       {/* Everything you have going on, across sports, at the top of Play. */}
       {containerId === 'container_play' ? <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><MyPlayShelf /></View> : null}
@@ -210,7 +222,7 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
           ListHeaderComponent={
             <>
               {/* The server sends this row itself once it can; do not draw it twice. */}
-              {containerId === 'container_home' && !data?.modules?.some(m => m.moduleId === 'continue_watching')
+              {containerId === 'container_home' && !shelves && !data?.modules?.some(m => m.moduleId === 'continue_watching')
                 ? <ContinueWatching /> : null}
               {showFeatured && data?.featured && featuredHere && <FeaturedHero item={data.featured} size={data.featuredDisplay?.cardSize} />}
               {combinedModules.length === 0 && (

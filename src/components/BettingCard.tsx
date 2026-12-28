@@ -12,6 +12,7 @@ import { go } from './ui';
 import { TeamCrest } from './TeamCrest';
 import { PickFooter } from './PickFooter';
 import { canPick } from './SignInPrompt';
+import { api } from '@/api/http';
 import { kickoff, lateBy } from '@/match/time';
 import { useT } from '@/i18n/t';
 import { tr } from '@/i18n/tr';
@@ -65,6 +66,7 @@ function useStartsIn(seconds: number | undefined, on: boolean): string {
 }
 
 export function BettingCard({ item }: { item: ContentItem }) {
+  const [noStream, setNoStream] = useState(false);
   const info = item.info ?? {};
   const betting = info.betting;
   const slip = useSlip();
@@ -141,7 +143,23 @@ export function BettingCard({ item }: { item: ContentItem }) {
           <PickFooter />
         </>
       ) : null}
+      {noStream ? <Text style={styles.unavailable}>{tr('No stream to watch right now')}</Text> : null}
       <View style={styles.actions}>
+        {/* An esports match with a known broadcast: straight to the match, where the player comes first. */}
+        {info.watchNow && betting.matchId ? (
+          <Pressable accessibilityRole="button" style={[styles.ghost, { borderColor: colors.live }]} onPress={async () => {
+            // The card's "Watch now" is only a hint (it can be a few minutes old): ask for the streams before going.
+            const id = encodeURIComponent(betting.matchId!);
+            try {
+              const r = await api<{ items?: unknown[] }>(`/sports/matches/${id}/streams`);
+              if (!r.items?.length) { setNoStream(true); return; }
+            } catch { /* could not check: let the match page decide */ }
+            setNoStream(false);
+            go(`/match/${id}`);
+          }}>
+            <Text style={[styles.ghostText, { color: colors.live }]}>▶ {info.watchNow.label ?? 'Watch now'}{info.watchNow.platform ? ` · ${info.watchNow.platform}` : ''}</Text>
+          </Pressable>
+        ) : null}
         {main ? (
           <Pressable accessibilityRole="button" style={styles.ghost} onPress={() => openItem(item)}>
             <Text style={styles.ghostText}>{predict && main.actionId === 'view_odds' ? t('app.card.open_match', 'Open match') : main.label}</Text>

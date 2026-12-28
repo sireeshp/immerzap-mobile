@@ -9,6 +9,12 @@ import { go } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import type { ContentItem } from '@/types/content';
+import { BettingCard } from '@/components/BettingCard';
+import { useQueryClient } from '@tanstack/react-query';
+import { useContainer } from '@/api/client';
+import type { ContainerResponse } from '@/types/content';
+import { MaterialIcons } from '@expo/vector-icons';
+import { trackContinueOpen, useContinue, type ContinueKind } from '@/continue/store';
 import { readGuestWatched, type Watched } from '@/watch/local';
 import { tr } from '@/i18n/tr';
 
@@ -26,12 +32,40 @@ export function ContinueWatching() {
     queryFn: () => (signedIn ? fromAccount() : readGuestWatched()),
   });
 
-  if (!rows.data?.length) return null;
+  const local = useContinue();
+  // A match is drawn as the same card Home shows for it (found in the lists already loaded), so it is the same card with live numbers.
+  const home = useContainer('container_home').data;
+  const client = useQueryClient();
+  const cardFor = (matchId: string): ContentItem | undefined => {
+    const lists = [home, client.getQueryData<ContainerResponse>(['container', 'container_predict']), client.getQueryData<ContainerResponse>(['container', 'container_live'])];
+    for (const c of lists) for (const m of c?.modules ?? []) for (const i of m.items ?? []) if (i.contentType === 'betting.event' && i.info?.betting?.matchId === matchId) return i;
+    return undefined;
+  };
+  if (!rows.data?.length && !local.length) return null;
   return (
     <View style={styles.block}>
-      <Text style={[styles.heading, side]}>{tr('CONTINUE WATCHING')}</Text>
+      <Text style={[styles.heading, side]}>{tr('CONTINUE')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.row, side, large && { gap: spacing.xl }]}>
-        {rows.data.map(({ contentId, moduleId, title, image, at, duration }) => (
+        {local.map(e => {
+          const card = e.kind === 'match' || e.kind === 'predict' ? cardFor(e.id) : undefined;
+          if (card) return <View key={`${e.kind}:${e.id}`} style={{ width: 340 }}><BettingCard item={card} /></View>;
+          return (
+          <Pressable key={`${e.kind}:${e.id}`} accessibilityRole="button" accessibilityLabel={`Continue ${e.title}`} style={[styles.card, { width: picture.width }]} onPress={() => { trackContinueOpen(e); go(e.route); }}>
+            <View style={[styles.image, picture, styles.tile]}>
+              {e.images?.length ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.m }}>
+                  <Image source={{ uri: e.images[0] }} style={styles.crest} contentFit="contain" />
+                  {e.images[1] ? <><Text style={styles.kind}>V</Text><Image source={{ uri: e.images[1] }} style={styles.crest} contentFit="contain" /></> : null}
+                </View>
+              ) : <MaterialIcons name={ICON[e.kind]} size={30} color={colors.brand} />}
+              <Text style={styles.kind}>{e.sub?.startsWith('Live') ? '● LIVE' : LABEL[e.kind]}</Text>
+            </View>
+            <Text style={styles.title} numberOfLines={1}>{e.title}</Text>
+            {e.sub ? <Text style={styles.sub} numberOfLines={1}>{e.sub}</Text> : null}
+          </Pressable>
+          );
+        })}
+        {(rows.data ?? []).map(({ contentId, moduleId, title, image, at, duration }) => (
           <Pressable
             key={contentId}
             accessibilityRole="button"
@@ -69,7 +103,14 @@ async function fromAccount(): Promise<Omit<Watched, 'updatedAt'>[]> {
     });
 }
 
+const ICON: Record<ContinueKind, keyof typeof MaterialIcons.glyphMap> = { match: 'sports-score', game: 'sports-esports', predict: 'casino', casino: 'style' };
+const LABEL: Record<ContinueKind, string> = { match: 'MATCH', game: 'GAME', predict: 'PREDICTION', casino: 'CASINO' };
+
 const styles = StyleSheet.create({
+  tile: { alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.border },
+  crest: { width: 56, height: 56 },
+  kind: { color: colors.textDim, fontSize: sizes.xs, fontWeight: '800', letterSpacing: 0.8 },
+  sub: { color: colors.textMuted, fontSize: sizes.xs },
   block: { marginBottom: spacing.l, gap: spacing.s },
   heading: { color: colors.textDim, fontSize: sizes.xs, ...typography.eyebrow },
   row: { gap: spacing.m },

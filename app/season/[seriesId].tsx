@@ -1,5 +1,5 @@
 /** A season: matches, points tables, teams and play-offs for one competition. */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useRouteParams } from '@/components/sheetContext';
 import { Tabs } from '@/components/layout';
 import { Chip, Empty, Heading, Loading, Muted, Problem, Screen, Wrap, go } from '@/components/ui';
@@ -9,10 +9,19 @@ import { useSeason, type KnockoutRound, type SeriesFixture, type SeriesTable, ty
 import { colors, spacing } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
 
+/** The server sends a score as text ("2-1") or as {home, away}: both read as words. */
+function scoreText(f: SeriesFixture): string | undefined {
+  const sc = f.score;
+  if (!sc) return undefined;
+  if (typeof sc === 'string') return sc;
+  if (sc.home == null && sc.away == null) return undefined;
+  return `${f.home?.shortName ?? f.home?.name ?? ''} ${sc.home ?? '–'} · ${f.away?.shortName ?? f.away?.name ?? ''} ${sc.away ?? '–'}`.trim();
+}
+
 function Fixture({ f }: { f: SeriesFixture }) {
   const live = f.status === 'live';
   const meta = [f.round ?? f.title, live ? 'LIVE' : kickoff(f.startsAt), f.venue].filter(Boolean).join(' · ');
-  const line = f.result || f.score;
+  const line = f.result || scoreText(f);
   return (
     <Pressable accessibilityRole="button" onPress={() => go(`/match/${f.matchId}`)} style={styles.fx}>
       <View style={{ flex: 1, gap: 4 }}>
@@ -32,6 +41,8 @@ function Group({ title, list }: { title: string; list?: SeriesFixture[] }) {
 }
 
 function Table({ t }: { t: SeriesTable }) {
+  // The full name when there is room; the short one on a narrow phone.
+  const wide = useWindowDimensions().width >= 700;
   const cols = (t.columns ?? []).slice(0, 7);
   const cell = (r: NonNullable<SeriesTable['rows']>[number], k: string) => {
     const v = r[k] ?? r.stats?.[k];
@@ -50,7 +61,7 @@ function Table({ t }: { t: SeriesTable }) {
           <View style={[styles.row, { flex: 3 }]}>
             <Text style={styles.pos}>{r.position}</Text>
             <TeamBadge name={r.name} shortName={r.shortName} color={r.color} url={r.logoUrl} size={20} />
-            <Text style={styles.name} numberOfLines={1}>{r.shortName ?? r.name}</Text>
+            <Text style={styles.name} numberOfLines={1}>{wide ? r.name : (r.shortName ?? r.name)}</Text>
           </View>
           {cols.map(c => <Text key={c.key} style={styles.td}>{cell(r, c.key)}</Text>)}
           <Text style={[styles.td, { fontWeight: '800' }]}>{r.points ?? 0}</Text>
@@ -60,9 +71,9 @@ function Table({ t }: { t: SeriesTable }) {
   );
 }
 
-function Teams({ teams }: { teams: SeriesTeam[] }) {
+function Teams({ teams, sport }: { teams: SeriesTeam[]; sport?: string }) {
   return <View style={{ gap: spacing.s }}>{teams.map(t => (
-    <View key={t.teamId} style={styles.fx}><View style={styles.row}><TeamBadge name={t.name} shortName={t.shortName} color={t.color} url={t.logoUrl ?? t.flagUrl} size={34} /><Text style={styles.name}>{t.name}</Text></View></View>
+    <Pressable key={t.teamId} accessibilityRole="button" onPress={() => go(t.rosterUrl ? `/team?url=${encodeURIComponent(t.rosterUrl)}&team=${encodeURIComponent(t.name)}` : `/team?sport=${encodeURIComponent(sport ?? '')}&team=${encodeURIComponent(t.name)}`)} style={styles.fx}><View style={styles.row}><TeamBadge name={t.name} shortName={t.shortName} color={t.color} url={t.logoUrl ?? t.flagUrl} size={34} /><Text style={styles.name}>{t.name}</Text></View><View style={{ flex: 1 }} /><Text style={styles.open}>{tr('Members')}</Text></Pressable>
   ))}</View>;
 }
 
@@ -93,7 +104,7 @@ export default function SeasonScreen() {
               <View style={{ gap: spacing.l }}><Group title={tr('Live')} list={fx.live} /><Group title={tr('Coming up')} list={fx.upcoming} /><Group title={tr('Results')} list={fx.past} /></View>
             ) : <Empty>{tr('No matches listed yet.')}</Empty> },
             (s.tables?.length ?? 0) > 0 && { id: 'table', title: 'Table', content: <View style={{ gap: spacing.l }}>{s.tables!.map((t, i) => <Table key={`${t.stageId}-${t.groupId}-${i}`} t={t} />)}</View> },
-            (s.teams?.length ?? 0) > 0 && { id: 'teams', title: 'Teams', content: <Teams teams={s.teams!} /> },
+            (s.teams?.length ?? 0) > 0 && { id: 'teams', title: 'Teams', content: <Teams teams={s.teams!} sport={(s as { sport?: string }).sport} /> },
             (knockout.length > 0 || !!playoffs) && { id: 'playoffs', title: 'Play Offs', content: knockout.length ? (
               <View style={{ gap: spacing.l }}>{knockout.map((r, i) => <Group key={i} title={r.name ?? r.round ?? 'Round'} list={r.fixtures ?? r.matches} />)}</View>
             ) : <Pressable accessibilityRole="button" onPress={() => go(`/season/${playoffs!.seriesId}`)}><Text style={styles.open}>{tr('Open the play-offs')}</Text></Pressable> },

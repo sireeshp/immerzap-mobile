@@ -39,6 +39,8 @@ export interface MatchStream {
   by?: { name?: string; platform?: string; official?: boolean };
   embed?: { type?: 'twitch' | 'youtube'; playerUrl?: string; pageUrl?: string; needsParent?: boolean };
   watch?: { tokenUrl?: string; detailUrl?: string };
+  /** The channel's own page, and the address the server says to open it by. */
+  url?: string; openUrl?: string; source?: string;
 }
 export interface MatchExperience {
   matchId: string; revision: number;

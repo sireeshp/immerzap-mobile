@@ -19,7 +19,7 @@ const ROOM_GAMES = [
   'secret_circle', 'invisible_hand', 'majority_trap', 'shadow_chase_360', 'mind_palace', 'one_choice_tower', 'dont_turn_around',
   'territory_clash', 'picture_storm_360', 'silent_mission', 'fan_vs_star', 'nation_arena', 'crowd_controls', 'ai_mystery_case',
   'global_room_battle', 'spot_change_360', 'chain_answer', 'confidence_ladder', 'two_truths_live', 'secret_audience_mission',
-  'last_light_standing', 'commentary_bingo', 'hotspot_bingo', 'live_polls', 'next_event_prediction', 'cricket_over_challenge',
+  'last_light_standing', 'bingo', 'live_polls', 'next_event_prediction', 'cricket_over_challenge',
   'gaze_predict', 'camera_director', 'penalty_shootout', 'darts', 'seated_bowling', 'concert_lightstick', 'scavenger_hunt_360',
   'horse_racing_lounge', 'private_texas_holdem',
 ];

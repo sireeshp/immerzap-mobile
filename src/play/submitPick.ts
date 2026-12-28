@@ -13,6 +13,8 @@ const watchers = new Set<() => void>();
 export const setShield = (on: boolean) => { shield = on; watchers.forEach(w => w()); };
 export const useShieldPref = () => useSyncExternalStore(l => { watchers.add(l); return () => { watchers.delete(l); }; }, () => shield, () => shield);
 
+import { noteContinue } from '@/continue/store';
+
 export type PickTarget = { selectionId: string; matchId: string; lockAt?: string };
 
 /** The words for a refused pick; the server's own message wins when it sent one. */
@@ -36,6 +38,7 @@ export function useSubmitPick() {
     onSuccess: (p, t) => {
       showPicks([{ ...p, lockAt: p.lockAt ?? t.lockAt }]);
       rememberFollowing(user?.userId, [t.matchId]);
+      noteContinue({ kind: 'predict', id: t.matchId, title: 'Your prediction', sub: 'See how it is going', route: `/match/${encodeURIComponent(t.matchId)}` });
       setShield(false);
       client.invalidateQueries({ queryKey: ['predictions'] });
     },

@@ -1,9 +1,9 @@
 /** Live sessions (hangouts, pods, star sessions, concerts) and open watch rooms. */
 import { OfferSlot } from '@/offers/OfferSlot';
 import { FeatureUpgrade } from '@/components/UpgradeCard';
-import { useLocalSearchParams } from 'expo-router';
+import { useRouteParams } from '@/components/sheetContext';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { spacing } from '@/theme/tokens';
 import { useGate } from '@/api/gate';
@@ -87,25 +87,37 @@ function JoinRow({ onCreate }: { onCreate: () => void }) {
 }
 
 /** A chat room with voice. "VIP" gives everyone in it video; the server says whether this plan may, and answers 402 with its own card when not. */
-function NewRoomForm() {
+function NewRoomForm({ onBrowse }: { onBrowse: () => void }) {
   const { signedIn } = useSession();
   const client = useQueryClient();
   const [name, setName] = useState('');
   const [vip, setVip] = useState(false);
-  const { sport, game } = useLocalSearchParams<{ sport?: string; game?: string }>();
+  const { sport, game } = useRouteParams<{ sport?: string; game?: string }>();
+  // While a name is typed, rooms that already match it are offered first.
+  const [typed, setTyped] = useState('');
+  useEffect(() => { const h = setTimeout(() => setTyped(name.trim()), 350); return () => clearTimeout(h); }, [name]);
+  const like = useQuery({ queryKey: ['rooms', 'like', typed], queryFn: () => api<{ items: Room[]; total?: number }>(`/rooms?q=${encodeURIComponent(typed)}&limit=3`), enabled: typed.length >= 2, retry: false });
+  const total = like.data?.total ?? like.data?.items.length ?? 0;
   const make = useMutation({
     mutationFn: () => api<Room>('/rooms', { body: { name: name.trim(), description: null, is_public: true, content_id: null, max_participants: 50, ...(sport ? { sport } : {}), ...(game ? { game } : {}), ...(vip ? { vip: true } : {}) } }),
     onSuccess: r => { setName(''); client.invalidateQueries({ queryKey: ['rooms'] }); go(`/rooms/${enc(r.id)}`); },
   });
   return (
     <>
-      <Heading>{tr('Open room')}</Heading>
       <Field label={tr('Room name')} value={name} onChangeText={setName} maxLength={60} />
+      {typed.length >= 2 && total > 0 ? (
+        <>
+          <Muted>{`${total} ${total === 1 ? tr('existing room matches') : tr('existing rooms match')}: ${tr('join one instead?')}`}</Muted>
+          {(like.data?.items ?? []).slice(0, 3).map(r => <Card key={r.id} icon={r.vip ? 'videocam' : 'chat'} title={r.name} detail={`${r.participant_count ?? 0} ${tr('here')}`} onPress={() => go(`/rooms/${enc(r.id)}`)} />)}
+          {total > 3 ? <Button secondary label={tr('SEE ALL')} onPress={onBrowse} /> : null}
+        </>
+      ) : null}
       <Wrap>
         <Chip label={tr('VIP room: video for everyone')} on={vip} onPress={() => setVip(v => !v)} />
       </Wrap>
       <Button label={tr('CREATE ROOM')} busy={make.isPending} disabled={!name.trim()} onPress={() => requireSignIn(signedIn) && make.mutate()} />
       <Problem error={make.error} />
+      <Button secondary label={tr('BROWSE PUBLIC ROOMS')} onPress={onBrowse} />
     </>
   );
 }
@@ -129,15 +141,13 @@ function CreateSheet() {
           setTitle('');
           openSession(made.id, made.inviteCode);
         })} />
-      <NewRoomForm />
-      <Muted>{tr('To host a watch-along for one match, open the match and choose Together.')}</Muted>
       <Problem error={act.error} />
     </>
   );
 }
 
 function OpenRooms() {
-  const { sport, game } = useLocalSearchParams<{ sport?: string; game?: string }>();
+  const { sport, game } = useRouteParams<{ sport?: string; game?: string }>();
   const filter = [sport && `sport=${encodeURIComponent(sport)}`, game && `game=${encodeURIComponent(game)}`].filter(Boolean).join('&');
   const rooms = useQuery({ queryKey: ['rooms', filter], queryFn: () => api<{ items: Room[] }>(`/rooms${filter ? `?${filter}` : ''}`) });
   if (!rooms.data?.items.length) return null;
@@ -151,10 +161,8 @@ function OpenRooms() {
   );
 }
 
-export default function RoomsScreen() {
+function RoomsList({ onCreate }: { onCreate: () => void }) {
   const gate = useGate();
-  const { sport: forSport, game: forGame, create: wantCreate } = useLocalSearchParams<{ sport?: string; game?: string; create?: string }>();
-  const [create, setCreate] = useState(!!(forSport || forGame || wantCreate));
   const sessions = useQuery({ queryKey: ['cowatch'], queryFn: () => api<{ items: LiveSession[] }>('/cowatch') });
   const items = sessions.data?.items ?? [];
   return (
@@ -173,11 +181,29 @@ export default function RoomsScreen() {
     >
           <View style={{ gap: spacing.m }}>
             <MatchRooms />
-            <JoinRow onCreate={() => setCreate(c => !c)} />
-            {create ? <CreateSheet /> : null}
+            <JoinRow onCreate={onCreate} />
             {items.length ? <Heading>{tr('Watch parties and sessions')}</Heading> : null}
           </View>
         
     </Screen>
   );
+}
+
+/** Tapping Create room opens the form on its own; the public list is one tap away. */
+function CreateRoom({ onBrowse }: { onBrowse: () => void }) {
+  const [more, setMore] = useState(false);
+  return (
+    <Screen title={tr('Create a room')} wide={720}>
+      <NewRoomForm onBrowse={onBrowse} />
+      <Wrap><Chip label={tr('More ways to host: hangouts, pods, concerts')} on={more} onPress={() => setMore(m => !m)} /></Wrap>
+      {more ? <CreateSheet /> : null}
+      <Muted>{tr('To host a watch-along for one match, open the match and choose Together.')}</Muted>
+    </Screen>
+  );
+}
+
+export default function RoomsScreen() {
+  const { sport, game, create: wantCreate } = useRouteParams<{ sport?: string; game?: string; create?: string }>();
+  const [creating, setCreating] = useState(!!(sport || game || wantCreate));
+  return creating ? <CreateRoom onBrowse={() => setCreating(false)} /> : <RoomsList onCreate={() => setCreating(true)} />;
 }

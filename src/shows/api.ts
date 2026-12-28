@@ -6,6 +6,7 @@ export interface Guide { goal: string; steps?: string[]; scoring?: string; tips?
 
 export interface ShowGame {
   guide?: Guide;
+  rulesVersion?: string;
   /** Where to start a game with AI players straight away. */
   playNow?: string;
   gameId: string; family: string; title: string; minimumAge: number; touchEdition?: boolean; crossPlay?: 'full' | 'ranked_by_input' | 'headset_to_play'; controls?: { touch: string; vr: string }; minPlayers: number; maxPlayers: number;
@@ -21,7 +22,7 @@ export interface Catalog {
   createGamePoints?: number;
 }
 
-export interface Player { userId: string; name: string; score: number; bot: boolean; ai?: boolean }
+export interface Player { userId: string; name: string; score: number; bot: boolean; ai?: boolean; left?: boolean; handle?: string; ai_profile?: { model?: string; personality?: string; difficulty?: string } }
 
 export interface Room {
   roomId: string; code: string; gameId: string; status: 'lobby' | 'playing' | 'finished'; hostId: string;
@@ -31,6 +32,12 @@ export interface Room {
   roundId?: string; round?: number; rounds?: number; phase?: string; secondsLeft?: number;
   public?: Record<string, any>; actors?: string[] | null; alive?: string[] | null; seedHash?: string;
   teams?: Record<string, string> | null;
+  difficulty?: 'quick' | 'standard' | 'expert';
+  maxPlayers?: number; aiCount?: number; ranked?: boolean; isPublic?: boolean;
+  /** Present once a game has finished. */
+  summary?: Record<string, any>;
+  /** What talking is allowed right now; chat and voice are always drawn, greyed with `reason` when closed. */
+  talk?: { chat?: { open: boolean; reason?: string; max?: number }; voice?: { open: boolean; reason?: string; room?: string; tokenUrl?: string } };
   entryPoints?: number;
   prizes?: { rank: number; points: number }[];
   prizesPaid?: Record<string, number>;
@@ -76,7 +83,9 @@ export const startingBots = (g: { minPlayers: number; crossPlay?: string }) =>
 export const card = (code: string) => `${code[0] === 'T' ? '10' : code[0]}${({ s: '♠', h: '♥', d: '♦', c: '♣' } as Record<string, string>)[code[1]] ?? code[1]}`;
 
 /** Ids become names wherever they appear in what the server reveals. */
-export const namer = (players: Player[]) => (id: string) => players.find(p => p.userId === id)?.name ?? id;
+/** A computer player is called plain "Nova", not "AI Nova · AI": the server's "AI " prefix is dropped. */
+export const plainName = (name: string) => name.replace(/^AI\s+/i, '');
+export const namer = (players: Player[]) => (id: string) => plainName(players.find(p => p.userId === id)?.name ?? id);
 
 /** Where a game that has its own screens is played. */
 export function pathFor(gameId: string, playAt: string) {

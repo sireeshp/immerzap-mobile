@@ -1,1 +1,1 @@
-{ "name": "immerzap-web-api", "version": "1.0.0", "main": "src/functions/*.js", "dependencies": { "@azure/functions": "^4.0.0" } }
+{"name":"immerzap-web-api","version":"1.0.0","main":"src/functions/*.js","dependencies":{"@azure/functions":"^4.0.0","@resvg/resvg-js":"^2.6.2"},"optionalDependencies":{"@resvg/resvg-js-linux-x64-gnu":"^2.6.2"}}

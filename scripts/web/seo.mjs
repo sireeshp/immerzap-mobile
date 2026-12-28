@@ -83,7 +83,7 @@ async function main() {
     const file = join(out, path === '/' ? 'index.html' : `${path.slice(1)}.html`);
     if (!existsSync(file)) continue;
     const body = `<h1>${escape(title)}</h1><p>${escape(description)}</p>${path === '/' ? `<ul>${links}</ul>` : ''}`;
-    writeFileSync(file, page(readFileSync(file, 'utf8'), { title, description, url: site + path, body }));
+    writeFileSync(file, page(readFileSync(file, 'utf8'), { title, description, url: site + path, image: `${site}/og-default.png`, body }));
   }
 
   for (const v of list) {
@@ -102,7 +102,8 @@ async function main() {
   const urls = [...Object.keys(pages), ...list.map(v => `/detail/${v.moduleId}/${v.contentId}`)];
   writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${escape(site + u)}</loc></url>`).join('\n')}\n</urlset>\n`);
   const closed = ['/account', '/sign-in', '/wallet', '/billing', '/shop/cart', '/shop/checkout', '/shop/orders', '/shot'];
-  writeFileSync(join(out, 'robots.txt'), `User-agent: *\n${closed.map(p => `Disallow: ${p}`).join('\n')}\nSitemap: ${site}/sitemap.xml\n`);
+  // A test copy (NOINDEX=1) keeps search engines out entirely.
+  writeFileSync(join(out, 'robots.txt'), process.env.NOINDEX ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\n${closed.map(p => `Disallow: ${p}`).join('\n')}\nSitemap: ${site}/sitemap.xml\n`);
   for (const file of readdirSync(out, { recursive: true })) {
     if (file.endsWith('.html')) writeFileSync(join(out, file), redraw(readFileSync(join(out, file), 'utf8')));
   }

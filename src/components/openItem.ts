@@ -26,6 +26,11 @@ export function openItem(item: ContentItem, { play }: { play?: boolean } = {}): 
     router.push(to as Href);
     return;
   }
+  // A fan room is a text chat (with an AI host): its own screen, never the video page.
+  if (type === 'room.fan') {
+    const id = item.action?.route?.match(/\/fanrooms?\/([^/?]+)/)?.[1] ?? item.contentId;
+    if (id) { router.push(`/fanroom/${encodeURIComponent(id)}` as Href); return; }
+  }
   // A match to bet on or predict opens its match centre.
   if (type === 'betting.event' && item.info?.betting?.matchId) {
     router.push(`/match/${encodeURIComponent(item.info.betting.matchId)}` as Href);

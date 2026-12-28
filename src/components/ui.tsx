@@ -22,6 +22,7 @@ import { CHIPS_NOTICE, POINTS_NOTICE } from '@/play/chips';
 import { isPredict, useExperience } from '@/play/betMode';
 import { LockableScroll } from './layout';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { useKyc } from '@/kyc/status';
 import { tr } from '@/i18n/tr';
 import { UpgradeNotice } from '@/components/UpgradeCard';
 
@@ -229,6 +230,7 @@ export function Card({ title, detail, onPress, children, icon, image, avatar }: 
   /** A small picture beside the title, such as a player. */
   avatar?: ReactNode;
 }) {
+  const { large } = useRoomy();
   return (
     <Pressable style={styles.card} onPress={onPress} disabled={!onPress} // A browser does not allow a button inside a button.
       accessibilityRole={onPress && !(Platform.OS === 'web' && children) ? 'button' : undefined}>
@@ -237,8 +239,8 @@ export function Card({ title, detail, onPress, children, icon, image, avatar }: 
         {icon ? <MaterialIcons name={icon} size={22} color={colors.brand} /> : null}
         {avatar}
         <View style={{ flex: 1 }}>
-          <Text style={styles.cardTitle}>{title}</Text>
-          {detail ? <Text style={styles.muted}>{detail}</Text> : null}
+          <Text style={[styles.cardTitle, large && { fontSize: Math.round(sizes.l * READ) }]}>{title}</Text>
+          {detail ? <Text style={[styles.muted, large && { fontSize: Math.round(sizes.m * READ) }]}>{detail}</Text> : null}
         </View>
         {onPress ? <MaterialIcons name="chevron-right" size={22} color={colors.textMuted} /> : null}
       </View>
@@ -263,8 +265,10 @@ export function Field({ label, ...input }: TextInputProps & { label?: string }) 
 }
 
 export const Heading = ({ children }: { children: ReactNode }) => <Text style={styles.heading}>{children}</Text>;
-export const Muted = ({ children }: { children: ReactNode }) => <Text style={styles.muted}>{children}</Text>;
-export const Body = ({ children }: { children: ReactNode }) => <Text style={styles.text}>{children}</Text>;
+// Reading text grows on a tablet or desktop; a phone keeps the base size.
+const READ = 1.2;
+export const Muted = ({ children }: { children: ReactNode }) => { const { large } = useRoomy(); return <Text style={[styles.muted, large && { fontSize: Math.round(sizes.m * READ), lineHeight: Math.round(sizes.m * READ * 1.45) }]}>{children}</Text>; };
+export const Body = ({ children }: { children: ReactNode }) => { const { large } = useRoomy(); return <Text style={[styles.text, large && { fontSize: Math.round(sizes.l * READ), lineHeight: Math.round(sizes.l * READ * 1.45) }]}>{children}</Text>; };
 export const Loading = () => <ActivityIndicator color={colors.brand} style={{ margin: spacing.xl }} />;
 
 /** An empty list: the server's words for it, or `children` if it has none. */
@@ -295,6 +299,9 @@ function LocationRetry() {
 }
 
 export function Remedy({ reason }: { reason?: string | null }) {
+  const kyc = useKyc();
+  // Already sent: say so, and open the page that shows where it stands.
+  if ((reason === 'verify_age' || reason === 'verify_identity') && kyc.inProgress) return <><Muted>{tr('Verification in progress. We will tell you when it is done.')}</Muted><Button secondary label={tr('CHECK VERIFICATION STATUS')} onPress={() => go('/account/verify')} /></>;
   if (reason === 'verify_age') return <Button secondary label={tr('VERIFY MY AGE')} onPress={() => go('/account/verify')} />;
   if (reason === 'verify_identity') return <Button secondary label={tr('VERIFY MY IDENTITY')} onPress={() => go('/account/verify')} />;
   if (reason === 'sign_in') return <Button secondary label={tr('SIGN IN')} onPress={() => go('/sign-in')} />;
@@ -325,10 +332,10 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.ink, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.m, gap: spacing.s },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
   cardImage: { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md },
-  cardTitle: { color: colors.text, fontSize: sizes.m, fontWeight: '700' },
+  cardTitle: { color: colors.text, fontSize: sizes.l, fontWeight: '700' },
   input: { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.m },
   heading: { color: colors.textDim, fontSize: sizes.xs, marginTop: spacing.m, ...typography.eyebrow },
-  muted: { color: colors.textMuted, fontSize: sizes.s },
-  text: { color: colors.text, fontSize: sizes.m },
+  muted: { color: colors.textMuted, fontSize: sizes.m, lineHeight: 20 },
+  text: { color: colors.text, fontSize: sizes.l, lineHeight: 22 },
   error: { color: colors.live, fontSize: sizes.s },
 });

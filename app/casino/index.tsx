@@ -4,14 +4,16 @@ import { api } from '@/api/http';
 import type { Layout } from '@/play/Paytable';
 import { PlaySafe } from '@/play/PlaySafe';
 import { Card, go, Loading, Muted, Problem, Screen, useLeaveIfDisabled } from '@/components/ui';
+import { useKyc } from '@/kyc/status';
 import { tr } from '@/i18n/tr';
 
 export interface CasinoGame extends Layout { gameId: string; name: string; category: string; params: Record<string, string>; type: 'instant' | 'stateful'; minStake: number; maxStake: number }
 export const useCasinoGames = () =>
-  useQuery({ queryKey: ['casino'], queryFn: () => api<{ items: CasinoGame[]; simulated?: boolean }>('/casino/games') });
+  useQuery({ queryKey: ['casino'], queryFn: () => api<{ items: CasinoGame[]; simulated?: boolean; access?: { requiresAdult?: boolean; youMayPlay?: boolean; reason?: string | null } }>('/casino/games') });
 
 export default function CasinoScreen() {
   const games = useCasinoGames();
+  const kyc = useKyc();
   useLeaveIfDisabled(games.error);
   return (
     <Screen title={tr('Casino')} chips={games.data?.simulated} list={{
@@ -19,7 +21,7 @@ export default function CasinoScreen() {
       render: g => <Card title={g.name} detail={g.category} onPress={() => go(`/casino/${encodeURIComponent(g.gameId)}`)} />,
     }}>
       {games.data ? (
-        <Muted>{games.data.simulated ? 'No real money.' : 'Real money, run by a licensed operator.'} {tr('You need to be a verified adult to play.')}</Muted>
+        <Muted>{games.data.simulated ? 'No real money.' : 'Real money, run by a licensed operator.'} {kyc.inProgress ? tr('Your verification is in progress. We will tell you when it is done.') : games.data.access ? (games.data.access.reason ?? '') : tr('You need to be a verified adult to play.')}</Muted>
       ) : null}
       <AccessNotice feature="casino" />
       <PlaySafe />

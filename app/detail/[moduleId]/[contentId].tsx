@@ -87,6 +87,10 @@ export default function DetailScreen() {
 
   useLeaveIfDisabled(error);
 
+  // A fan room is a text chat, not a video: an old link or card lands in the room.
+  const isRoom = data?.item?.contentType === 'room.fan';
+  useEffect(() => { if (isRoom && data?.item) router.replace(`/fanroom/${encodeURIComponent(data.item.contentId ?? '')}` as never); }, [isRoom]);
+
   // Track screen view + impression
   useEffect(() => {
     if (data?.item) {
@@ -105,6 +109,8 @@ export default function DetailScreen() {
         <ContainerSkeleton />
       ) : isError && !data ? (
         <ErrorState error={error} onRetry={refetch} />
+      ) : data?.item && isRoom ? (
+        <ContainerSkeleton />
       ) : data?.item ? (
         <>
           <View style={{ flex: 1 }}><DetailBody key={data.item.contentId} data={data} refresh={() => refetch()} /></View>

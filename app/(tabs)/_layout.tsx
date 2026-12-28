@@ -24,13 +24,13 @@ function ServerTabBar() {
     .map(i => (i.itemId === 'nav_bet' && !exp.legacy ? { ...i, label: exp.labels.tab } : i));
   const nav = useNavigation()?.tabs;
   // The server's own split (main tabs, and what goes behind More) when it sends one.
-  const fromServer = (t: { id: string; label: string; icon?: string; route: string; badge?: string | number | null }) =>
-    ({ item: { itemId: t.id, label: t.label, iconName: t.icon, badgeCount: typeof t.badge === 'number' ? t.badge : t.badge ? Number(t.badge) || undefined : undefined } as (typeof named)[number], path: appRoute(t.route) });
-  const tabs = nav?.all?.length ? nav.all.map(fromServer) : tabsOf(named);
+  const fromServer = (t: { id: string; label: string; icon?: string; route: string; badge?: string | number | null; section?: string }) =>
+    ({ section: t.section, item: { itemId: t.id, label: t.label, iconName: t.icon, badgeCount: typeof t.badge === 'number' ? t.badge : t.badge ? Number(t.badge) || undefined : undefined } as (typeof named)[number], path: appRoute(t.route) });
+  const tabs = nav?.all?.length ? nav.all.filter(t => !!t.route).map(fromServer) : tabsOf(named);
   const here = activePath(tabs, pathname);
   const split = nav?.main?.length
     ? { main: nav.main.map(fromServer), more: (nav.more?.items ?? []).filter(i => i.route).map(i => fromServer({ id: i.id, label: i.label, icon: i.icon, route: i.route!, badge: i.badge })) }
-    : splitTabs(tabs);
+    : splitTabs(tabs, nav?.phoneMax ?? 4);
   const { main, more } = split;
   const [sheet, setSheet] = useState(false);
   const moreOn = more.some(t => t.path === here);
@@ -64,11 +64,11 @@ function ServerTabBar() {
       })}
       {more.length ? (
         <Pressable
-          style={styles.tab} accessibilityRole="tab" accessibilityLabel={tr('MORE')}
+          style={styles.tab} accessibilityRole="tab" accessibilityLabel={tr('EXPLORE')}
           accessibilityState={{ selected: moreOn, expanded: sheet }} onPress={() => setSheet(true)}
         >
           <MaterialIcons name="more-horiz" size={22} color={moreOn ? tint : colors.textDim} />
-          <Text style={[styles.label, { color: moreOn ? tint : colors.textDim }]}>{tr('MORE')}</Text>
+          <Text style={[styles.label, { color: moreOn ? tint : colors.textDim }]}>{tr('EXPLORE')}</Text>
         </Pressable>
       ) : null}
       <MoreSheet

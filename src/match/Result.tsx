@@ -1,4 +1,5 @@
 /** The cards a finished match shows: the AI report, the series, and this person's wrap-up of their picks. */
+import { apiBase } from '@/api/config';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -50,12 +51,18 @@ export function MatchReport({ data }: { data: MatchExperience }) {
         </>
       ) : null}
       {r.boundaries ? <View style={styles.phaseRow}>{Object.entries(r.boundaries).map(([team, b]) => <View key={team} style={styles.phase}><Text style={styles.phaseName}>{team}</Text><Text style={styles.phaseScore}>{b.fours} × 4  ·  {b.sixes} × 6</Text></View>)}</View> : null}
-      {r.battingReview ? <><Text style={styles.sub}>{tr('Batting')}</Text><Text style={styles.body}>{r.battingReview}</Text></> : null}
-      {r.bowlingReview ? <><Text style={styles.sub}>{tr('Bowling')}</Text><Text style={styles.body}>{r.bowlingReview}</Text></> : null}
-      {r.whatItMeans ? <><Text style={styles.sub}>{tr('What it means')}</Text><Text style={styles.body}>{r.whatItMeans}</Text></> : null}
+      {r.battingReview ? <><Text style={styles.sub}>{tr('Batting')}</Text><Review text={r.battingReview} /></> : null}
+      {r.bowlingReview ? <><Text style={styles.sub}>{tr('Bowling')}</Text><Review text={r.bowlingReview} /></> : null}
+      {r.whatItMeans ? <><Text style={styles.sub}>{tr('What it means')}</Text><Review text={r.whatItMeans} /></> : null}
       <Text style={styles.fine}>{r.generatedBy === 'ai' ? 'Written by AI from the match record.' : 'Match report.'}</Text>
     </View>
   );
+}
+
+/** One text, or a short paragraph per team when the report names them. */
+function Review({ text }: { text: string | Record<string, unknown> }) {
+  if (typeof text === 'string') return <Text style={styles.body}>{text}</Text>;
+  return <>{Object.entries(text).map(([team, t]) => <Text key={team} style={styles.body}><Text style={styles.perfName}>{team}: </Text>{typeof t === 'string' ? t : JSON.stringify(t)}</Text>)}</>;
 }
 
 function FixtureRow({ f }: { f: Fixture }) {
@@ -128,16 +135,27 @@ function Board({ rows }: { rows: LeaderRow[] }) {
 }
 
 /** A picture of the win to post: the server draws it (story, square or link preview) from its own record, with the streak, the points and a code to scan. */
-function ShareResult({ matchId, streak }: { matchId: string; streak: number }) {
+/** Receipt pictures are served by the API; point a link that names another host at it. */
+const fromApi = (url: string) => url.replace(/^https?:\/\/[^/]+(?=\/receipts\/)/, apiBase());
+
+function ShareResult({ matchId, streak, points, correct, picks, rank }: { matchId: string; streak: number; points: number; correct: number; picks: number; rank?: string }) {
   const [kind, setKind] = useState<'match' | 'streak'>('match');
   const make = useMutation({ mutationFn: (k: 'match' | 'streak') => { setKind(k); return makeReceipt(k, k === 'match' ? matchId : ''); } });
   const r = make.data;
+  const [imageFailed, setImageFailed] = useState(false);
   return (
     <View style={styles.hi}>
       <Text style={styles.chipLabel}>{tr('SHOW IT OFF')}</Text>
       {r ? (
         <>
-          <Image source={{ uri: r.images.story }} accessibilityLabel={r.headline} style={styles.receipt} resizeMode="contain" />
+          {/* The server's picture, read from the API host (older answers name the website, which has no such file); if it cannot load, the card is drawn here from the same numbers. */}
+          {!imageFailed ? <Image source={{ uri: fromApi(r.images.story) }} accessibilityLabel={r.headline} style={styles.receipt} resizeMode="contain" onError={() => setImageFailed(true)} /> : (
+          <View style={styles.winCard} accessibilityLabel={r.headline}>
+            <Text style={styles.winBrand}>IMMERZAP</Text>
+            <Text style={styles.winPoints}>{signed(points)}</Text>
+            <Text style={styles.winUnit}>{tr('points')}</Text>
+            <Text style={styles.winLine}>{correct}/{picks} {tr('picks right')}{streak >= 2 ? `  ·  ${streak}-${tr('win streak')}` : ''}{rank ? `  ·  ${rank}` : ''}</Text>
+          </View>)}
           <Text style={styles.perfName}>{r.headline}</Text>
           <View style={styles.chips}>
             <Pressable accessibilityRole="button" style={styles.share} onPress={() => shareLink(r.link)}><Text style={styles.shareText}>{tr('Share')}</Text></Pressable>
@@ -213,7 +231,7 @@ export function MatchWrapup({ data }: { data: MatchExperience }) {
           {all ? <Windowed items={list} step={20} gap={0} noun="picks" render={p => <Pickline key={p.pickId} p={p} />} /> : null}
         </>
       ) : null}
-      {w.settled && w.correct > 0 ? <ShareResult matchId={data.matchId} streak={w.streak ?? 0} /> : null}
+      {w.settled && w.correct > 0 ? <ShareResult matchId={data.matchId} streak={w.streak ?? 0} points={w.pointsNet} correct={w.correct} picks={w.picks} rank={lb?.me ? `#${lb.me.rank} ${tr('of')} ${lb.players}` : undefined} /> : null}
       <Pressable accessibilityRole="button" style={styles.btn} onPress={() => go('/betting/bets')}><Text style={styles.btnText}>{tr('View my picks')}</Text></Pressable>
     </View>
   );
@@ -282,6 +300,11 @@ const styles = StyleSheet.create({
   rankNo: { color: colors.textMuted, fontSize: sizes.s, ...typography.mono, width: 24 },
   pick: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
   pts: { fontSize: sizes.m, ...typography.mono },
+  winCard: { alignItems: 'center', gap: 4, paddingVertical: spacing.xl, paddingHorizontal: spacing.l, borderRadius: radius.lg, backgroundColor: '#1b1448', borderWidth: 2, borderColor: colors.brand },
+  winBrand: { color: colors.brand, letterSpacing: 4, fontWeight: '900', fontSize: sizes.s },
+  winPoints: { color: '#2BD576', fontSize: 56, fontWeight: '900' },
+  winUnit: { color: colors.textMuted, fontSize: sizes.m, fontWeight: '700' },
+  winLine: { color: colors.text, fontSize: sizes.s, fontWeight: '700', marginTop: spacing.s, textAlign: 'center' },
   receipt: { width: '100%', aspectRatio: 9 / 16, maxHeight: 420, borderRadius: radius.md, backgroundColor: colors.ink },
   share: { backgroundColor: colors.ink, borderColor: colors.brand, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: spacing.l, paddingVertical: 8 },
   shareText: { color: colors.text, fontSize: sizes.s, fontWeight: '800' },

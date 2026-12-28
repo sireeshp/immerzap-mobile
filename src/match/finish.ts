@@ -4,6 +4,9 @@ import { api } from '@/api/http';
 import { enc } from '@/social/api';
 import type { MatchExperience } from './api';
 
+/** The report writes a review as one text, or one text per team. */
+export type ReviewText = string | Record<string, string>;
+
 export interface Winner { side: 'home' | 'away'; teamId: string; name: string; shortName?: string; color?: string; countryCode?: string; flag?: string; flagUrl?: string; logoUrl?: string }
 export interface Celebration {
   type?: string; outcome?: 'win' | 'no_winner' | string; winnerSide?: 'home' | 'away' | null; winnerName?: string; flag?: string; flagUrl?: string; color?: string;
@@ -29,9 +32,9 @@ export function useMatchState(d: MatchExperience | undefined, over: boolean) {
 }
 
 export interface Report {
-  status?: string; final?: boolean; generatedBy?: string; result?: string; headline?: string; summary?: string; turningPoints?: string[]; battingReview?: string; bowlingReview?: string;
+  status?: string; final?: boolean; generatedBy?: string; result?: string; headline?: string; summary?: string; turningPoints?: string[]; battingReview?: ReviewText; bowlingReview?: ReviewText;
   keyPerformers?: { name: string; team?: string; note?: string }[]; playerOfTheMatch?: { name?: string | null; team?: string | null; why?: string };
-  whatItMeans?: string; phases?: { team: string; phases: { phase: string; runs: number; wickets: number; runRate?: number }[] }[];
+  whatItMeans?: ReviewText; phases?: { team: string; phases: { phase: string; runs: number; wickets: number; runRate?: number }[] }[];
   boundaries?: Record<string, { fours: number; sixes: number }>;
   scorecards?: { innings: number; battingTeam: string; score: string; runRate?: number; extras?: number;
     topBatters?: { name: string; runs: number; balls: number; fours?: number; sixes?: number; strikeRate?: number; notOut?: boolean }[];

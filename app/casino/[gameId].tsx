@@ -1,5 +1,6 @@
 /** One casino game. The server decides every outcome; this only shows what it returns. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { noteContinue } from '@/continue/store';
 import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -204,6 +205,7 @@ export default function CasinoGameScreen() {
   const games = useCasinoGames();
   const game = games.data?.items.find(g => g.gameId === gameId);
   const { signedIn } = useSession();
+  useEffect(() => { if (signedIn && game) noteContinue({ kind: 'casino', id: game.gameId, title: game.name, sub: 'Play points', route: `/casino/${encodeURIComponent(game.gameId)}` }); }, [signedIn, game?.gameId]);
   return (
     <Screen title={game?.name ?? 'Casino'} chips={games.data?.simulated} fill={signedIn && !!game}>
       <Problem error={games.error} />

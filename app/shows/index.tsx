@@ -8,6 +8,7 @@ import { useSession } from '@/state/session';
 import { enc, useAct, when } from '@/social/api';
 import { useBuilder } from '@/shows/builder';
 import { flat, flatCatalog, label, pathFor, type Catalog, type Night, type Room } from '@/shows/api';
+import { ResumeGame } from '@/shows/resume';
 import { tr } from '@/i18n/tr';
 
 const STATE = { upcoming: 'Upcoming', playing: 'On now', break: 'Break', finished: 'Over', cancelled: 'Cancelled' };
@@ -51,6 +52,8 @@ export default function ShowsScreen() {
   return (
     <Screen title={tr('Game shows')} list={{ data: rows, key: r => r.key, render: r => r.node }}>
       <Problem error={act.error} />
+      {signedIn ? <ResumeGame /> : null}
+      {signedIn ? <Card icon="emoji-events" title={tr('My games')} detail={tr('Ranks, leagues, results, collection and the daily challenge')} onPress={() => go('/shows/results')} /> : null}
       {nights.data?.items.map(n => (
         <Card key={n.nightId} icon="nightlife" title={n.title}
           detail={`${STATE[n.state]} · ${when(n.startsAt)} · with ${n.host.name}${n.sponsor.name ? ` · ${n.sponsor.name}` : ''}\n${n.segments.map(s => flat(s).title).join(' → ')}`}>

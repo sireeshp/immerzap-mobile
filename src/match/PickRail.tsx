@@ -169,6 +169,10 @@ export function PickRail({ data, between, flash: flashAllowed = true }: { data: 
   const flashOpen = flash.filter(m => !picked(m));
   const mainOpen = !picked(main) && playable(main);
   const othersOpen = others.filter(m => !picked(m));
+  // The next few questions are drawn in full under the main one (winner, then next map, total maps, correct score); only the rest sit behind "More markets".
+  const INLINE = 3;
+  const inline = othersOpen.slice(0, INLINE);
+  const rest2 = othersOpen.slice(INLINE);
   const flashName = predict ? 'Flash Predict' : 'Flash bets';
   return (
     <View style={{ gap: spacing.m }}>
@@ -195,13 +199,14 @@ export function PickRail({ data, between, flash: flashAllowed = true }: { data: 
           {flashOpen.map(m => <MarketBlock key={m.marketKey} market={m} data={data} startOpen />)}
           {mainOpen ? <MarketBlock market={main} data={data} main /> : null}
           {between}
-          {othersOpen.length ? (
+          {inline.map(m => <MarketBlock key={m.marketKey} market={m} data={data} startOpen />)}
+          {rest2.length ? (
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: more }} style={styles.create} onPress={() => setMore(v => !v)}>
-              <Text style={styles.createText}>{more ? 'Hide more markets' : `More markets (${othersOpen.length})`}</Text>
+              <Text style={styles.createText}>{more ? 'Hide more markets' : `More markets (${rest2.length})`}</Text>
             </Pressable>
           ) : null}
-          {more && new Set(othersOpen.map(groupOf)).size > 1 ? <Grouped markets={othersOpen.map(m => (groupOf(m) ? m : { ...m, groupLabel: 'More' }))} data={data} /> : null}
-          {more && !(new Set(othersOpen.map(groupOf)).size > 1) ? <Windowed items={othersOpen} step={10} noun="markets" render={(m, i) => <MarketBlock key={m.marketKey} market={m} data={data} startOpen={i < 3} />} /> : null}
+          {more && new Set(rest2.map(groupOf)).size > 1 ? <Grouped markets={rest2.map(m => (groupOf(m) ? m : { ...m, groupLabel: 'More' }))} data={data} /> : null}
+          {more && !(new Set(rest2.map(groupOf)).size > 1) ? <Windowed items={rest2} step={10} noun="markets" render={(m, i) => <MarketBlock key={m.marketKey} market={m} data={data} startOpen={i < 3} />} /> : null}
           <PickFooter />
           {!flashOpen.length && !mainOpen && !othersOpen.length ? <Text style={styles.notice}>{tr('You have picked every open market. See them under Picked.')}</Text> : null}
         </>

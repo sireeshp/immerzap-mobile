@@ -8,6 +8,7 @@ import { useScrollLock } from '@/components/layout';
 import { Body, Chip, Muted, Wrap } from '@/components/ui';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
 import { aimAt, dragView, pointInView, swipeShot, VIEW_PITCH, VIEW_YAW, wrapYaw } from './gesture';
+import { Lane, Pitch } from './Scenes';
 import { tr } from '@/i18n/tr';
 
 export interface Look { yaw: number; pitch: number }
@@ -19,7 +20,7 @@ interface Gesture {
 }
 
 /** A finger on a surface, with the page held still while it is down. */
-function useDrag(handlers: Gesture) {
+export function useDrag(handlers: Gesture) {
   const lock = useScrollLock();
   const latest = useRef(handlers);
   latest.current = handlers;
@@ -59,6 +60,7 @@ export function SwipePad({ sport, busy, onShot }: { sport: string; busy: boolean
     <>
       <Muted>{sport === 'bowling' ? 'Swipe up the lane to bowl. Faster is harder.' : 'Swipe towards the goal. Direction aims, speed is power.'}</Muted>
       <View {...pan} accessible accessibilityLabel={sport === 'bowling' ? 'Bowling lane' : 'Goal'} style={styles.board} onLayout={e => setSize(e.nativeEvent.layout.width || 1)}>
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>{sport === 'bowling' ? <Lane /> : <Pitch />}</View>
         <Text pointerEvents="none" style={styles.hint}>{shot ? `Power ${shot.power}` : '↑ SWIPE'}</Text>
       </View>
     </>
@@ -181,8 +183,8 @@ export function Tiles({ options, busy, onPick }: { options: string[]; busy: bool
 }
 
 const styles = StyleSheet.create({
-  board: { width: '100%', maxWidth: 320, aspectRatio: 1, alignSelf: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  hint: { color: colors.textDim, fontSize: sizes.l },
+  board: { width: '100%', maxWidth: 320, aspectRatio: 1, alignSelf: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  hint: { color: '#ffffffcc', fontSize: sizes.l, fontWeight: '800' },
   ring: { position: 'absolute', width: '70%', height: '70%', borderRadius: 999, borderWidth: 2, borderColor: colors.border },
   bull: { position: 'absolute', width: '12%', height: '12%', borderRadius: 999, borderWidth: 2, borderColor: colors.live },
   dot: { position: 'absolute', width: 16, height: 16, marginLeft: -8, marginTop: -8, borderRadius: 8, backgroundColor: colors.brand },

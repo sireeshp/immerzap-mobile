@@ -16,6 +16,9 @@ import { useRoomy } from '@/theme/roomy';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
 
+/** A template's wording without the raw {slots}: "Will a player you pick score at least a number you pick of runs?" */
+const plain = (q: string) => q.replace('{player}', 'a player you pick').replace('{team}', 'a team you pick').replace('{threshold}', 'a number you pick');
+
 const WHO: Record<string, string> = { friends: 'My friends', circle: 'A circle', private_invite: 'Only people I pick', public: 'Everyone' };
 
 export default function CreatePrediction() {
@@ -39,7 +42,8 @@ export default function CreatePrediction() {
   const [made, setMade] = useState<Community>();
   const [step, setStep] = useState<1 | 2>(1);
   const social = useSocial(matchId, true);
-  const wide = width >= 1000;
+  // Inside the dialog the window is wide but the dialog is narrow: stack there, side by side only on a full page.
+  const wide = !sheet && width >= 1000;
   const key = useState(() => newKey('pred'))[0];
   const t = templates.data?.templates.find(x => x.templateId === templateId);
   // Challenges already running on this match (the ones this person can see): the same question is never made twice.
@@ -72,7 +76,7 @@ export default function CreatePrediction() {
   const preview = (
     <Box hot>
       <Text style={styles.tag}>{free ? 'POLL' : 'PREDICTION'}{m?.match.status === 'live' ? '  ·  LIVE' : ''}</Text>
-      <Text style={styles.q}>{question || 'Pick an event to see it here'}</Text>
+      <Text style={[styles.q, !question && { fontSize: sizes.l, color: colors.textMuted }]}>{question || 'Pick an event below to see your challenge here'}</Text>
       {m ? <Muted>{m.match.title}{m.match.venue?.name ? ` · ${m.match.venue.name}` : ''}</Muted> : null}
       {m?.scoreboard?.summary ? <Muted>{m.scoreboard.summary}</Muted> : null}
       {step === 2 ? (
@@ -101,6 +105,7 @@ export default function CreatePrediction() {
             </Box>
           ) : (
             <View style={{ flexDirection: wide ? 'row' : 'column', gap: spacing.l, alignItems: 'flex-start' }}>
+              {!wide ? <View style={{ width: '100%', gap: spacing.s }}>{preview}</View> : null}
               <View style={{ flex: 1, gap: spacing.m, width: '100%' }}>
                 <Text style={styles.step}>{tr('Step')} {step} {tr('of 2 ·')} {step === 1 ? 'Choose what to predict' : 'Invite and publish'}</Text>
                 {step === 1 ? (
@@ -126,7 +131,7 @@ export default function CreatePrediction() {
                             return (
                               <Pressable key={x.templateId} disabled={taken} accessibilityRole="button" accessibilityState={{ selected: templateId === x.templateId, disabled: taken }} style={[styles.option, templateId === x.templateId && { borderColor: colors.predict, backgroundColor: `${colors.predict}22` }, taken && { opacity: 0.5 }]} onPress={() => { setTemplateId(x.templateId); setThreshold(undefined); }}>
                                 <Text style={styles.optTitle}>{x.title}</Text>
-                                <Text style={styles.optSub}>{taken ? 'Already running on this match' : x.questionPattern}</Text>
+                                <Text style={styles.optSub}>{taken ? 'Already running on this match' : plain(x.questionPattern)}</Text>
                               </Pressable>
                             );
                           })}
@@ -180,10 +185,12 @@ export default function CreatePrediction() {
                   </>
                 )}
               </View>
-              <View style={{ width: wide ? 360 : '100%', gap: spacing.s }}>
-                <Text style={styles.h}>{step === 1 ? 'Live preview' : 'Review'}</Text>
-                {preview}
-              </View>
+              {wide ? (
+                <View style={{ width: 360, gap: spacing.s }}>
+                  <Text style={styles.h}>{step === 1 ? 'Live preview' : 'Review'}</Text>
+                  {preview}
+                </View>
+              ) : null}
             </View>
           )}
         </SignedIn>

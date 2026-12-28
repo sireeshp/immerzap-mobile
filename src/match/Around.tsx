@@ -1,5 +1,6 @@
 /** Around the score: embedded streams with their attribution, the break banner, and the match's advert slots. */
 import * as WebBrowser from 'expo-web-browser';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -19,8 +20,21 @@ export function playerSrc(s: MatchStream, host: string): string | undefined {
   return e.playerUrl;
 }
 
-export function Embed({ s }: { s: MatchStream }) {
-  const [on, setOn] = useState(false);
+/** "Open on Twitch" / "Open on YouTube": the platform is read from the address, since `platform` can be empty. */
+function OpenOn({ s }: { s: MatchStream }) {
+  const url = s.embed?.pageUrl ?? s.openUrl ?? s.url;
+  if (!url) return null;
+  const host = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
+  const name = /twitch/.test(host) ? 'Twitch' : /youtu/.test(host) ? 'YouTube' : undefined;
+  return (
+    <Pressable accessibilityRole="link" onPress={() => { if (Platform.OS === 'web') window.open(url, '_blank', 'noopener'); else WebBrowser.openBrowserAsync(url).catch(() => undefined); }}>
+      <Text style={[styles.small, { color: colors.brand, fontWeight: '800' }]}>{name ? `Open on ${name}` : tr('Open in browser')} ↗</Text>
+    </Pressable>
+  );
+}
+
+export function Embed({ s, auto }: { s: MatchStream; auto?: boolean }) {
+  const [on, setOn] = useState(!!auto && Platform.OS === 'web' || (!!auto && s.embed?.type !== 'twitch'));
   const host = Platform.OS === 'web' ? window.location.hostname : 'immerzap.com';
   const src = playerSrc(s, host);
   const open = () => {
@@ -48,6 +62,8 @@ export function Embed({ s }: { s: MatchStream }) {
             : <WebView source={{ uri: src }} allowsFullscreenVideo mediaPlaybackRequiresUserAction={false} />}
         </View>
       ) : null}
+      {/* A mature Twitch channel asks for a login inside the embed: the platform's own page is one tap away. */}
+      <OpenOn s={s} />
       {/* The platform's own player, and who it comes from, stay in view under it. */}
       {on && s.attribution ? <Text style={styles.small}>{s.attribution}</Text> : null}
     </View>
@@ -82,13 +98,30 @@ export function ImmerzapStream({ s }: { s: MatchStream }) {
   );
 }
 
-export function MatchStreams({ data }: { data: MatchExperience }) {
-  const items = (data.streams?.items ?? []).filter(s => (s.kind === 'embed' && s.embed?.playerUrl) || s.kind === 'immerzap');
-  if (!items.length) return null;
+export function MatchStreams({ data }: { data: MatchExperience; first?: boolean }) {
+  // The experience can be a few minutes old and a broadcast can start or end at any time: ask for the list itself, often while live.
+  const live = data.match.status === 'live';
+  const fresh = useQuery({
+    queryKey: ['match', data.matchId, 'streams'],
+    queryFn: () => api<{ items?: MatchStream[] }>(`/sports/matches/${encodeURIComponent(data.matchId)}/streams`),
+    // Broadcasts come and go during a match: read the list when the page opens and every 30 s while live, never trusting an old empty one.
+    refetchInterval: live ? 30_000 : false,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    retry: false,
+  });
+  const all = fresh.data ? fresh.data.items ?? [] : data.streams?.items ?? [];
+  const items = all.filter(s => (s.kind === 'embed' && s.embed?.playerUrl) || s.kind === 'immerzap');
+  if (!items.length) {
+    // A live esports match with nothing to watch says so, instead of leaving a gap.
+    const esports = data.experience.layout?.family === 'esports' || data.match.sport === 'generic';
+    return live && esports && !fresh.isLoading ? <Text style={styles.small}>{tr('No stream to watch right now')}</Text> : null;
+  }
+  // The first stream plays by itself: nobody has to press Watch.
   return (
     <View style={{ gap: spacing.s }}>
       <Text style={styles.h}>{tr('Watch it live')}</Text>
-      {items.map(s => (s.kind === 'immerzap' ? <ImmerzapStream key={s.id} s={s} /> : <Embed key={s.id} s={s} />))}
+      {items.map((s, i) => (s.kind === 'immerzap' ? <ImmerzapStream key={s.id} s={s} /> : <Embed key={s.id} s={s} auto={i === 0} />))}
     </View>
   );
 }

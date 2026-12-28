@@ -313,6 +313,7 @@ export type Projection =
   | 'stereo_sbs';
 
 export interface ContentInfo {
+  watchNow?: WatchNow;
   // Display
   title?: string;
   subtitle?: string;
@@ -411,6 +412,9 @@ export interface ContentItem {
   /** What tapping it does, when the server says so (Home's shelves). */
   action?: ItemAction;
 }
+
+/** An esports card with a live broadcast the app can show. */
+export interface WatchNow { label?: string; count?: number; platform?: string; route?: string }
 
 export interface ItemAction { type: 'OpenScreen' | 'Call' | string; route?: string; method?: string; label?: string; tab?: string; focus?: string; removeWhenDone?: boolean }
 

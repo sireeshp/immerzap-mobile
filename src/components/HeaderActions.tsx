@@ -1,12 +1,16 @@
 /** The right of every header: search, language, what you have, and a menu for the account and the rest. */
 import { MaterialIcons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useChannel } from '@/api/realtime';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/api/http';
 import { openNavItem, useNavigation, type NavItem } from '@/api/navigation';
 import { go } from '@/components/ui';
+import { useMenu } from '@/web/nav';
+import { APP_ONLY } from '@/account/appOnly';
+import { useGate, featureForPath } from '@/api/gate';
 import { tr } from '@/i18n/tr';
 import { useLanguage } from '@/i18n/language';
 import { compact } from '@/play/cash';
@@ -31,6 +35,18 @@ function useBadge(): string {
   return [points != null ? `${compact(points)} ${tr('pts')}` : '', credits != null ? `${compact(credits)} ${tr('cr')}` : ''].filter(Boolean).join(' • ');
 }
 
+/** How many notifications are unread (0 when signed out or the server cannot say). A new one arrives over the socket. */
+function useUnread(): number {
+  const { signedIn, user } = useSession();
+  const client = useQueryClient();
+  useChannel(signedIn && user ? `notifications:${user.userId}` : undefined, () => { client.invalidateQueries({ queryKey: ['unread-count'] }); });
+  const q = useQuery({
+    queryKey: ['unread-count', user?.userId], enabled: signedIn, retry: false, staleTime: 30_000, refetchInterval: 90_000,
+    queryFn: () => api<{ unreadCount?: number }>('/me/notifications?limit=1'),
+  });
+  return q.data?.unreadCount ?? 0;
+}
+
 /** What the More menu lists. Signed out has fewer. */
 export function useMoreLinks(): { label: string; path: string; icon: keyof typeof MaterialIcons.glyphMap }[] {
   const { signedIn } = useSession();
@@ -38,32 +54,59 @@ export function useMoreLinks(): { label: string; path: string; icon: keyof typeo
     { label: tr('Account'), path: '/account', icon: 'account-circle' },
     { label: tr('My picks'), path: '/betting/bets', icon: 'receipt-long' },
     { label: tr('Points and wallet'), path: '/points', icon: 'account-balance-wallet' },
-    { label: tr('Notifications'), path: '/account/alerts', icon: 'notifications' },
     { label: tr('Invite friends'), path: '/invite', icon: 'person-add' },
-    { label: tr('Language'), path: '/account/language', icon: 'translate' },
     { label: tr('Plans'), path: '/account/plans', icon: 'workspace-premium' },
   ] : [
     { label: tr('Sign in'), path: '/sign-in', icon: 'login' },
-    { label: tr('Language'), path: '/account/language', icon: 'translate' },
     { label: tr('Plans'), path: '/account/plans', icon: 'workspace-premium' },
   ];
 }
 
-function MoreMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** The shortcuts that used to head the account page: Predict, Play, picks, points, friends, messages, wallet. */
+function useQuickAccess(): { id: string; label: string; icon: keyof typeof MaterialIcons.glyphMap; route: string; detail?: string }[] {
+  const { signedIn } = useSession();
+  const gate = useGate();
+  return APP_ONLY
+    .filter(e => e.top && e.path !== '/account/alerts' && (signedIn || !e.signedIn) && gate(featureForPath(e.path.split('?')[0]!)))
+    .map(e => ({ id: `qa:${e.path}`, label: tr(e.title), icon: e.icon, route: e.path, detail: e.detail ? tr(e.detail) : undefined }));
+}
+
+function MoreMenu({ open, onClose, overflow }: { open: boolean; onClose: () => void; overflow?: { label: string; path: string; section?: string }[] }) {
   const links = useMoreLinks();
+  const quick = useQuickAccess();
+  const tabs = useMenu();
+  const tabPaths = tabs.map(m => m.path.split('?')[0]!);
   const server = useNavigation()?.menus?.more;
   const insets = useSafeAreaInsets();
-  const sections: { id: string; title?: string; items: NavItem[] }[] = server?.sections?.length
+  const base: { id: string; title?: string; items: NavItem[] }[] = server?.sections?.length
     ? server.sections
-    : [{ id: 'more', items: links.map(l => ({ id: l.path, label: l.label, icon: l.icon, kind: 'route' as const, route: l.path })) }];
+    : [{ id: 'more', title: undefined as string | undefined, items: links.map(l => ({ id: l.path, label: l.label, icon: l.icon, kind: 'route' as const, route: l.path })) }];
+  const lead = overflow?.length ? [{ id: 'explore', title: undefined as string | undefined, items: overflow.map(o => ({ id: `ov:${o.path}`, label: o.label, kind: 'route' as const, route: o.path })) as NavItem[] }] : [];
+  const merged = quick.length ? [{ id: 'quick', title: tr('Quick access'), items: quick.map(q => ({ id: q.id, label: q.label, icon: q.icon, detail: q.detail, kind: 'route' as const, route: q.route })) as NavItem[] }, ...base] : base;
+  // One entry for one place: a tab already on the top bar, the same route, or the same name is listed once (the first wins).
+  const alias = (r: string) => (r === '/betting/wallet' ? '/points' : r === '/betting/bets' ? '/predict/mine' : r);
+  const seenRoute = new Set<string>(tabPaths.map(alias)), seenName = new Set<string>(tabs.map(m => m.label.trim().toLowerCase()));
+  // When the server sends one flat list (no menu of its own), the menu is exactly what did not fit, grouped by the server's section names.
+  const flat = !server?.sections?.length && !!overflow?.length && !!overflow.some(o => o.section);
+  const grouped = flat ? [...new Set(overflow!.map(o => o.section ?? ''))].map(name => ({ id: `s:${name}`, title: name || undefined, items: overflow!.filter(o => (o.section ?? '') === name).map(o => ({ id: `ov:${o.path}`, label: o.label, kind: 'route' as const, route: o.path })) as NavItem[] })) : undefined;
+  const sections = (grouped ?? [...lead, ...merged])
+    .map(sec => ({ ...sec, items: sec.items.filter(i => {
+      const r = alias((i.route ?? '').split('?')[0]!); const n = i.label.trim().toLowerCase();
+      const isLead = sec.id === 'explore' || !!grouped;
+      if (!isLead && ((r && seenRoute.has(r)) || seenName.has(n))) return false;
+      if (r) seenRoute.add(r); seenName.add(n);
+      return true;
+    }) }))
+    .filter(sec => sec.items.length);
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('Close')}>
-        <View style={[styles.panel, { marginTop: insets.top + 56 }]} role="menu">
+        <View style={[styles.panel, { marginTop: insets.top + 56, maxHeight: '80%' }]} role="menu">
+          <ScrollView showsVerticalScrollIndicator={false}>
           {sections.map(sec => (
             <View key={sec.id}>
               {sec.title ? <Text style={styles.sectionTitle}>{sec.title}</Text> : null}
-              {sec.items.map(l => (
+              {sec.items.filter(l => !/\/account\/(alerts|language)/.test(l.route ?? '')).map(l => (
                 <Pressable key={l.id} accessibilityRole="menuitem" style={styles.row} onPress={() => openNavItem(l, onClose)}>
                   <MaterialIcons name={iconFor(l.icon)} size={20} color={colors.textMuted} />
                   <View style={{ flex: 1 }}>
@@ -75,6 +118,7 @@ function MoreMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
               ))}
             </View>
           ))}
+          </ScrollView>
         </View>
       </Pressable>
     </Modal>
@@ -85,19 +129,28 @@ function MoreMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
  * `wide` names the menu "More"; a phone shows ☰. `menu` is false where the page already has its own ☰ (the
  * narrow website), which lists these same links itself.
  */
-export function HeaderActions({ wide = false, menu = true }: { wide?: boolean; menu?: boolean }) {
+export function HeaderActions({ wide = false, menu = true, overflow }: { wide?: boolean; menu?: boolean; overflow?: { label: string; path: string; section?: string }[] }) {
   const [open, setOpen] = useState(false);
   const code = useCode();
   const own = useBadge();
+  const { signedIn } = useSession();
+  const unread = useUnread();
   // The server says which buttons there are and what they say; before it answers, the built-in set.
   const actions = useNavigation()?.header?.actions;
   const by = (id: string) => actions?.find(x => x.id === id);
   const search = actions ? by('search') : { id: 'search', route: '/search' };
   const lang = actions ? by('language') : { id: 'language', label: code, route: '/account/language' };
   const balance = actions ? by('balance') : own ? { id: 'balance', label: own, route: '/points' } : undefined;
-  const more = actions ? by('menu') : { id: 'menu', label: tr('Menu'), wideLabel: tr('More') };
+  // The Explore button is drawn here: when the server's list is longer than the bar, or it still sends its own menu action.
+  const more = actions ? (by('menu') ?? (overflow?.length ? { id: 'menu', label: tr('Menu'), wideLabel: tr('Explore') } : undefined)) : { id: 'menu', label: tr('Menu'), wideLabel: tr('Explore') };
   return (
     <View style={styles.wrap}>
+      {signedIn ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={unread ? `${tr('Notifications')}: ${unread}` : tr('Notifications')} hitSlop={8} style={styles.icon} onPress={() => go('/account/alerts')}>
+          <MaterialIcons name="notifications-none" size={24} color={colors.text} />
+          {unread ? <View style={styles.dot}><Text style={styles.dotText}>{unread > 99 ? '99+' : unread}</Text></View> : null}
+        </Pressable>
+      ) : null}
       {search ? (
         <Pressable accessibilityRole="button" accessibilityLabel={tr('Search')} hitSlop={8} style={styles.icon} onPress={() => go(search.route ?? '/search')}>
           <MaterialIcons name="search" size={24} color={colors.text} />
@@ -116,12 +169,12 @@ export function HeaderActions({ wide = false, menu = true }: { wide?: boolean; m
       {menu && more ? (
         <>
           <Pressable
-            accessibilityRole="button" accessibilityLabel={(wide ? more.wideLabel : more.label) ?? tr('Menu')} accessibilityState={{ expanded: open }}
+            accessibilityRole="button" accessibilityLabel={wide ? tr('Explore') : tr('Menu')} accessibilityState={{ expanded: open }}
             style={wide ? styles.more : styles.icon} onPress={() => setOpen(true)}
           >
-            {wide ? <><Text style={styles.moreText}>{more.wideLabel ?? tr('More')}</Text><MaterialIcons name="expand-more" size={18} color={colors.text} /></> : <MaterialIcons name="menu" size={28} color={colors.text} />}
+            {wide ? <><Text style={styles.moreText}>{tr('Explore')}</Text><MaterialIcons name="expand-more" size={18} color={colors.text} /></> : <MaterialIcons name="menu" size={28} color={colors.text} />}
           </Pressable>
-          <MoreMenu open={open} onClose={() => setOpen(false)} />
+          <MoreMenu open={open} onClose={() => setOpen(false)} overflow={overflow} />
         </>
       ) : null}
     </View>
@@ -131,6 +184,8 @@ export function HeaderActions({ wide = false, menu = true }: { wide?: boolean; m
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.s },
   icon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.live, alignItems: 'center', justifyContent: 'center' },
+  dotText: { color: '#fff', fontSize: 10, fontWeight: '800' },
   pill: { borderWidth: 1, borderColor: colors.borderHi, borderRadius: radius.md, paddingHorizontal: spacing.m, paddingVertical: spacing.xs + 2, backgroundColor: colors.surface, maxWidth: 170 },
   pillText: { ...typography.mono, color: colors.text, fontSize: sizes.xs },
   more: { flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1, borderColor: colors.brand, borderRadius: radius.md, paddingVertical: spacing.s, paddingLeft: spacing.l, paddingRight: spacing.m },

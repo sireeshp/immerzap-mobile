@@ -2,10 +2,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/http';
 
-export interface SeriesTeam { teamId: string; name: string; shortName?: string; color?: string; logoUrl?: string | null; flagUrl?: string | null }
+export interface SeriesTeam { rosterUrl?: string; teamId: string; name: string; shortName?: string; color?: string; logoUrl?: string | null; flagUrl?: string | null }
 export interface SeriesFixture {
   matchId: string; title?: string; startsAt?: string; status?: string; lifecycle?: string; round?: string | null; venue?: string | null;
-  score?: string | null; result?: string | null; home?: SeriesTeam; away?: SeriesTeam;
+  score?: string | { home?: string | number | null; away?: string | number | null } | null; result?: string | null; home?: SeriesTeam; away?: SeriesTeam;
 }
 export interface TableRow { teamId: string; name: string; shortName?: string; color?: string; logoUrl?: string | null; position?: number; qualifies?: boolean; points?: number; form?: string[]; stats?: Record<string, number | string | null>; [k: string]: unknown }
 export interface SeriesTable { stageId?: string; stageName?: string; groupId?: string; name?: string; columns?: { key: string; label?: string }[]; rows?: TableRow[] }

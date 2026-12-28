@@ -23,7 +23,7 @@ export interface NavItem {
   kind?: 'route' | 'url' | 'value' | 'action'; requiresAuth?: boolean;
   route?: string; url?: string; value?: string; action?: NavAction;
 }
-export interface NavTab { id: string; label: string; icon?: string; route: string; containerId?: string; badge?: string | number | null; highlighted?: boolean; title?: string; items?: NavItem[] }
+export interface NavTab { id: string; label: string; icon?: string; route: string; /** Links, values and other non-screen entries carry no route. */ kind?: string; url?: string; containerId?: string; badge?: string | number | null; highlighted?: boolean; title?: string; items?: NavItem[]; /** The group an extra item belongs to (Quick access, Explore, ...). */ section?: string }
 export interface NavMenu { title?: string; sections?: { id: string; title?: string; items: NavItem[] }[] }
 export interface AccountMenu extends NavMenu {
   header?: { signedIn: boolean; title?: string; subtitle?: string; icon?: string; note?: string };
@@ -32,7 +32,7 @@ export interface AccountMenu extends NavMenu {
 export interface HeaderAction { id: 'search' | 'language' | 'balance' | 'menu' | string; icon?: string; label?: string; wideLabel?: string; route?: string; menu?: string }
 export interface Navigation {
   version?: number; viewer?: { signedIn?: boolean; plan?: string; mode?: string; language?: string };
-  tabs?: { all?: NavTab[]; main?: NavTab[]; more?: NavTab | null };
+  tabs?: { all?: NavTab[]; main?: NavTab[]; more?: NavTab | null; phoneMax?: number; wideMax?: number };
   header?: { actions?: HeaderAction[] };
   menus?: { more?: NavMenu; account?: AccountMenu };
   web?: { links?: NavItem[]; footer?: NavItem[] };
@@ -40,10 +40,15 @@ export interface Navigation {
 
 /** The app's own address for a route the server names by its API address. */
 export function appRoute(route: string): string {
+  if (typeof route !== 'string') return '/';
   const m = route.match(/^\/sports\/matches\/([^/?]+)\/experience/);
   if (m) return `/match/${m[1]}`;
   const s = route.match(/^\/sports\/series\/([^/?]+)/);
   if (s) return `/season/${s[1]}`;
+  const f = route.match(/^\/fanrooms\/([^/?]+)/);
+  if (f) return `/fanroom/${f[1]}`;
+  if (route.startsWith('/sports/teams/roster')) return `/team?url=${encodeURIComponent(route)}`;
+  if (/^\/live\/streams\/[^/]+$/.test(route)) return '/live/now';
   if (route === '/subscriptions') return '/account/plans';
   if (route.startsWith('/credits')) return '/billing';
   if (route.startsWith('/sports/matches?')) return `/matches?path=${encodeURIComponent(route)}`;

@@ -7,10 +7,11 @@ import { useSession } from '@/state/session';
 export interface Variant { variantId: string; name: string; size?: string; color?: string; retailPrice: string; currency: string; available: boolean }
 export interface Product {
   contentId: string;
+  purchase?: { type?: string; url?: string; label?: string };
   info: {
     title: string;
     thumbnailUrl?: string;
-    commerce: { currency: string; price: number | null; priceLabel: string; inStock: boolean; imageUrls: string[]; variants: Variant[] };
+    commerce: { currency: string; price: number | null; priceLabel: string; inStock: boolean; imageUrls: string[]; variants: Variant[]; /** "external": a partner's product, bought on the partner's site. */ checkoutType?: string; externalUrl?: string; buttonLabel?: string; brand?: string; disclosure?: string };
   };
 }
 export interface CartItem { id: string; product_id: string; variant_id?: string; qty: number; unit_price_minor: number; currency: string; title?: string; image_url?: string }

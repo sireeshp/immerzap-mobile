@@ -10,6 +10,8 @@ import { card, label, namer, type Room } from './api';
 import { ChaseBoard, Picture } from './Board';
 import { aimAt, waveDetector } from './gesture';
 import { DragAim, LookAround, SwipePad, Tiles, type Look } from './Touch';
+import { BingoGame, DartsGame, PenaltyGame } from './SkillGames';
+import { Lights, QuizCard, Track } from './Cards';
 import { tr } from '@/i18n/tr';
 
 type Send = (move: Record<string, unknown>) => void;
@@ -242,12 +244,7 @@ export function Moves({ room, me, send, busy }: Props) {
       );
     case 'one_choice_tower':
     case 'last_light_standing':
-      return (
-        <>
-          <Muted>{tr('Floor')} {p.floor} · {p.standing} {tr('standing')}</Muted>
-          <Options options={p.options} values={p.options} send={send} busy={busy} />
-        </>
-      );
+      return <Lights options={p.options} floor={p.floor} standing={p.standing} busy={busy} onPick={o => send({ option: o })} />;
     case 'dont_turn_around':
       return <Turn kind={p.kind} yaw={p.yaw} send={send} busy={busy} />;
     case 'territory_clash':
@@ -355,20 +352,8 @@ export function Moves({ room, me, send, busy }: Props) {
           <Options options={others.map(id => `${name(id)}: ${label(p.emotes?.[id] ?? 'nothing')}`)} values={others} field="target" send={send} busy={busy} />
         </>
       );
-    case 'commentary_bingo':
-    case 'hotspot_bingo':
-      return (
-        <>
-          <View style={styles.map}>
-            {(mine.card ?? []).map((call: string, i: number) => (
-              <View key={call} style={[styles.square, (mine.marked ? mine.marked.includes(i) : p.called?.includes(call)) && styles.tileOn]}><Muted>{call}</Muted></View>
-            ))}
-          </View>
-          {typeof mine.squaresToLine === 'number' ? <Muted>{mine.canClaim ? 'You have a line!' : `${mine.squaresToLine} to go for a line`}</Muted> : null}
-          {p.called?.length ? <Muted>{tr('Latest:')} {p.called[p.called.length - 1]}</Muted> : null}
-          <Button label={tr('BINGO!')} busy={busy} disabled={mine.canClaim === false} onPress={() => send({ claim: 'bingo' })} />
-        </>
-      );
+    case 'bingo':
+      return <BingoGame room={room} me={me} send={send} busy={busy} />;
     case 'gaze_predict':
       return (
         <>
@@ -385,7 +370,9 @@ export function Moves({ room, me, send, busy }: Props) {
         </>
       );
     case 'penalty_shootout':
+      return <PenaltyGame room={room} me={me} send={send} busy={busy} />;
     case 'darts':
+      return <DartsGame room={room} me={me} send={send} busy={busy} />;
     case 'seated_bowling':
       return <Skill game={room.gameId} sport={p.sport} send={send} busy={busy} />;
     case 'concert_lightstick':
@@ -398,7 +385,7 @@ export function Moves({ room, me, send, busy }: Props) {
         </>
       );
     case 'horse_racing_lounge':
-      return <Options options={p.runners.map((r: any) => `${r.name} · form ${r.form}`)} field="horse" send={send} busy={busy} />;
+      return <Track runners={p.runners} busy={busy} onPick={i => send({ horse: i })} />;
     case 'private_texas_holdem': {
       const toCall = mine.toCall ?? 0;
       return (
@@ -412,19 +399,7 @@ export function Moves({ room, me, send, busy }: Props) {
     default:
       // Quizzes and crowd votes: a question with options. Confidence also asks how sure.
       if (!p.options) return <Muted>{tr('Update the app to play this game.')}</Muted>;
-      return (
-        <>
-          <Body>{p.question}</Body>
-          {p.meter !== undefined ? <Muted>{tr('Meter:')} {p.meter} {tr('of 100')}</Muted> : null}
-          {p.confidence ? (
-            <>
-              <Muted>{tr('How sure are you? A wrong answer costs what a right one wins.')}</Muted>
-              <Pick items={[1, 2, 3]} value={a ?? 1} onPick={setA} name={n => ['Unsure', 'Fairly sure', 'Certain'][n - 1]} />
-            </>
-          ) : null}
-          <Options options={p.options} busy={busy} send={m => send(p.confidence ? { ...m, confidence: a ?? 1 } : m)} />
-        </>
-      );
+      return <QuizCard question={p.question} options={p.options} meter={p.meter} confidence={!!p.confidence} busy={busy} onPick={(option, confidence) => send(confidence ? { option, confidence } : { option })} />;
   }
 }
 

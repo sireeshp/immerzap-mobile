@@ -26,8 +26,8 @@ export const tabsOf = (items: NavItem[] | undefined) =>
 export const MAX_TABS = 4;
 
 /** Four tabs and the rest behind More; with four or fewer there is no More. */
-export function splitTabs<T>(tabs: T[]): { main: T[]; more: T[] } {
-  return tabs.length > MAX_TABS ? { main: tabs.slice(0, MAX_TABS), more: tabs.slice(MAX_TABS) } : { main: tabs, more: [] };
+export function splitTabs<T>(tabs: T[], max = MAX_TABS): { main: T[]; more: T[] } {
+  return tabs.length > max ? { main: tabs.slice(0, max), more: tabs.slice(max) } : { main: tabs, more: [] };
 }
 
 /** The tab a page belongs to: the longest tab address that starts it. */
@@ -52,8 +52,9 @@ export const BEFORE_LAYOUT: NavItem[] = [
  * How many header links fit on the website, about 110 px each, after the logo and the
  * search and account buttons. If they all fit there is no More; if not, More takes one place.
  */
-export function linksThatFit(width: number, count: number): number {
+export function linksThatFit(width: number, count: number, max = 6): number {
   const room = Math.min(width, 1400) - 520;
-  const fit = Math.max(1, Math.floor(room / 110));
+  // At most six across the top of a wide screen; the rest sit under More.
+  const fit = Math.min(max, Math.max(1, Math.floor(room / 110)));
   return count <= fit ? count : Math.max(1, fit - 1);
 }

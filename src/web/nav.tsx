@@ -15,11 +15,11 @@ export const isWeb = Platform.OS === 'web';
 const WIDE = 900;
 
 /** The website's header is the same navigation the phone's tabs are. */
-export function useMenu() {
+export function useMenu(): { id: string; path: string; label: string; section?: string }[] {
   const server = useNavigation()?.tabs?.all;
   // Every hook runs on every render, before any early return.
   const items = useLayout().data?.navigation?.items;
-  if (server?.length) return server.map(t => ({ id: t.id, path: appRoute(t.route), label: t.label }));
+  if (server?.length) return server.filter(t => !!t.route).map(t => ({ id: t.id, path: appRoute(t.route), label: t.label, section: t.section }));
   return tabsOf(items?.length ? items : BEFORE_LAYOUT).map(t => ({ id: t.item.itemId ?? t.path, path: t.path, label: t.item.label ?? '' }));
 }
 
@@ -36,7 +36,8 @@ export function TopNav() {
   const path = usePathname();
   const menu = useMenu();
   const fallback = useMoreLinks();
-  const serverMore = useNavigation()?.menus?.more?.sections?.flatMap(sec => sec.items).filter(i => i.route);
+  const wideMax = useNavigation()?.tabs?.wideMax;
+  const serverMore = useNavigation()?.menus?.more?.sections?.flatMap(sec => sec.items).filter(i => i.route && !/\/account\/(alerts|language)/.test(i.route));
   const account = serverMore?.length ? serverMore.map(i => ({ label: i.label, path: appRoute(i.route!) })) : fallback;
   const [open, setOpen] = useState(false);
   // The page is built ahead of time without knowing the screen, so it decides once it is running.
@@ -49,27 +50,12 @@ export function TopNav() {
   const all = menu.map(m => <Item key={m.id} path={m.path} label={m.label} on={path === m.path} />);
   // The hidden links stay in the page so search engines still find them.
   // A wide screen shows every link; More only appears when they would not fit.
-  const room = running ? linksThatFit(width, menu.length) : menu.length;
+  const room = running ? linksThatFit(width, menu.length, wideMax) : menu.length;
   const main = menu.slice(0, room);
   const more = menu.slice(room);
   const moreOn = more.some(m => m.path === path);
-  const links = wide && more.length ? (
-    <>
-      {main.map(m => <Item key={m.id} path={m.path} label={m.label} on={path === m.path} />)}
-      <View style={styles.moreWrap}>
-        <Pressable
-          accessibilityRole="button" accessibilityLabel={tr('Explore')} accessibilityState={{ expanded: moreOpen }}
-          style={[styles.moreButton, (moreOn || moreOpen) && styles.linkOn]} onPress={() => setMoreOpen(o => !o)}
-        >
-          <Text style={[styles.moreText, (moreOn || moreOpen) && { color: colors.text }]}>{tr('Explore')}</Text>
-          <MaterialIcons name={moreOpen ? 'expand-less' : 'expand-more'} size={18} color={moreOn || moreOpen ? colors.text : colors.textMuted} />
-        </Pressable>
-        <View style={[styles.moreMenu, !moreOpen && styles.moreHidden]} role="menu">
-          {more.map(m => <Item key={m.id} path={m.path} label={m.label} on={path === m.path} />)}
-        </View>
-      </View>
-    </>
-  ) : all;
+  // What does not fit across the top goes into the one More menu on the right, not a second menu.
+  const links = wide && more.length ? main.map(m => <Item key={m.id} path={m.path} label={m.label} on={path === m.path} />) : all;
 
   return (
     <View style={styles.bar} role="banner">
@@ -79,7 +65,7 @@ export function TopNav() {
           <Text style={styles.name}>{tr('IMMERZAP')}</Text>
         </Link>
         {wide ? <View style={styles.links} role="navigation">{links}</View> : <View style={{ flex: 1 }} />}
-        <HeaderActions wide={wide} menu={wide} />
+        <HeaderActions wide={wide} menu={wide} overflow={more.map(m => ({ label: m.label, path: m.path, section: m.section }))} />
         {wide ? null : (
           <Pressable accessibilityRole="button" accessibilityLabel={tr('Menu')} accessibilityState={{ expanded: open }} onPress={() => setOpen(o => !o)}>
             <MaterialIcons name={open ? 'close' : 'menu'} size={28} color={colors.text} />

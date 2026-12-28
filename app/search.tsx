@@ -2,9 +2,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import { useGate } from '@/api/gate';
 import { api } from '@/api/http';
 import { Card, Chip, Field, go, Heading, Loading, Muted, Problem, Screen, SignedIn, Windowed, Wrap } from '@/components/ui';
+import { appRoute } from '@/api/navigation';
+import { ApiError } from '@/api/http';
 import { enc } from '@/social/api';
 import { personName, useUserSearch, type Person } from '@/social/PeoplePicker';
 import { tr } from '@/i18n/tr';
@@ -39,6 +42,38 @@ function Videos({ q }: { q: string }) {
       <Windowed gap={12} items={found.data?.results ?? []} noun="videos" render={i => <Card key={i.contentId} title={i.info?.title ?? 'Video'} detail={i.info?.subtitle} onPress={() => open(i)} />} />
       {spoken.data?.items.length ? <Heading>{tr('Said in a video')}</Heading> : null}
       {spoken.data?.items.slice(0, 10).map(hit => <Said key={`${hit.contentId}-${hit.startSeconds}`} hit={hit} />)}
+    </>
+  );
+}
+
+interface Hit { id: string; type: string; title: string; subtitle?: string | null; imageUrl?: string | null; badge?: string | null; action?: { route?: string } }
+interface Section { id: string; title: string; count?: number; items: Hit[] }
+const ICON: Record<string, 'sports-score' | 'emoji-events' | 'groups' | 'person' | 'live-tv' | 'forum' | 'sports-esports' | 'play-circle-outline'> = { match: 'sports-score', series: 'emoji-events', team: 'groups', player: 'person', stream: 'live-tv', room: 'forum', game: 'sports-esports', video: 'play-circle-outline' };
+
+/** Everything the search finds, in sections: matches, leagues, teams, players, live streams, rooms, games, videos. */
+function Everything({ q }: { q: string }) {
+  const found = useQuery({
+    queryKey: ['search-all', q], enabled: q.length >= 2, retry: false,
+    queryFn: () => api<{ sections: Section[] }>(`/search/all?q=${enc(q)}`),
+  });
+  // A server without the new search still searches videos.
+  if (found.error instanceof ApiError && found.error.status === 404) return <Videos q={q} />;
+  if (q.length < 2) return null;
+  const sections = found.data?.sections ?? [];
+  return (
+    <>
+      {found.isLoading ? <Loading /> : null}
+      <Problem error={found.error} />
+      {found.data && !sections.length ? <Muted>{tr('Nothing found. Try a team, league, player or video.')}</Muted> : null}
+      {sections.map(sec => (
+        <View key={sec.id} style={{ gap: 8 }}>
+          <Heading>{sec.title}</Heading>
+          {sec.items.map(i => (
+            <Card key={`${i.type}:${i.id}`} icon={ICON[i.type] ?? 'search'} title={i.title} detail={[i.badge, i.subtitle].filter(Boolean).join(' · ') || undefined}
+              onPress={() => i.action?.route && go(appRoute(i.action.route))} />
+          ))}
+        </View>
+      ))}
     </>
   );
 }
@@ -118,7 +153,7 @@ function Athletes({ q }: { q: string }) {
   );
 }
 
-const TABS = ['Videos', 'People', 'Athletes'] as const;
+const TABS = ['All', 'People', 'Athletes'] as const;
 
 export default function SearchScreen() {
   // `?q=` arrives from a spoken search.
@@ -126,10 +161,10 @@ export default function SearchScreen() {
   const [text, setText] = useState(asked);
   const [q, setQ] = useState(asked);
   useEffect(() => { if (asked) { setText(asked); setQ(asked); } }, [asked]);
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Videos');
+  const [tab, setTab] = useState<(typeof TABS)[number]>('All');
   // Wait for a pause in typing before asking.
   useEffect(() => {
-    const timer = setTimeout(() => setQ(text.trim()), 300);
+    const timer = setTimeout(() => setQ(text.trim()), 250);
     return () => clearTimeout(timer);
   }, [text]);
   const trending = useQuery({ queryKey: ['trending'], queryFn: () => api<string[]>('/search/trending') });
@@ -138,14 +173,14 @@ export default function SearchScreen() {
     <Screen title={tr('Search')}>
       <Field value={text} onChangeText={setText} placeholder={tr('Search')} autoFocus returnKeyType="search" />
       <Wrap>{TABS.map(t => <Chip key={t} label={t} on={tab === t} onPress={() => setTab(t)} />)}</Wrap>
-      {!q && tab === 'Videos' && trending.data?.length ? (
+      {!q && tab === 'All' && trending.data?.length ? (
         <>
           <Heading>{tr('Trending')}</Heading>
           <Wrap>{trending.data.map(term => <Chip key={term} label={term} onPress={() => { setText(term); setQ(term); }} />)}</Wrap>
         </>
       ) : null}
-      {!q && tab === 'Videos' ? <Browse onSearch={term => { setText(term); setQ(term); }} /> : null}
-      {tab === 'Videos' ? <Videos q={q} /> : null}
+      {!q && tab === 'All' ? <Browse onSearch={term => { setText(term); setQ(term); }} /> : null}
+      {tab === 'All' ? <Everything q={q} /> : null}
       {tab === 'People' ? <SignedIn why={tr('Sign in to find people.')}><People q={q} /></SignedIn> : null}
       {tab === 'Athletes' ? <Athletes q={q} /> : null}
     </Screen>

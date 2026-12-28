@@ -1,4 +1,5 @@
 /** One product: pick a variant, add it to the cart or the wishlist. */
+import { Linking } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRouteParams } from '@/components/sheetContext';
@@ -22,6 +23,8 @@ export default function ProductScreen() {
   const info = product.data?.info;
   const variants = info?.commerce.variants ?? [];
   const variant = variants.find(v => v.variantId === picked) ?? (variants.length === 1 ? variants[0] : undefined);
+  // A partner's product is bought on the partner's site, through our tracked link: no cart, size or quantity here.
+  const external = info?.commerce.checkoutType === 'external' ? (info.commerce.externalUrl ?? product.data?.purchase?.url) : undefined;
   const price = variant ? Math.round(Number(variant.retailPrice) * 100) : 0;
 
   const add = useMutation({
@@ -50,24 +53,30 @@ export default function ProductScreen() {
             {info.commerce.imageUrls.map(url => <Image key={url} source={url} style={{ width: 280, height: 280 }} contentFit="contain" />)}
           </ScrollView>
           <Body>{price ? money(price, variant!.currency) : info.commerce.priceLabel}</Body>
-          {variants.length > 1 ? <Heading>{tr('Choose one')}</Heading> : null}
-          {variants.length > 1 ? (
+          {external ? (
+            <>
+              <Button label={info.commerce.buttonLabel ?? product.data?.purchase?.label ?? tr('BUY')} onPress={() => Linking.openURL(external)} />
+              {info.commerce.disclosure ? <Muted>{info.commerce.disclosure}</Muted> : null}
+            </>
+          ) : null}
+          {!external && variants.length > 1 ? <Heading>{tr('Choose one')}</Heading> : null}
+          {!external && variants.length > 1 ? (
             <Wrap>
               {variants.map(v => (
                 <Chip key={v.variantId} label={[v.color, v.size].filter(Boolean).join(' ') || v.name} on={v.variantId === picked} disabled={!v.available} onPress={() => { setPicked(v.variantId); add.reset(); }} />
               ))}
             </Wrap>
           ) : null}
-          {!info.commerce.inStock ? <Muted>{tr('Out of stock.')}</Muted> : null}
-          <Wrap>
+          {!external && !info.commerce.inStock ? <Muted>{tr('Out of stock.')}</Muted> : null}
+          {!external ? <Wrap>
             <Chip label="−" disabled={qty <= 1} onPress={() => setQty(qty - 1)} />
             <Body>{qty}</Body>
             <Chip label="+" onPress={() => setQty(qty + 1)} />
-          </Wrap>
-          {variants.length > 1 && !variant ? <Muted>{tr('Choose an option above to add this to your cart.')}</Muted> : null}
-          <Button label={tr('ADD TO CART')} disabled={!price} busy={add.isPending} onPress={() => requireSignIn(signedIn) && add.mutate()} />
-          {add.isSuccess ? <Button secondary label={tr('ADDED · VIEW CART')} onPress={() => go('/shop/cart')} /> : null}
-          <Button secondary label={wished ? 'REMOVE FROM WISHLIST' : 'SAVE TO WISHLIST'} busy={wish.isPending} onPress={() => requireSignIn(signedIn) && wish.mutate()} />
+          </Wrap> : null}
+          {!external && variants.length > 1 && !variant ? <Muted>{tr('Choose an option above to add this to your cart.')}</Muted> : null}
+          {!external ? <Button label={tr('ADD TO CART')} disabled={!price} busy={add.isPending} onPress={() => requireSignIn(signedIn) && add.mutate()} /> : null}
+          {!external && add.isSuccess ? <Button secondary label={tr('ADDED · VIEW CART')} onPress={() => go('/shop/cart')} /> : null}
+          {!external ? <Button secondary label={wished ? 'REMOVE FROM WISHLIST' : 'SAVE TO WISHLIST'} busy={wish.isPending} onPress={() => requireSignIn(signedIn) && wish.mutate()} /> : null}
         </>
       ) : null}
     </Screen>

@@ -2,8 +2,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouteParams } from '@/components/sheetContext';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { spacing } from '@/theme/tokens';
 import { api } from '@/api/http';
 import { Body, Button, Card, Chip, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, Wrap } from '@/components/ui';
+import { useLockedAction } from '@/components/UpgradeCard';
 import { useSession } from '@/state/session';
 import { tr } from '@/i18n/tr';
 
@@ -19,6 +22,15 @@ type Probable = {
   ai?: { plan?: string; perMatch?: number; used?: number; left?: number };
 };
 type Suggest = { players: string[]; captain: string; viceCaptain: string; reasons?: string[]; indicative?: number };
+
+/** Every player, grouped by role, the likeliest first inside each group. */
+const ORDER = ['wicketkeeper', 'keeper', 'goalkeeper', 'batter', 'batsman', 'defender', 'all-rounder', 'allrounder', 'midfielder', 'bowler', 'forward', 'attacker'];
+function byRole(players: P[]): [string, P[]][] {
+  const groups = new Map<string, P[]>();
+  for (const p of players) groups.set(p.role ?? 'Players', [...(groups.get(p.role ?? 'Players') ?? []), p]);
+  const rank = (r: string) => { const i = ORDER.indexOf(r.toLowerCase()); return i < 0 ? 99 : i; };
+  return [...groups.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([r, l]) => [r, [...l].sort((x, y) => (y.likelihood ?? 0) - (x.likelihood ?? 0))]);
+}
 
 const pct = (n?: number) => (n == null ? '' : `${Math.round(n * 100)}%`);
 
@@ -59,15 +71,19 @@ export default function PredictXi() {
   const sides = (['home', 'away'] as const).map(k => [k, d?.sides?.[k]] as const).filter(([, s]) => s);
   const anyPlayers = sides.some(([, s]) => s!.players.length);
   const locked = !!d?.closed;
+  // Predict the XI is free; the AI team suggestions and drafts are part of Fantasy (a plan feature).
+  const aiLock = useLockedAction('fantasy');
+  // Squads announced: the real-player team builder takes over.
+  const squadsOut = !!d && (d.announced || (!!d.closed && !d.sides));
 
   return (
     <Screen title={tr('Predict the XI')} backTo={`/match/${encodeURIComponent(id)}`}>
       {q.isLoading ? <Loading /> : null}
       <Problem error={q.error} />
-      {d?.announced ? (
+      {squadsOut ? (
         <>
           <Body>{tr('The squads are out. Pick your team from the real players.')}</Body>
-          <Button label={tr('BUILD YOUR TEAM')} onPress={() => go(d.playersUrl ?? `/fantasy/${encodeURIComponent(id)}`)} />
+          <Button label={tr('BUILD YOUR TEAM')} onPress={() => go(d!.playersUrl ?? `/fantasy/${encodeURIComponent(id)}`)} />
         </>
       ) : d ? (
         <>
@@ -77,11 +93,18 @@ export default function PredictXi() {
           {!anyPlayers ? <Muted>{tr('No likely players yet. They appear once recent squads are known.')}</Muted> : null}
           {sides.map(([k, s]) => s!.players.length ? (
             <Card key={k} title={`${s!.team ?? k} · ${guess[k].length}/${size}`} detail={s!.basedOn ? `Based on ${s!.basedOn} recent squads` : undefined}>
-              <Wrap>
-                {s!.players.map(p => (
-                  <Chip key={p.key} label={`${p.name}${p.role ? ` · ${p.role}` : ''}${p.likelihood != null ? ` · ${pct(p.likelihood)}` : ''}`} on={guess[k].includes(p.key)} disabled={locked} onPress={() => toggle(k, p.key)} />
+              <View style={{ gap: spacing.s }}>
+                {byRole(s!.players).map(([role, list]) => (
+                  <View key={role} style={{ width: '100%', gap: 6 }}>
+                    <Muted>{role} · {list.length}</Muted>
+                    <Wrap>
+                      {list.map(p => (
+                        <Chip key={p.key} label={`${p.name}${p.likelihood != null ? ` · ${pct(p.likelihood)}` : ''}`} on={guess[k].includes(p.key)} disabled={locked} onPress={() => toggle(k, p.key)} />
+                      ))}
+                    </Wrap>
+                  </View>
                 ))}
-              </Wrap>
+              </View>
             </Card>
           ) : null)}
           {anyPlayers && !locked ? <Button label={signedIn ? 'SAVE MY XI' : 'SIGN IN TO SAVE'} busy={save.isPending} onPress={() => (requireSignIn(signedIn) ? save.mutate() : undefined)} /> : null}
@@ -101,7 +124,7 @@ export default function PredictXi() {
                   <Chip key={p.key} label={`${pinned.includes(p.key) ? '📌 ' : ''}${p.name}`} on={pinned.includes(p.key)} onPress={() => setPinned(x => (x.includes(p.key) ? x.filter(k => k !== p.key) : [...x, p.key]))} />
                 ))}
               </Wrap>
-              <Button secondary label={tr('SUGGEST A TEAM')} busy={suggest.isPending} onPress={() => suggest.mutate()} />
+              <Button secondary label={aiLock.locked ? `🔒 ${tr('SUGGEST A TEAM')}` : tr('SUGGEST A TEAM')} busy={suggest.isPending} onPress={aiLock.guard(() => suggest.mutate())} />{aiLock.node}
               <Problem error={suggest.error} />
               {suggest.data ? (
                 <Card title={tr('Suggested team')} detail={`Captain ${nm(suggest.data.captain)} · Vice ${nm(suggest.data.viceCaptain)}`}>

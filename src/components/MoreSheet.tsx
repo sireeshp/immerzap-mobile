@@ -7,7 +7,7 @@ import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import type { NavItem } from '@/types/content';
 import { tr } from '@/i18n/tr';
 
-export interface MoreEntry { item: NavItem; path: string }
+export interface MoreEntry { item: NavItem; path: string; section?: string }
 
 export function MoreSheet({ open, entries, here, onClose, onPick }: {
   open: boolean; entries: MoreEntry[]; here?: string; onClose: () => void; onPick: (path: string) => void;
@@ -18,13 +18,15 @@ export function MoreSheet({ open, entries, here, onClose, onPick }: {
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('Close')} accessibilityRole="button" />
       <View style={[styles.sheet, { paddingBottom: spacing.l + insets.bottom }]} accessibilityViewIsModal>
         <View style={styles.grip} />
-        <Text style={styles.title}>{tr('More')}</Text>
+        <Text style={styles.title}>{tr('Explore')}</Text>
         <ScrollView>
-          {entries.map(({ item, path }) => {
+          {entries.map(({ item, path, section }, n) => {
             const on = path === here;
+            const head = section && section !== entries[n - 1]?.section ? <Text key={`h:${section}`} style={styles.group}>{section}</Text> : null;
             return (
+              <View key={item.itemId ?? path}>{head}
               <Pressable
-                key={item.itemId ?? path} accessibilityRole="button" accessibilityState={{ selected: on }}
+                accessibilityRole="button" accessibilityState={{ selected: on }}
                 style={[styles.row, on && styles.rowOn]} onPress={() => onPick(path)}
               >
                 <MaterialIcons name={iconFor(item.iconName)} size={24} color={on ? colors.brand : colors.text} />
@@ -32,6 +34,7 @@ export function MoreSheet({ open, entries, here, onClose, onPick }: {
                 {item.badgeCount ? <Text style={styles.badge}>{String(item.badgeCount)}</Text> : null}
                 <MaterialIcons name="chevron-right" size={22} color={colors.textMuted} />
               </Pressable>
+              </View>
             );
           })}
         </ScrollView>
@@ -41,6 +44,7 @@ export function MoreSheet({ open, entries, here, onClose, onPick }: {
 }
 
 const styles = StyleSheet.create({
+  group: { color: colors.textDim, fontSize: sizes.xs, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase', paddingTop: spacing.m, paddingBottom: 4 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: {
     backgroundColor: colors.ink, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg,
