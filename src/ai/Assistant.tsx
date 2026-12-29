@@ -70,9 +70,11 @@ export function AiAssistant() {
     <>
       {!open ? (
         // Dragging moves it; a tap, a click or a screen reader's activate opens it.
-        <Pressable {...pan.panHandlers} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={tr('Ask AI')} style={[styles.fab, { left: pos.x, top: pos.y }]}>
+        <View {...pan.panHandlers} accessible accessibilityRole="button" accessibilityLabel={tr('Ask AI')} onAccessibilityTap={() => setOpen(true)}
+          {...(Platform.OS === 'web' ? ({ tabIndex: 0, onKeyDown: (e: { key: string }) => { if (e.key === 'Enter' || e.key === ' ') setOpen(true); } } as object) : null)}
+          style={[styles.fab, { left: pos.x, top: pos.y }]}>
           <MaterialIcons name="auto-awesome" size={26} color={colors.textInverse} />
-        </Pressable>
+        </View>
       ) : null}
       {open ? <Panel large={large} matchId={match ? decodeURIComponent(match) : undefined} signedIn={signedIn} onClose={() => { pending = null; setOpen(false); }} /> : null}
     </>
@@ -86,7 +88,6 @@ function Panel({ large, matchId, signedIn, onClose }: { large: boolean; matchId?
   const [busy, setBusy] = useState(false);
   const [, bump] = useState(0);
   const scroller = useRef<{ scrollToEnd: (o?: object) => void } | null>(null);
-  useEffect(() => { const l = () => bump(n => n + 1); listeners.add(l); return () => { listeners.delete(l); }; }, []);
   useEffect(() => { scroller.current?.scrollToEnd({ animated: true }); }, [turns.length, busy]);
 
   const pick = model ?? models.data?.default ?? models.data?.items?.find(m => m.default)?.key;
@@ -113,8 +114,13 @@ function Panel({ large, matchId, signedIn, onClose }: { large: boolean; matchId?
     } finally { setBusy(false); }
   };
 
-  // A question handed over by another screen is sent once, when the panel opens.
-  useEffect(() => { if (pending) { const t = pending; pending = null; void send(t); } }, []);
+  // A question handed over by another screen is sent once, whether the panel was shut or already open.
+  useEffect(() => {
+    const take = () => { bump(n => n + 1); const t = pending; pending = null; if (t) void send(t); };
+    take();
+    listeners.add(take);
+    return () => { listeners.delete(take); };
+  }, []);
 
   const m = models.data;
   const chips = matchId ? SUGGEST_MATCH : SUGGEST_GENERAL;

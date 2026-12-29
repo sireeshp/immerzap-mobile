@@ -207,15 +207,29 @@ export function Button({ label, onPress, disabled, busy, secondary }: {
   );
 }
 
-export function Chip({ label, on, onPress, disabled }: {
+/** A small round picture of a player. If it does not load, the player's initials are drawn in the circle instead. */
+export function PlayerPhoto({ url, name, size = 30 }: { url?: string | null; name: string; size?: number }) {
+  const [failed, setFailed] = useState(false);
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('');
+  const round = { width: size, height: size, borderRadius: size / 2 };
+  if (!url || failed) {
+    return <View style={[round, { backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: colors.text, fontSize: size * 0.4, fontWeight: '800' }}>{initials}</Text></View>;
+  }
+  return <Image source={{ uri: url }} style={round} contentFit="cover" accessibilityIgnoresInvertColors onError={() => setFailed(true)} />;
+}
+
+export function Chip({ label, on, onPress, disabled, photo, photoName }: {
   label: string; on?: boolean; onPress: () => void; disabled?: boolean;
+  /** A player's picture, drawn to the left of the name; `photoName` makes the initials if it will not load. */
+  photo?: string | null; photoName?: string;
 }) {
   return (
     <Pressable
       accessibilityRole="button" accessibilityState={{ selected: !!on, disabled: !!disabled }}
       disabled={disabled} onPress={onPress}
-      style={[styles.chip, on && styles.chipOn, disabled && styles.off]}
+      style={[styles.chip, photoName !== undefined && { flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingVertical: 5, paddingLeft: 6 }, on && styles.chipOn, disabled && styles.off]}
     >
+      {photoName !== undefined ? <PlayerPhoto url={photo} name={photoName} size={30} /> : null}
       <Text style={[styles.chipText, on && { color: colors.brand }]}>{label}</Text>
     </Pressable>
   );

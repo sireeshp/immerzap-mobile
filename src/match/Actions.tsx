@@ -1,3 +1,4 @@
+import { openAssistant } from '@/ai/Assistant';
 /** A strip of what can be done on this match, one swipe away under the match name, so nothing is hidden in a tab. */
 import { MaterialIcons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
@@ -24,7 +25,7 @@ export function MatchActions({ matchId, predictLabel, hasPlay, hasChat, over }: 
     { id: 'challenge', label: 'Challenge', icon: 'sports-kabaddi', onPress: sheetOrGo(`/predict/create?matchId=${enc}`) },
     { feature: 'invite_code', id: 'invite', label: 'Invite', icon: 'person-add', onPress: sheetOrGo(`/invite?kind=match&target=${enc}`) },
     ...(gate(featureForPath('/shop/products')) ? [{ id: 'merch', label: 'Merch', icon: 'shopping-bag' as const, onPress: () => showTab('merch') }] : []),
-    { id: 'ai', label: 'Ask AI', icon: 'auto-awesome', onPress: () => showTab('intel') },
+    { id: 'ai', label: 'Ask AI', icon: 'auto-awesome', onPress: () => openAssistant() },
   ];
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} accessibilityLabel={tr('Things to do on this match')}>

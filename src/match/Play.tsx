@@ -1,3 +1,4 @@
+import { openAssistant } from '@/ai/Assistant';
 /**
  * The Play tab (first tab of every match): what to do before, during and after, the stream dropdown and how to add your own stream,
  * the AI-hosted rooms, and everything you have going on this match. All of it comes from `GET /sports/matches/{id}/play`.
@@ -100,7 +101,7 @@ function Guide({ data, play }: { data: MatchExperience; play: PlayData }) {
     if (/fanrooms/.test(route)) return go(`/fanroom/new?matchId=${enc(m)}`);
     if (/predictions\/community/.test(route)) return go(`/predict/create?matchId=${enc(m)}`);
     if (/invites/.test(route)) return go(`/invite?kind=match&target=${enc(m)}`);
-    if (/ai\/chat/.test(route)) return showTab('ai');
+    if (/ai\/chat/.test(route)) return openAssistant();
     // The TV delay control sits under the score, always in view.
     if (/stream-delay/.test(route)) return;
     if (/probable|xi-guess|drafts/.test(route)) return sheetOrGo(`/fantasy/xi/${enc(m)}`);

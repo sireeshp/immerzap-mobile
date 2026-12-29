@@ -1,14 +1,80 @@
 {
   "name": "Immerzap",
   "short_name": "Immerzap",
-  "description": "Live sports, entertainment and immersive 360° experiences.",
+  "description": "Live sports, entertainment and immersive 360\u00b0 experiences.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#06070C",
   "theme_color": "#06070C",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/",
+  "lang": "en",
+  "dir": "auto",
+  "orientation": "any",
+  "categories": [
+    "sports",
+    "entertainment",
+    "games"
+  ],
+  "shortcuts": [
+    {
+      "name": "Live now",
+      "short_name": "Live",
+      "url": "/live",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Play games",
+      "short_name": "Play",
+      "url": "/shows",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Videos",
+      "short_name": "Videos",
+      "url": "/c/container_vod",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AiAssistant } from '@/ai/Assistant';
+import { AiAssistant, openAssistant } from '@/ai/Assistant';
 import { api } from '@/api/http';
 import { usePathname } from 'expo-router';
 
@@ -16,7 +16,7 @@ beforeEach(() => {
 
 test('the button opens a chat, the question goes to /ai/chat and the answer shows', async () => {
   await render(wrap(<AiAssistant />));
-  await fireEvent.press(screen.getByLabelText('Ask AI'));
+  await fireEvent(screen.getByLabelText('Ask AI'), 'accessibilityTap');
   await fireEvent.changeText(await screen.findByLabelText('Ask anything…'), 'What is a trap bonus?');
   await fireEvent.press(screen.getByLabelText('Send'));
   expect(await screen.findByText('Hello from the AI')).toBeTruthy();
@@ -27,7 +27,7 @@ test('on a match it asks that match', async () => {
   (usePathname as jest.Mock).mockReturnValue('/match/sp_1');
   (api as jest.Mock).mockImplementation(async () => ({ answer: 'From the scorecard' }));
   await render(wrap(<AiAssistant />));
-  await fireEvent.press(screen.getByLabelText('Ask AI'));
+  await fireEvent(screen.getByLabelText('Ask AI'), 'accessibilityTap');
   await fireEvent.changeText(await screen.findByLabelText('Ask anything…'), 'Who are the key players?');
   await fireEvent.press(screen.getByLabelText('Send'));
   await waitFor(() => expect(screen.getByText('From the scorecard')).toBeTruthy());
@@ -38,4 +38,13 @@ test('hidden inside a game room', async () => {
   (usePathname as jest.Mock).mockReturnValue('/shows/room/ABC');
   await render(wrap(<AiAssistant />));
   expect(screen.queryByLabelText('Ask AI')).toBeNull();
+});
+
+test('a question handed over by another screen opens the panel and is sent', async () => {
+  (usePathname as jest.Mock).mockReturnValue('/match/sp_9');
+  (api as jest.Mock).mockImplementation(async () => ({ answer: 'Compared.' }));
+  await render(wrap(<AiAssistant />));
+  await act(async () => { openAssistant('Compare Ada and Bo'); });
+  expect(await screen.findByText('Compared.')).toBeTruthy();
+  expect((api as jest.Mock).mock.calls.at(-1)[1].body).toMatchObject({ question: 'Compare Ada and Bo' });
 });

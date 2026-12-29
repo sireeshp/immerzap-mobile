@@ -59,7 +59,7 @@ const ACCOUNT_LABEL = /wallet|token|earnings|orders/i;
 const NOT_ACCOUNT_PATHS = new Set(['/bet', '/play', '/betting/bets', '/predict/leaderboard', '/predict/challenges', '/capsules', '/market-picks', '/predict/community', '/predict/achievements', '/casino/history', '/casino/live', '/betting', '/fanroom/join']);
 const GROUPS: [string, string[]][] = [
   ['Profile and sign-in', ['/account/avatar', '/account/details', '/account/security', '/people/security', '/account/connected', '/account/devices', '/account/link', '/account/language', '/welcome?step=preferences']],
-  ['Wallet and plans', ['/betting/wallet', '/points', '/account/plans', '/billing', '/screen/screen_perks', '/shop/coupons', '/passes']],
+  ['Wallet and plans', ['/betting/wallet', '/points', '/account/plans', '/account/billing', '/account/usage', '/screen/screen_perks', '/shop/coupons', '/passes']],
   ['Activity', ['/account/alerts', '/social/messages', '/invite', '/badges', '/wardrobe', '/stadium']],
   ['Privacy and safety', ['/account/privacy', '/wellbeing', '/betting/responsible', '/betting/eligibility', '/casino/fair', '/account/address', '/account/location']],
   ['Shopping', ['/shop/wishlist', '/shop/cart', '/shop/auctions']],

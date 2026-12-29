@@ -5,12 +5,12 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { spacing } from '@/theme/tokens';
 import { api } from '@/api/http';
-import { Body, Button, Card, Chip, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, Wrap } from '@/components/ui';
+import { Body, Button, Card, Chip, go, Heading, Loading, Muted, PlayerPhoto, Problem, requireSignIn, Screen, Wrap } from '@/components/ui';
 import { useLockedAction } from '@/components/UpgradeCard';
 import { useSession } from '@/state/session';
 import { tr } from '@/i18n/tr';
 
-type P = { key: string; name: string; role?: string; side?: string; likelihood?: number; fans?: number; credits?: number };
+type P = { key: string; name: string; photoUrl?: string | null; role?: string; side?: string; likelihood?: number; fans?: number; credits?: number };
 type Side = { team?: string; basedOn?: number; players: P[] };
 type Draft = { draftId: string; name?: string; status?: string; teamId?: string; players?: string[]; captain?: string; viceCaptain?: string; result?: { kept?: number; message?: string; replaced?: { outName?: string; inName?: string; role?: string }[] } };
 type Probable = {
@@ -67,6 +67,9 @@ export default function PredictXi() {
   });
   const names = new Map<string, string>();
   for (const s of [d?.sides?.home, d?.sides?.away]) for (const p of s?.players ?? []) names.set(p.key, p.name);
+  const photos = new Map<string, string | null | undefined>();
+  for (const sd of [d?.sides?.home, d?.sides?.away]) for (const p of sd?.players ?? []) photos.set(p.key, p.photoUrl);
+  const people = (keys: string[]) => <Wrap>{keys.map(k => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><PlayerPhoto url={photos.get(k)} name={nm(k)} size={24} /><Muted>{nm(k)}</Muted></View>)}</Wrap>;
   const nm = (k?: string) => (k ? names.get(k) ?? k.replace(/^(home|away):/, '') : '');
   const sides = (['home', 'away'] as const).map(k => [k, d?.sides?.[k]] as const).filter(([, s]) => s);
   const anyPlayers = sides.some(([, s]) => s!.players.length);
@@ -99,7 +102,7 @@ export default function PredictXi() {
                     <Muted>{role} · {list.length}</Muted>
                     <Wrap>
                       {list.map(p => (
-                        <Chip key={p.key} label={`${p.name}${p.likelihood != null ? ` · ${pct(p.likelihood)}` : ''}`} on={guess[k].includes(p.key)} disabled={locked} onPress={() => toggle(k, p.key)} />
+                        <Chip key={p.key} photo={p.photoUrl} photoName={p.name} label={`${p.name}${p.likelihood != null ? ` · ${pct(p.likelihood)}` : ''}`} on={guess[k].includes(p.key)} disabled={locked} onPress={() => toggle(k, p.key)} />
                       ))}
                     </Wrap>
                   </View>
@@ -121,14 +124,14 @@ export default function PredictXi() {
               </Wrap>
               <Wrap>
                 {[...(d.sides?.home?.players ?? []), ...(d.sides?.away?.players ?? [])].filter(p => pinned.includes(p.key) || guess.home.includes(p.key) || guess.away.includes(p.key)).slice(0, 22).map(p => (
-                  <Chip key={p.key} label={`${pinned.includes(p.key) ? '📌 ' : ''}${p.name}`} on={pinned.includes(p.key)} onPress={() => setPinned(x => (x.includes(p.key) ? x.filter(k => k !== p.key) : [...x, p.key]))} />
+                  <Chip key={p.key} photo={p.photoUrl} photoName={p.name} label={`${pinned.includes(p.key) ? '📌 ' : ''}${p.name}`} on={pinned.includes(p.key)} onPress={() => setPinned(x => (x.includes(p.key) ? x.filter(k => k !== p.key) : [...x, p.key]))} />
                 ))}
               </Wrap>
               <Button secondary label={aiLock.locked ? `🔒 ${tr('SUGGEST A TEAM')}` : tr('SUGGEST A TEAM')} busy={suggest.isPending} onPress={aiLock.guard(() => suggest.mutate())} />{aiLock.node}
               <Problem error={suggest.error} />
               {suggest.data ? (
                 <Card title={tr('Suggested team')} detail={`Captain ${nm(suggest.data.captain)} · Vice ${nm(suggest.data.viceCaptain)}`}>
-                  <Body>{suggest.data.players.map(nm).join(', ')}</Body>
+                  {people(suggest.data.players)}
                   {(suggest.data.reasons ?? []).slice(0, 4).map((r, i) => <Muted key={i}>{r}</Muted>)}
                   <Button label={tr('KEEP AS A DRAFT')} busy={keep.isPending} onPress={() => keep.mutate(suggest.data!)} />
                   <Problem error={keep.error} />
@@ -142,7 +145,7 @@ export default function PredictXi() {
       {(d?.myDrafts ?? []).length ? <Heading>{tr('My drafts')}</Heading> : null}
       {(d?.myDrafts ?? []).map(x => (
         <Card key={x.draftId} title={x.name ?? 'Draft'} detail={x.status === 'converted' ? 'Now a real team' : x.status === 'review' ? 'Needs a look' : 'Waiting for the squad'}>
-          {x.players?.length ? <Muted>{x.players.map(nm).join(', ')}</Muted> : null}
+          {x.players?.length ? people(x.players) : null}
           {x.status === 'converted' && x.result?.replaced?.length ? <Muted>{tr('Changed:')} {x.result.replaced.map(r => `${r.outName} → ${r.inName}`).join('; ')}</Muted> : null}
           {x.status === 'review' && x.result?.message ? <Muted>{x.result.message}</Muted> : null}
           {x.status === 'converted' || x.status === 'review' ? <Button secondary label={tr('OPEN FANTASY')} onPress={() => go(`/fantasy/${encodeURIComponent(id)}`)} /> : <Button secondary label={tr('DELETE')} busy={drop.isPending} onPress={() => drop.mutate(x.draftId)} />}

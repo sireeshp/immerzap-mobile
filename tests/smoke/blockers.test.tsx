@@ -7,7 +7,7 @@ import type { ImmersiveEvent } from '@/player/PlayerImmersive';
 import { watch } from '@/watch/watchApi';
 import AddressScreen from '../../app/account/address';
 import PrivacyScreen from '../../app/account/privacy';
-import BillingScreen from '../../app/billing';
+import BillingScreen from '../../app/account/plans';
 import FairScreen from '../../app/casino/fair';
 import DetailScreen from '../../app/detail/[moduleId]/[contentId]';
 import PassesScreen from '../../app/passes';

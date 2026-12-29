@@ -293,7 +293,7 @@ export function InvisibleHand({ room, me, busy, left, host, send, start, startBu
             </Pressable>
           </Panel>
         ) : null}
-        {awards.length ? <Panel title={tr('AWARDS')}>{awards.map(a => <Text key={a.title} style={s.body}>🏅 {a.title}: {name(a.userId)}</Text>)}</Panel> : null}
+        {awards.length ? <Panel title={tr('AWARDS')}>{awards.map((a, i) => <Text key={`${a.title}-${i}`} style={s.body}>🏅 {a.title}: {name(a.userId)}</Text>)}</Panel> : null}
         {onAgain ? <Button label={tr('REMATCH')} onPress={onAgain} /> : null}
       </>,
     );
@@ -453,7 +453,7 @@ export function InvisibleHand({ room, me, busy, left, host, send, start, startBu
             </Panel>
           ))}
           <Panel title={`4 · ${tr('PRESET MESSAGE')}`}>
-            <View style={s.wrap}>{(pub.offerLines ?? []).map((m: string) => <Pressable key={m} accessibilityRole="button" onPress={() => setOffer(o => ({ ...o, message: o.message === m ? undefined : m }))} style={[s.chip, offer.message === m && s.optOn]}><Text style={s.hint}>{tr(m)}</Text></Pressable>)}</View>
+            <View style={s.wrap}>{[...new Set<string>(pub.offerLines ?? [])].map((m: string) => <Pressable key={m} accessibilityRole="button" onPress={() => setOffer(o => ({ ...o, message: o.message === m ? undefined : m }))} style={[s.chip, offer.message === m && s.optOn]}><Text style={s.hint}>{tr(m)}</Text></Pressable>)}</View>
             <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!offer.influence }} disabled={(mine.influence ?? 0) < 1} onPress={() => setOffer(o => ({ ...o, influence: !o.influence }))} style={s.toggle}>
               <Text style={s.body}>{tr('Use an Influence token')} ({mine.influence ?? 0} {tr('left')})</Text><Pill text={offer.influence ? tr('On') : tr('Off')} tone={offer.influence ? colors.win : colors.textDim} />
             </Pressable>

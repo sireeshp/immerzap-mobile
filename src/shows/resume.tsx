@@ -6,6 +6,7 @@ import { api } from '@/api/http';
 import { Button, Card, go } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { forgetContinue, noteContinue } from '@/continue/store';
+import { useLanguage } from '@/i18n/language';
 import { tr } from '@/i18n/tr';
 import type { Room } from './api';
 
@@ -39,8 +40,9 @@ export function ResumeGame() {
   const { user } = useSession();
   const me = user?.userId ?? '';
   const client = useQueryClient();
+  const lang = useLanguage();
   const q = useQuery({
-    queryKey: ['resume-game', me],
+    queryKey: ['resume-game', me, lang],
     enabled: !!me,
     staleTime: 15_000,
     retry: false,
@@ -50,7 +52,7 @@ export function ResumeGame() {
       try {
         const r = await api<Room>(`/game-shows/rooms/${encodeURIComponent(s.code)}/state`);
         if (r.status === 'finished' || !r.you) { await forgetGame(); return null; }
-        return { ...s, title: s.title ?? r.title, round: r.round, rounds: r.rounds, status: r.status };
+        return { ...s, title: r.title ?? s.title, round: r.round, rounds: r.rounds, status: r.status };
       } catch { await forgetGame(); return null; }
     },
   });
@@ -58,9 +60,9 @@ export function ResumeGame() {
   const g = q.data;
   return (
     <Card icon="play-circle-filled" title={tr('Resume your game')}
-      detail={[g.title, g.status === 'playing' ? `Round ${g.round} of ${g.rounds}` : 'Waiting to start'].filter(Boolean).join(' · ')}>
+      detail={[g.title, g.status === 'playing' ? `${tr('Round')} ${g.round}/${g.rounds}` : tr('Waiting to start')].filter(Boolean).join(' · ')}>
       <Button label={tr('RESUME')} onPress={() => go(`/shows/room/${encodeURIComponent(g.code)}`)} />
-      <Button secondary label={tr('NOT NOW')} onPress={() => { forgetGame(); client.setQueryData(['resume-game', me], null); }} />
+      <Button secondary label={tr('NOT NOW')} onPress={() => { forgetGame(); client.setQueryData(['resume-game', me, lang], null); }} />
     </Card>
   );
 }

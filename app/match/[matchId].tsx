@@ -22,7 +22,7 @@ import { isOver, useMatchExperience, type MatchExperience } from '@/match/api';
 import { PickRail } from '@/match/PickRail';
 import { ScoreStrip } from '@/match/ScoreStrip';
 import { Scoreboard } from '@/match/Scoreboard';
-import { AnalystCards, AskAi, askAbout } from '@/match/Chat';
+import { AnalystCards } from '@/match/Chat';
 import { useCan } from '@/predict/api';
 import { useSession } from '@/state/session';
 import { BallCompare, OverByOver, PhaseAnalysis, SeriesLeaders, WinProbability } from '@/match/Live';
@@ -140,23 +140,6 @@ function MapsTab({ data }: { data: MatchExperience }) {
   );
 }
 
-/** The bar pinned to the foot of the match: a question for the analyst, and a challenge for a friend. */
-function AskBar({ matchId }: { matchId: string }) {
-  const [q, setQ] = useState('');
-  const { signedIn } = useSession();
-  const challenge = useCan('challengeFriends');
-  const send = () => { const t = q.trim(); if (t) { askAbout(t); setQ(''); } };
-  return (
-    <View style={styles.bar}>
-      <TextInput accessibilityLabel={tr('Ask AI about this match')} placeholder={tr('Ask AI about this match…')} placeholderTextColor={colors.textMuted} value={q} onChangeText={setQ} onSubmitEditing={send} returnKeyType="send" maxLength={300} style={styles.barInput} />
-      <Pressable accessibilityRole="button" accessibilityLabel={tr('Send question')} disabled={!q.trim()} onPress={send} style={[styles.barBtn, !q.trim() && { opacity: 0.5 }]}><Text style={styles.fabText}>{tr('Ask')}</Text></Pressable>
-      {challenge && signedIn ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={tr('Create a challenge')} onPress={() => { const to = `/predict/create?matchId=${encodeURIComponent(matchId)}`; if (!showInSheet(to)) router.push(to as Href); }} style={[styles.barBtn, styles.barAlt]}><Text style={styles.barAltText}>{tr('Challenge')}</Text></Pressable>
-      ) : null}
-    </View>
-  );
-}
-
 /** On a wide screen the match sits in the middle, not against the left edge. */
 const MAXW = 1480;
 
@@ -251,7 +234,6 @@ export default function MatchScreen() {
       <ParallelCard key="par" matchId={d.matchId} on={!blocked && !over} />,
       <AnalysisDepth key="depth" matchId={d.matchId} on={!blocked} />,
       // Ask AI sits at the foot of the tab, where the thumb is.
-      ...(p.aiOn ? [<AskAi key="ai" data={d} />] : []),
     ].filter(Boolean) as ReactNode[] },
     ...(merchOn ? [{ id: 'merch', label: 'Merch', nodes: [<MatchMerch key="merch" />] }] : []),
   ] : [];
@@ -281,7 +263,6 @@ export default function MatchScreen() {
         ) : null}
       </ScrollView>
       {/* Always in view: ask the match analyst, or challenge a friend, from any tab. */}
-      {d && p?.aiOn ? <AskBar matchId={d.matchId} /> : null}
       <MatchSheetHost />
     </Screen>
   );

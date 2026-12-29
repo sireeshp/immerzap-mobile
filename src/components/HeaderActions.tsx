@@ -85,7 +85,17 @@ function MoreMenu({ open, onClose, overflow }: { open: boolean; onClose: () => v
   const merged = quick.length ? [{ id: 'quick', title: tr('Quick access'), items: quick.map(q => ({ id: q.id, label: q.label, icon: q.icon, detail: q.detail, kind: 'route' as const, route: q.route })) as NavItem[] }, ...base] : base;
   // One entry for one place: a tab already on the top bar, the same route, or the same name is listed once (the first wins).
   const alias = (r: string) => (r === '/betting/wallet' ? '/points' : r === '/betting/bets' ? '/predict/mine' : r);
-  const seenRoute = new Set<string>(tabPaths.map(alias)), seenName = new Set<string>(tabs.map(m => m.label.trim().toLowerCase()));
+  const { signedIn: isIn } = useSession();
+  // Account comes first: your plan, what you paid and what you used.
+  const account: NavItem[] = [
+    { id: 'acct:me', label: tr('My account'), icon: 'person', kind: 'route' as const, route: '/account' },
+    { id: 'acct:plans', label: tr('Plans'), icon: 'workspace-premium', kind: 'route' as const, route: '/account/plans' },
+    ...(isIn ? [
+      { id: 'acct:billing', label: tr('Billing and invoices'), icon: 'receipt-long', kind: 'route' as const, route: '/account/billing' },
+      { id: 'acct:usage', label: tr('Usage'), icon: 'data-usage', kind: 'route' as const, route: '/account/usage' },
+    ] : []),
+  ] as NavItem[];
+  const seenRoute = new Set<string>([...tabPaths.map(alias), ...account.map(a => a.route!)]), seenName = new Set<string>([...tabs.map(m => m.label.trim().toLowerCase()), ...account.map(a => a.label.toLowerCase())]);
   // When the server sends one flat list (no menu of its own), the menu is exactly what did not fit, grouped by the server's section names.
   const flat = !server?.sections?.length && !!overflow?.length && !!overflow.some(o => o.section);
   const grouped = flat ? [...new Set(overflow!.map(o => o.section ?? ''))].map(name => ({ id: `s:${name}`, title: name || undefined, items: overflow!.filter(o => (o.section ?? '') === name).map(o => ({ id: `ov:${o.path}`, label: o.label, kind: 'route' as const, route: o.path })) as NavItem[] })) : undefined;
@@ -98,6 +108,7 @@ function MoreMenu({ open, onClose, overflow }: { open: boolean; onClose: () => v
       return true;
     }) }))
     .filter(sec => sec.items.length);
+  sections.unshift({ id: 'account', title: tr('Account'), items: account });
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('Close')}>

@@ -3,7 +3,6 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/api/queryClient';
 import { LEGACY, type Experience } from '@/play/betMode';
-import { AskAi } from '@/match/Chat';
 import { Compare, Players } from '@/match/Sections';
 import { ScorecardPanel } from '@/match/Scorecard';
 import { BallCompare, OverByOver, PhaseAnalysis, SeriesLeaders } from '@/match/Live';
@@ -37,28 +36,6 @@ const base = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   mockApi.mockReset(); queryClient.clear();
   mockExp = { ...LEGACY, legacy: false, mode: 'predict', money: false, rewardPoints: 50, capabilities: { createPrediction: true } };
-});
-
-it('Ask AI keeps a conversation: the question, the answer, its source and follow-ups', async () => {
-  mockApi.mockImplementation(async (path: string) => {
-    if (path === '/m1/chat') return { messageId: 'a', answer: 'Reds lead by a goal.', sources: [{ label: 'Match feed' }], followUpQuestions: ['Who scored?'] };
-    return { insights: [], charts: [] };
-  });
-  const r = await render(wrap(<AskAi data={base()} />));
-  await fireEvent.changeText(r.getByLabelText('Ask about this match'), 'Who is ahead?');
-  await fireEvent.press(r.getByText('Send'));
-  await waitFor(() => expect(r.getByText('Reds lead by a goal.')).toBeTruthy());
-  expect(r.getByText('Who is ahead?')).toBeTruthy();
-  expect(r.getByText(/Source: Match feed/)).toBeTruthy();
-  expect(r.getByText('Who scored?')).toBeTruthy();
-});
-
-it('Ask AI shows a retry when the answer fails', async () => {
-  mockApi.mockImplementation(async (path: string) => { if (path === '/m1/chat') throw new Error('down'); return { insights: [] }; });
-  const r = await render(wrap(<AskAi data={base()} />));
-  await fireEvent.changeText(r.getByLabelText('Ask about this match'), 'Any news?');
-  await fireEvent.press(r.getByText('Send'));
-  await waitFor(() => expect(r.getByText('Retry')).toBeTruthy());
 });
 
 it('compares two players from the pairs the server sends', async () => {

@@ -43,7 +43,7 @@ export const APP_ONLY: AppOnlyEntry[] = [
   { icon: 'history', title: 'My casino rounds', path: '/casino/history', signedIn: true },
   { icon: 'groups', title: 'Casino live tables', path: '/casino/live' },
   { icon: 'verified-user', title: 'Casino fair play', detail: 'Check how results are made', path: '/casino/fair' },
-  { icon: 'receipt-long', title: 'Billing', detail: 'Plan, receipts, family and codes', path: '/billing', signedIn: true },
+  { icon: 'receipt-long', title: 'Billing', detail: 'Plan, invoices and codes', path: '/account/billing', signedIn: true },
   { icon: 'star', title: 'Plans', path: '/account/plans' },
   { icon: 'lock', title: 'Privacy', detail: 'Consent, blocked people and your data', path: '/account/privacy' },
   { icon: 'link', title: 'Connected accounts', path: '/account/connected', signedIn: true },

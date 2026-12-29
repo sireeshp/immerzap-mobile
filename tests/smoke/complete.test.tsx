@@ -6,7 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { queryClient } from '@/api/queryClient';
 import type { ImmersiveEvent } from '@/player/PlayerImmersive';
 import LocationScreen from '../../app/account/location';
-import BillingScreen from '../../app/billing';
+import BillingScreen from '../../app/account/plans';
 import FairScreen from '../../app/casino/fair';
 import DetailScreen from '../../app/detail/[moduleId]/[contentId]';
 import PassesScreen from '../../app/passes';

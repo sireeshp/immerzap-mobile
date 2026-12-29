@@ -1,4 +1,5 @@
 /** The website's header and footer. Phones keep their tab bar and never draw these. */
+import { InstallLink } from '@/web/install';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Link, usePathname, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -89,6 +90,7 @@ export function WebFooter() {
     <View style={styles.footer} role="contentinfo">
       <View style={styles.footerLinks}>
         {(server?.length ? server.filter(i => i.route || i.url).map((i): [string, string] => [i.route ? appRoute(i.route) : i.url!, i.label]) : FOOTER).map(([path, label]) => <Link key={path + label} href={path as Href} style={styles.footerLink}>{label}</Link>)}
+        <InstallLink />
       </View>
       <Text style={styles.small}>{tr('Immerzap — live sports, entertainment and immersive experiences.')}</Text>
     </View>
