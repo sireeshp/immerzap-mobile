@@ -2,6 +2,7 @@
 import { router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { trackAd } from '@/analytics/ads';
+import { appRoute } from '@/api/navigation';
 import { pathFor } from '@/shows/api';
 import type { ContentItem } from '@/types/content';
 
@@ -19,6 +20,14 @@ export function openItem(item: ContentItem, { play }: { play?: boolean } = {}): 
     return;
   }
   const type = item.contentType ?? '';
+  // The card says where it opens in `action.route`: a room game (`/play?game=ID`), Hit or Miss, Last Fan Standing, or the AI game maker.
+  if (type === 'game.play' && !item.gameId && item.action?.route) {
+    const route = item.action.route;
+    const room = route.match(/[?&]game=([^&]+)/)?.[1];
+    if (room) { router.push(`/shows/${room}` as Href); return; }
+    router.push(appRoute(route) as Href);
+    return;
+  }
   if (type === 'game.play' && item.gameId) {
     const at = item.playAt ?? '/game-shows/rooms';
     // A room game has its own page, with how to play and the button that opens a room.

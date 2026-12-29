@@ -6,7 +6,6 @@ import { canOpen, pathForScreen } from '@/api/menu';
 import { useScreens } from '@/api/screens';
 import { go, Heading, Muted, requireSignIn } from '@/components/ui';
 import { showInSheet } from './MatchSheet';
-import { useCan } from '@/predict/api';
 import { makeLink, shareLink } from '@/share/api';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
@@ -52,6 +51,9 @@ export async function openTogether(matchId: string, it: TogetherItem, signedIn: 
   }
 }
 
+/** Invite, Create room and Create challenge are in the strip under the match name (and Go live / Create room above it): not drawn a second time here. */
+const IN_STRIP = new Set(['action.invite', 'action.create_room', 'action.create_challenge']);
+
 /** In a dialog over the match when it can be, so the score stays in view; otherwise its own page. */
 const open = (path: string) => (showInSheet(path) ? undefined : go(path));
 
@@ -66,7 +68,6 @@ export function Together({ matchId, over, live, cricket, part }: { matchId: stri
   const homOff = hom.data?.available === false;
   // Predicting the XI is for before the match; once it is under way the teams are known.
   const gone = (i: TogetherItem) => (cricket && /half.?time/i.test(`${i.info?.title ?? ''} ${i.contentId}`)) || (i.action?.screenId === 'screen_hit_or_miss' && homOff) || (i.action?.screenId === 'screen_xi_planner' && (!!live || !!over));
-  const canChallenge = useCan('createPrediction');
   const screens = useScreens().data ?? [];
   // A feature link to a screen the app cannot draw (or one already on this page) is left out, not drawn dead.
   const inline = new Set(['screen_parallel', 'screen_scenarios', 'screen_analysis_depth']);
@@ -74,7 +75,7 @@ export function Together({ matchId, over, live, cricket, part }: { matchId: stri
   const run = (it: TogetherItem) => openTogether(matchId, it, signedIn).catch(() => undefined);
   // A finished match has nothing left to join or host; only the share button stays.
   const modules = (q.data?.modules ?? [])
-    .map(m => ({ ...m, items: m.items.filter(i => (!over || i.contentType === 'action.share') && openable(i) && !gone(i) && (i.contentType !== 'action.create_challenge' || canChallenge)) }))
+    .map(m => ({ ...m, items: m.items.filter(i => (!over || i.contentType === 'action.share') && openable(i) && !gone(i) && !IN_STRIP.has(i.contentType)) }))
     .filter(m => m.items.length);
   const isActions = (m: { items: TogetherItem[] }) => m.items.every(i => i.contentType.startsWith('action.'));
   // The buttons sit at the top; the long list of other features goes at the foot of the page, as a sideways row.

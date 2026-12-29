@@ -63,7 +63,9 @@ ${viewOnly ? '' : `<nav>${call.perks?.canSpeak === false ? '' : '<button id="mic
       .on(RoomEvent.LocalTrackUnpublished, pub => pub.track.detach().forEach(el => el.remove()))
       .on(RoomEvent.ParticipantConnected, tile)
       .on(RoomEvent.ParticipantDisconnected, p => document.getElementById('p_' + p.identity)?.remove())
+      .on(RoomEvent.AudioPlaybackStatusChanged, () => { if (!room.canPlaybackAudio) status.textContent = 'Tap anywhere to hear the others'; })
       .on(RoomEvent.Disconnected, () => { status.textContent = 'Call ended'; });
+    document.body.addEventListener('click', () => room.startAudio().catch(() => undefined));
     await room.connect(url, token);
     if (!${viewOnly}) tile(room.localParticipant);
     room.remoteParticipants.forEach(tile);
@@ -72,7 +74,17 @@ ${viewOnly ? '' : `<nav>${call.perks?.canSpeak === false ? '' : '<button id="mic
     const mic = document.getElementById('mic');
     const cam = document.getElementById('cam');
     const toggle = async (button, isOn, set) => {
-      try { await set(!isOn()); } catch (e) { status.textContent = 'Allow microphone and camera access to use them'; }
+      try {
+        await room.startAudio().catch(() => undefined);
+        await set(!isOn());
+        status.textContent = 'In call';
+      } catch (e) {
+        const n = e && e.name;
+        status.textContent = n === 'NotAllowedError' || n === 'SecurityError' ? 'The browser blocked the microphone or camera. Click the lock icon next to the address, allow Microphone and Camera for this site, then press the button again.'
+          : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'No microphone or camera was found on this device.'
+          : n === 'NotReadableError' ? 'Another app is using the microphone or camera. Close it and try again.'
+          : 'Could not start: ' + ((e && e.message) || 'unknown error');
+      }
       button.classList.toggle('on', isOn());
     };
     if (mic) mic.onclick = () => toggle(mic, () => room.localParticipant.isMicrophoneEnabled, v => room.localParticipant.setMicrophoneEnabled(v));

@@ -37,7 +37,7 @@ const POWER_HELP: Record<string, string> = {
   spyglass: 'Privately see who made one completed trade.',
 };
 
-const clock = (s?: number) => (s === undefined ? '·' : `0:${String(s).padStart(2, '0')}`);
+const clock = (s?: number) => (s === undefined ? '·' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
 const sum = (c: Counts) => Object.values(c).reduce((a, b) => a + b, 0);
 /** The server sends goods as lists (["tea","tea"]); the screens work with counts. */
 const toCounts = (v: unknown): Counts => Array.isArray(v) ? (v as string[]).reduce<Counts>((a, g) => ({ ...a, [g]: (a[g] ?? 0) + 1 }), {}) : ((v as Counts) ?? {});
@@ -376,15 +376,18 @@ export function InvisibleHand({ room, me, busy, left, host, send, start, startBu
       <>
         <Text style={s.hero}>{tr('MAKE YOUR PITCH')}</Text>
         <Text style={s.body}>{tr('Pick one claim and one good. Everyone sees it. It does not have to be true.')}</Text>
-        <Panel title={`1 · ${tr('CLAIM TYPE')}`} right={<Pill text={tr('Structured only')} tone={colors.ar} />}>
-          {CLAIMS.map(c => (
-            <Pressable key={c.type} accessibilityRole="button" accessibilityLabel={c.label} onPress={() => setClaim(x => ({ ...x, type: c.type }))} style={[s.opt, claim.type === c.type && s.optOn]}>
-              <Text style={s.bold}>{tr(c.label)}</Text><Text style={s.hint}>{tr(c.hint)}</Text>
-            </Pressable>
-          ))}
-        </Panel>
-        <Panel title={`2 · ${tr('GOOD X')}`} right={<Text style={s.hint}>{tr('Price now')}</Text>}>
+        <Panel title={`1 · ${tr('PICK A GOOD')}`} right={<Text style={s.hint}>{tr('Price now')}</Text>}>
           <View style={s.grid}>{GOODS.map(g => <GoodTile key={g.id} id={g.id} line={`${tr('Price')} ${prices[g.id] ?? 3} · ${tr('hold')} ${hand[g.id] ?? 0}`} on={claim.good === g.id} onPress={() => setClaim(x => ({ ...x, good: g.id }))} />)}</View>
+        </Panel>
+        <Panel title={`2 · ${tr('WHAT DO YOU SAY ABOUT IT?')}`} right={<Pill text={tr('Structured only')} tone={colors.ar} />}>
+          {CLAIMS.map(c => {
+            const label = tr(c.label).replace(/\bX\b/, claim.good ? goodOf(claim.good).name : tr('the good'));
+            return (
+              <Pressable key={c.type} accessibilityRole="button" accessibilityLabel={label} onPress={() => setClaim(x => ({ ...x, type: c.type }))} style={[s.opt, claim.type === c.type && s.optOn]}>
+                <Text style={s.bold}>{label}</Text><Text style={s.hint}>{tr(c.hint)}</Text>
+              </Pressable>
+            );
+          })}
         </Panel>
         {Object.keys(pub.claims ?? {}).length ? <Panel title={tr('CLAIMS SO FAR')}>{Object.keys(pub.claims).map(uid => <Text key={uid} style={s.body}>{name(uid)}: “{claimOf(uid)}”</Text>)}</Panel> : null}
         {room.you?.moved ? <Text style={s.hintC}>{tr('Claim posted. Waiting for the others.')}</Text> : (
@@ -420,6 +423,12 @@ export function InvisibleHand({ room, me, busy, left, host, send, start, startBu
       );
     } else {
       const enough = !!offer.to && sum(offer.give) > 0 && sum(offer.want) > 0 && sum(offer.give) <= 2 && sum(offer.want) <= 2;
+      // Why the button is off, in plain words.
+      const why = sent.length >= 2 ? tr('You have sent both offers.')
+        : !offer.to ? tr('Choose who to send it to (step 1).')
+        : sum(offer.give) < 1 ? tr('Choose 1 or 2 goods you give (step 2). You can only give goods you hold.')
+        : sum(offer.want) < 1 ? tr('Choose 1 or 2 goods you want (step 3).')
+        : sum(offer.give) > 2 || sum(offer.want) > 2 ? tr('At most 2 goods each way.') : '';
       const adjust = (side: 'give' | 'want', id: string, d: number) => setOffer(o => {
         const cur = o[side][id] ?? 0;
         const max = side === 'give' ? hand[id] ?? 0 : 2;
@@ -460,6 +469,7 @@ export function InvisibleHand({ room, me, busy, left, host, send, start, startBu
           </Panel>
           <Text style={s.hint}>{tr('Offers are secret. The trade log shows goods, never names.')} {sent.length}/2 {tr('sent')}</Text>
           {sent.map((t, i) => <Text key={i} style={s.hint}>✓ {t}</Text>)}
+          {!enough && why && !(room.you?.moved && sent.length >= 2) ? <Text style={s.hintC}>{why}</Text> : null}
           {room.you?.moved && sent.length >= 2 ? <Text style={s.hintC}>{tr('Offers sent. Waiting for the others.')}</Text> : (
             <View style={s.row}>
               <View style={{ flex: 1 }}><Button secondary label={tr('POWERS')} onPress={() => setView('powers')} /></View>

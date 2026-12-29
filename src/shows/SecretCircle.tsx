@@ -25,7 +25,7 @@ const QUICK = ['I suspect ', 'I was with ', 'Why did you vote '];
 const PALETTE = [colors.brand, colors.immersive, colors.ar, colors.vod, colors.live, colors.win, colors.predict, colors.fantasy, colors.warning, colors.brandHi, colors.loss, colors.betting];
 const MARK_TEXT: Record<Mark, string> = { trust: 'Trusted', unsure: 'Unsure', doubt: 'Suspicious' };
 const MARK_GLYPH: Record<Mark, string> = { trust: '✓', unsure: '•', doubt: '?' };
-const clock = (s?: number) => (s === undefined ? '·' : `0:${String(s).padStart(2, '0')}`);
+const clock = (s?: number) => (s === undefined ? '·' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
 
 /** Seconds since `active` became true; 0 while it is false. */
 function useSeconds(active: boolean) {

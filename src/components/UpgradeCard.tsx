@@ -35,7 +35,7 @@ function Body({ card, onDismiss, onTrial }: { card: UpgradeCardData; onDismiss?:
       {trial.error ? <Text style={styles.body}>{(trial.error as Error).message}</Text> : null}
       <View style={styles.row}>
         {offered && !started ? (
-          <Pressable accessibilityRole="button" style={styles.btn} disabled={trial.isPending} onPress={() => trial.mutate(undefined, { onSuccess: () => onTrial?.() })}>
+          <Pressable accessibilityRole="button" style={styles.btn} disabled={trial.isPending} onPress={() => { const to = card.trialAction?.planId ?? (typeof card.trial === 'object' && card.trial.atCheckout ? (card.trial.planId ?? card.action?.planId) : undefined); if (to) go(`/account/checkout?plan=${encodeURIComponent(to)}`); else trial.mutate(undefined, { onSuccess: () => onTrial?.() }); }}>
             <Text style={styles.btnText}>{trial.isPending ? '…' : card.trialButton ?? tr('Try it free')}</Text>
           </Pressable>
         ) : null}

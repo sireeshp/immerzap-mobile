@@ -7,7 +7,7 @@ import { useFeatures } from '@/api/client';
 import { AddonShop } from '@/billing/Manage';
 import { highlights, priceOf, useTiers, type Tier } from '@/billing/plans';
 import { PlanCompare } from '@/components/PlanCompare';
-import { Button, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled } from '@/components/ui';
+import { Button, go, Loading, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled } from '@/components/ui';
 import { loadStorePlans, recoverPurchases } from '@/purchases/store';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
@@ -87,7 +87,6 @@ export default function PlansScreen() {
 
       {signedIn ? (
         <>
-          <Heading>{tr('Add-ons and credits')}</Heading>
           <AddonShop />
         </>
       ) : null}
@@ -98,7 +97,6 @@ export default function PlansScreen() {
           <Button secondary label={tr('MANAGE SUBSCRIPTION')} onPress={() => Linking.openURL(MANAGE)} />
         </>
       ) : null}
-      {signedIn ? <Button secondary label={tr('BILLING AND INVOICES')} onPress={() => go('/account/billing')} /> : null}
     </Screen>
   );
 }

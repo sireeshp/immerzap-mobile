@@ -19,7 +19,7 @@ const POWERS: { id: string; name: string; help: string }[] = [
 const TALK = ['I picked the popular one', 'Trust me', 'I am bluffing', 'No idea'];
 const STEPS = ['question', 'pick', 'guess', 'talk', 'reveal'];
 const LAST_TWO = 2;
-const clock = (s?: number) => (s === undefined ? '·' : `0:${String(s).padStart(2, '0')}`);
+const clock = (s?: number) => (s === undefined ? '·' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
 
 const hue = (id: string) => [colors.brand, colors.immersive, colors.ar, colors.warning, colors.fantasy, colors.win, colors.live, colors.brandHi][[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 8];
 

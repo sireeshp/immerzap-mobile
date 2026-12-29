@@ -18,10 +18,11 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiError } from '@/api/http';
 import { Loading, Muted, Problem, Screen } from '@/components/ui';
-import { isOver, useMatchExperience, type MatchExperience } from '@/match/api';
+import { isInPlay, isOver, useMatchExperience, type MatchExperience } from '@/match/api';
 import { PickRail } from '@/match/PickRail';
 import { ScoreStrip } from '@/match/ScoreStrip';
 import { Scoreboard } from '@/match/Scoreboard';
+import { FansVersusCreator, LeagueJoinCard } from '@/league/League';
 import { AnalystCards } from '@/match/Chat';
 import { useCan } from '@/predict/api';
 import { useSession } from '@/state/session';
@@ -244,13 +245,15 @@ export default function MatchScreen() {
   return (
     <Screen title={title} fill wide={MAXW}>
       {/* Outside the scroll, so the score is always in view while the rest moves. */}
-      {d && pinned ? <ScoreStrip data={d} /> : null}
+      {d && pinned ? <ScoreStrip data={d} maxWidth={MAXW} /> : null}
       <ScrollView ref={scroll} onScroll={e => { const y = e.nativeEvent.contentOffset.y; scrolled.current = y; setPinned(p => (p ? y > 300 : y > 420)); }} scrollEventThrottle={50} style={{ flex: 1 }} contentContainerStyle={{ padding: gutter, paddingBottom: 120, maxWidth: MAXW, width: '100%', alignSelf: 'center' }}>
+        <LeagueJoinCard />
+        <FansVersusCreator matchId={matchId} />
         {match.isLoading ? <Loading /> : null}
         {match.error && !unknown ? <Problem error={match.error} /> : null}
         {d && p && !over ? <View style={{ marginBottom: spacing.m, gap: spacing.s }}><FeatureUpgrade feature="video_call" /><LiveActions matchId={d.matchId} sport={d.match.sport} />
           <OfferSlot surface="match" sport={d.match.sport} matchId={d.matchId} phase={d.match.lifecycle === 'innings_break' ? 'break' : d.match.status === 'live' ? 'live' : 'pre'} /></View> : null}
-        {d && p ? <View style={{ marginBottom: spacing.m }}><MatchActions matchId={d.matchId} predictLabel={exp.labels?.tab ?? 'Predict'} hasPlay={!!d.experience.layout?.tabs.some(t => t.id === 'play')} hasChat={!!d.experience.layout?.tabs.some(t => t.id === 'wall')} over={isOver(d.match.status)} /></View> : null}
+        {d && p ? <View style={{ marginBottom: spacing.m }}><MatchActions matchId={d.matchId} predictLabel={exp.labels?.tab ?? 'Predict'} hasPlay={!!d.experience.layout?.tabs.some(t => t.id === 'play')} hasChat={!!d.experience.layout?.tabs.some(t => t.id === 'wall')} over={isOver(d.match.status)} inPlay={isInPlay(d.match.status)} /></View> : null}
         {d && p ? (
           cols === 2 ? (
             <View style={styles.cols}>

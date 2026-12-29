@@ -17,6 +17,7 @@ import { compact } from '@/play/cash';
 import { usePredictSummary } from '@/play/betMode';
 import { iconFor } from '@/theme/icons';
 import { useSession } from '@/state/session';
+import { useMyLeague } from '@/league/League';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 
 /** "EN", "HI": the language in use. */
@@ -86,13 +87,16 @@ function MoreMenu({ open, onClose, overflow }: { open: boolean; onClose: () => v
   // One entry for one place: a tab already on the top bar, the same route, or the same name is listed once (the first wins).
   const alias = (r: string) => (r === '/betting/wallet' ? '/points' : r === '/betting/bets' ? '/predict/mine' : r);
   const { signedIn: isIn } = useSession();
+  const league = useMyLeague().data;
   // Account comes first: your plan, what you paid and what you used.
   const account: NavItem[] = [
     { id: 'acct:me', label: tr('My account'), icon: 'person', kind: 'route' as const, route: '/account' },
     { id: 'acct:plans', label: tr('Plans'), icon: 'workspace-premium', kind: 'route' as const, route: '/account/plans' },
+    { id: 'acct:creator', label: tr('Creator'), icon: 'star', kind: 'route' as const, route: '/creator' },
     ...(isIn ? [
       { id: 'acct:billing', label: tr('Billing and invoices'), icon: 'receipt-long', kind: 'route' as const, route: '/account/billing' },
       { id: 'acct:usage', label: tr('Usage'), icon: 'data-usage', kind: 'route' as const, route: '/account/usage' },
+      ...(league ? [{ id: 'acct:league', label: tr('My league'), icon: 'emoji-events', kind: 'route' as const, route: '/league' }] : []),
     ] : []),
   ] as NavItem[];
   const seenRoute = new Set<string>([...tabPaths.map(alias), ...account.map(a => a.route!)]), seenName = new Set<string>([...tabs.map(m => m.label.trim().toLowerCase()), ...account.map(a => a.label.toLowerCase())]);

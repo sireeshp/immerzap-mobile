@@ -57,7 +57,7 @@ async function open(it: GuideItem, matchId: string) {
   const f = `${it.feature ?? ''} ${it.id}`.toLowerCase();
   if (/predict_xi|draft_team|ai_draft|xi_planner/.test(f)) return sheetOrGo(`/fantasy/xi/${enc(matchId)}`);
   if (/hit_?or_?miss|hitormiss/.test(f)) return sheetOrGo(`/hitormiss/${enc(matchId)}`);
-  if (/fantasy/.test(f)) return go(`/fantasy/${enc(matchId)}`);
+  if (/fantasy/.test(f)) return sheetOrGo(`/fantasy/${enc(matchId)}`);
   if (/pick|predict|wrap|result/.test(f)) return showTab('predict');
   if (/share/.test(f)) { await shareLink(await makeLink('match', matchId)); return; }
   if (/room|battle|challenge|invite/.test(f)) return showTab('together');
@@ -98,16 +98,16 @@ function Guide({ data, play }: { data: MatchExperience; play: PlayData }) {
     if (!requireSignIn(signedIn)) return;
     if (it.kind === 'allow') { open(it, m).catch(() => undefined); return; }
     // What the app already has forms for:
-    if (/fanrooms/.test(route)) return go(`/fanroom/new?matchId=${enc(m)}`);
-    if (/predictions\/community/.test(route)) return go(`/predict/create?matchId=${enc(m)}`);
-    if (/invites/.test(route)) return go(`/invite?kind=match&target=${enc(m)}`);
+    if (/fanrooms/.test(route)) return sheetOrGo(`/fanroom/new?matchId=${enc(m)}`);
+    if (/predictions\/community/.test(route)) return sheetOrGo(`/predict/create?matchId=${enc(m)}`);
+    if (/invites/.test(route)) return sheetOrGo(`/invite?kind=match&target=${enc(m)}`);
     if (/ai\/chat/.test(route)) return openAssistant();
     // The TV delay control sits under the score, always in view.
     if (/stream-delay/.test(route)) return;
     if (/probable|xi-guess|drafts/.test(route)) return sheetOrGo(`/fantasy/xi/${enc(m)}`);
     if (/hitormiss/.test(route)) return sheetOrGo(`/hitormiss/${enc(m)}`);
-    if (/fantasy/.test(route)) return go(`/fantasy/${enc(m)}`);
-    if (/\/challenges$/.test(route)) return go('/predict/create');
+    if (/fantasy/.test(route)) return sheetOrGo(`/fantasy/${enc(m)}`);
+    if (/\/challenges$/.test(route)) return sheetOrGo(`/predict/create?matchId=${enc(m)}`);
     setForm(f => (f === it.id ? undefined : it.id));
   };
   return (

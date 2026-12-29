@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { useRoomy } from '@/theme/roomy';
 import { tr } from '@/i18n/tr';
 
 /** Shimmering rectangle skeleton. */
@@ -58,7 +59,7 @@ export function ModuleRowSkeleton() {
       <SkeletonBlock
         width={140}
         height={20}
-        style={{ marginBottom: spacing.m, marginLeft: spacing.l }}
+        style={{ marginBottom: spacing.m }}
       />
       <View style={styles.skelRow}>
         {[0, 1, 2].map(i => (
@@ -75,12 +76,13 @@ export function ModuleRowSkeleton() {
 }
 
 export function ContainerSkeleton() {
+  const { gutter } = useRoomy();
   return (
-    <View style={{ paddingTop: spacing.l }}>
+    <View style={{ paddingTop: spacing.l, paddingHorizontal: gutter, width: '100%', maxWidth: 1400, alignSelf: 'center' }}>
       <SkeletonBlock
-        width="92%"
+        width="100%"
         height={380}
-        style={{ alignSelf: 'center', marginBottom: spacing.l }}
+        style={{ marginBottom: spacing.l }}
       />
       <ModuleRowSkeleton />
       <ModuleRowSkeleton />
@@ -122,7 +124,7 @@ export function ErrorState({ error, onRetry }: ErrorStateProps) {
   return (
     <View style={styles.empty}>
       <MaterialIcons name="cloud-off" size={48} color={colors.live} />
-      <Text style={styles.emptyTitle}>{tr('Couldn&rsquo;t load')}</Text>
+      <Text style={styles.emptyTitle}>{tr('Couldn&rsquo;t load').replace('&rsquo;', '’')}</Text>
       <Text style={styles.emptyBody} numberOfLines={3}>
         {msg}
       </Text>

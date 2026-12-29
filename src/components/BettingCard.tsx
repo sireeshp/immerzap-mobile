@@ -13,6 +13,7 @@ import { TeamCrest } from './TeamCrest';
 import { PickFooter } from './PickFooter';
 import { canPick } from './SignInPrompt';
 import { api } from '@/api/http';
+import { featureForPath, useGate } from '@/api/gate';
 import { kickoff, lateBy } from '@/match/time';
 import { useT } from '@/i18n/t';
 import { tr } from '@/i18n/tr';
@@ -93,6 +94,7 @@ export function BettingCard({ item }: { item: ContentItem }) {
   const choices = offered.length >= 2 ? offered : [];
   const line = statusLine(betting);
   const live = betting.status === 'live';
+  const fantasyOn = useGate()(featureForPath('/fantasy'));
   const open = betting.status !== 'finished';
   const main = item.actions?.[0];
   const teams = betting.teams ?? [];
@@ -181,6 +183,11 @@ export function BettingCard({ item }: { item: ContentItem }) {
         {betting.together || betting.matchPlayUrl ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t('app.card.play_together', 'Play together')} style={styles.ghost} onPress={() => openItem(item)}>
             <Text style={styles.ghostText}>{betting.together?.aiRooms?.length ? t('app.card.play_together_ai', 'Play together · AI room') : t('app.card.play_together', 'Play together')}</Text>
+          </Pressable>
+        ) : null}
+        {fantasyOn && betting.matchId && !live && open ? (
+          <Pressable accessibilityRole="button" style={styles.ghost} onPress={() => go(`/fantasy/${encodeURIComponent(betting.matchId!)}`)}>
+            <Text style={styles.ghostText}>{t('app.card.create_fantasy', 'Create your fantasy team')}</Text>
           </Pressable>
         ) : null}
         {predict && betting.matchId && open ? (

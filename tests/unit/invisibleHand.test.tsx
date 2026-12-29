@@ -20,8 +20,8 @@ const props = { me: 'me', busy: false, host: true, send: jest.fn(), start: jest.
 test('pitch: pick a claim and a good, then post it', async () => {
   const send = jest.fn();
   await render(<InvisibleHand {...props} send={send} room={base({})} />);
-  await fireEvent.press(screen.getByLabelText('X will crash'));
   await fireEvent.press(screen.getByLabelText('Silk'));
+  await fireEvent.press(screen.getByLabelText('Silk will crash'));
   await fireEvent.press(screen.getByText('POST CLAIM'));
   expect(send).toHaveBeenCalledWith({ claim: { type: 'crash', good: 'silk' } });
 });

@@ -9,8 +9,10 @@ export interface UpgradeCardData {
   title: string; body?: string; requiredPlanName?: string; priceMinorUnits?: number; currency?: string; button?: string;
   action?: { type?: string; route?: string; planId?: string };
   /** Present only while a free trial is on offer. */
-  trial?: { planId?: string; planName?: string; days?: number } | boolean;
+  trial?: { planId?: string; planName?: string; days?: number; atCheckout?: boolean } | boolean;
   trialButton?: string;
+  /** The card-first trial starts at checkout, not by calling the no-card endpoint. */
+  trialAction?: { type?: string; route?: string; planId?: string; trial?: boolean };
 }
 export interface Trial { available?: boolean; active?: boolean; planId?: string; planName?: string; days?: number; endsAt?: string }
 export interface Entitlement { feature: string; allowed: boolean; requiredPlan?: string; upgrade?: UpgradeCardData }

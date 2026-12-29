@@ -4,6 +4,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { useGate, featureForPath } from '@/api/gate';
 import { go } from '@/components/ui';
+import { useCan } from '@/predict/api';
 import { useLockedAction } from '@/components/UpgradeCard';
 import { showInSheet } from './MatchSheet';
 import { showTab } from './Tabs';
@@ -12,17 +13,19 @@ import { tr } from '@/i18n/tr';
 
 interface Action { feature?: string; id: string; label: string; icon: keyof typeof MaterialIcons.glyphMap; onPress: () => void }
 
-export function MatchActions({ matchId, predictLabel, hasPlay, hasChat, over }: { matchId: string; predictLabel: string; hasPlay: boolean; hasChat: boolean; over: boolean }) {
+export function MatchActions({ matchId, predictLabel, hasPlay, hasChat, over, inPlay = false }: { matchId: string; predictLabel: string; hasPlay: boolean; hasChat: boolean; over: boolean; inPlay?: boolean }) {
   const gate = useGate();
+  const canChallenge = useCan('createPrediction');
   const enc = encodeURIComponent(matchId);
   const sheetOrGo = (path: string) => () => { if (!showInSheet(path)) go(path); };
   const actions: Action[] = [
     { id: 'predict', label: predictLabel, icon: 'casino', onPress: () => showTab('predict') },
-    ...(gate(featureForPath('/fantasy')) ? [{ id: 'fantasy', label: 'Fantasy', icon: 'sports-cricket' as const, onPress: sheetOrGo(`/fantasy/${enc}`) }] : []),
+    // A team is picked before the match starts: no Fantasy once it is on or over.
+    ...(!over && !inPlay && gate(featureForPath('/fantasy')) ? [{ id: 'fantasy', label: 'Fantasy', icon: 'sports-cricket' as const, onPress: sheetOrGo(`/fantasy/${enc}`) }] : []),
     ...(hasPlay && !over ? [{ feature: 'bring_stream', id: 'stream', label: 'Bring your stream', icon: 'videocam' as const, onPress: sheetOrGo(`/sheet/stream/${enc}`) }] : []),
     ...(hasChat ? [{ id: 'chat', label: 'Fan chat', icon: 'forum' as const, onPress: () => showTab('commentary') }] : []),
     { id: 'rooms', label: 'Rooms', icon: 'groups', onPress: () => showTab('together') },
-    { id: 'challenge', label: 'Challenge', icon: 'sports-kabaddi', onPress: sheetOrGo(`/predict/create?matchId=${enc}`) },
+    ...(canChallenge && !over ? [{ id: 'challenge', label: 'Challenge', icon: 'sports-kabaddi' as const, onPress: sheetOrGo(`/predict/create?matchId=${enc}`) }] : []),
     { feature: 'invite_code', id: 'invite', label: 'Invite', icon: 'person-add', onPress: sheetOrGo(`/invite?kind=match&target=${enc}`) },
     ...(gate(featureForPath('/shop/products')) ? [{ id: 'merch', label: 'Merch', icon: 'shopping-bag' as const, onPress: () => showTab('merch') }] : []),
     { id: 'ai', label: 'Ask AI', icon: 'auto-awesome', onPress: () => openAssistant() },

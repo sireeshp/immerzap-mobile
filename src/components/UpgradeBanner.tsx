@@ -6,9 +6,11 @@ import { api } from '@/api/http';
 import { useFeatures } from '@/api/client';
 import { go } from '@/components/ui';
 import { compare, type ComparedTier } from '@/components/PlanCompare';
+import { trialDaysLeft, trialLine, type TrialState } from '@/billing/plans';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
+import { useRoomy } from '@/theme/roomy';
 
 type Tier = ComparedTier & { price_minor_units: number; display?: string };
 
@@ -26,14 +28,35 @@ export function nextPlan(tiers: Tier[], current: string): { plan: Tier; gains: s
 }
 
 export function UpgradeBanner() {
-  const { tier } = useSession();
+  const { tier, signedIn } = useSession();
+  const sub = useQuery({ queryKey: ['subscription'], enabled: signedIn, retry: false, staleTime: 120_000, queryFn: () => api<{ trial?: TrialState | null }>('/me/subscription') });
+  const { gutter } = useRoomy();
   const features = useFeatures();
   const tiers = useQuery({ queryKey: ['tiers'], queryFn: () => api<{ tiers: Tier[] }>('/subscriptions/tiers'), staleTime: 300_000 });
   if (features.subscriptions === false || !tiers.data?.tiers?.length) return null;
+  const trial = sub.data?.trial?.active ? sub.data.trial : null;
+  if (trial) {
+    const left = trialDaysLeft(trial);
+    return (
+      <View style={[styles.page, { paddingHorizontal: gutter }]}>
+        <View style={styles.bar}>
+          <MaterialIcons name="hourglass-top" size={26} color={colors.brand} />
+          <View style={{ flex: 1, minWidth: 180 }}>
+            <Text style={styles.title}>{`${left} ${left === 1 ? tr('day') : tr('days')} ${tr('left in your free trial')}`}</Text>
+            <Text style={styles.detail}>{trialLine(trial)}</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Manage your plan')} onPress={() => go('/account/billing')} style={styles.button}>
+            <Text style={styles.buttonText}>{tr('MANAGE')}</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
   const next = nextPlan(tiers.data.tiers, tier);
   if (!next) return null;
   const { plan, gains } = next;
   return (
+    <View style={[styles.page, { paddingHorizontal: gutter }]}>
     <View style={styles.bar}>
       <MaterialIcons name="workspace-premium" size={26} color={colors.brand} />
       <View style={{ flex: 1, minWidth: 180 }}>
@@ -44,11 +67,13 @@ export function UpgradeBanner() {
         <Text style={styles.buttonText}>{tr('UPGRADE')}</Text>
       </Pressable>
     </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.m, margin: spacing.m, padding: spacing.m, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.brand, borderRadius: radius.md },
+  page: { width: '100%', maxWidth: 1400, alignSelf: 'center', paddingTop: spacing.m },
+  bar: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.m, padding: spacing.m, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.brand, borderRadius: radius.md },
   title: { color: colors.text, fontSize: sizes.m, fontWeight: '700' },
   detail: { color: colors.textMuted, fontSize: sizes.s, marginTop: 2 },
   button: { backgroundColor: colors.brand, borderRadius: radius.pill, paddingHorizontal: spacing.l, paddingVertical: spacing.s },

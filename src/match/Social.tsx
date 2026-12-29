@@ -76,7 +76,6 @@ export function MatchCommunity({ data }: { data: MatchExperience }) {
     <View style={{ gap: spacing.m }}>
       {mine.isLoading ? <Loading /> : null}
       {list.map(p => <CommunityCard key={p.predictionId} p={p} />)}
-      <Button secondary label={tr('CREATE A CHALLENGE')} onPress={() => go(`/predict/create?matchId=${encodeURIComponent(id)}`)} />
       {(mine.data?.length ?? 0) > 3 ? <More label={tr('All community predictions')} to={`/predict/community?matchId=${encodeURIComponent(id)}`} /> : null}
     </View>
   );

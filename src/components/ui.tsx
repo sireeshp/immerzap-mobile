@@ -160,7 +160,7 @@ export function Screen({ title, children, chips, screenId, fill, center, wide, b
                 {!list.data.length ? list.empty : null}
               </View>
             }
-            ListFooterComponent={<>{list.footer}<WebFooter /></>}
+            ListFooterComponent={<>{list.footer ? <View style={[styles.stack, held]}>{list.footer}</View> : null}<WebFooter /></>}
           />
         ) : (
           <LockableScroll contentStyle={middle ? { ...styles.body, ...styles.middle } : styles.body}>

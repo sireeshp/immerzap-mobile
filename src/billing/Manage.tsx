@@ -10,10 +10,11 @@ import { Body, Button, Card, Field, go, Heading, Loading, money, Muted, Problem,
 import { confirm, day, openPayment } from '@/shop/api';
 import { useSession } from '@/state/session';
 import { buyProduct } from '@/purchases/store';
+import { trialLine } from '@/billing/plans';
 import { useStoreItems } from '@/purchases/useStoreItems';
 import { tr } from '@/i18n/tr';
 
-interface Sub { planId: string; status: string; currentPeriodEnd?: string | null; cancelAtPeriodEnd: boolean; platform?: string | null; addons: string[] }
+interface Sub { trial?: { active: boolean; endsOn: string; willRenewOn?: string | null; cancelAtPeriodEnd?: boolean } | null; planId: string; status: string; currentPeriodEnd?: string | null; cancelAtPeriodEnd: boolean; platform?: string | null; addons: string[] }
 interface Addon { addonId: string; name: string; price_minor_units: number; currency: string }
 interface Invoice { id: string; kind?: string; createdAt: string; description: string; amountMinor?: number; currency?: string; status?: string; hostedInvoiceUrl?: string; pdfUrl?: string }
 interface Receipt { id: string; platform: string; productId: string; amount_minor_units?: number; currency?: string; verifiedAt: string }
@@ -25,27 +26,33 @@ const MANAGE = Platform.OS === 'ios'
 
 interface Packs { items: (Addon & { grantsCredits: number })[]; websiteNote: { text: string; url: string } | null }
 
-/** How many AI credits each pack gives. The server says when the website may be mentioned. */
+/** AI credit packs: bought in the store where there is one, or by card on the web where the server allows it. */
 function Credits() {
   const packs = useQuery({ queryKey: ['credit-packs'], queryFn: () => api<Packs>('/credits/packs') });
   const note = packs.data?.websiteNote;
   const inStore = useStoreItems('ai_credits');
+  const checkout = useDigitalCheckout();
   const buy = useMutation({ mutationFn: (sku: string) => buyProduct(sku), onSuccess: () => convertOffer() });
+  const card = useMutation({
+    mutationFn: async (id: string) =>
+      openPayment((await api<{ checkoutUrl?: string }>(`/me/subscription/addons/${encodeURIComponent(id)}?hosted=true`, { method: 'POST' })).checkoutUrl),
+  });
   if (!packs.data?.items.length && !note) return null;
   return (
     <>
       <Heading>{tr('AI credits')}</Heading>
       {packs.data?.items.map(p => {
         const store = inStore(p.addonId);
-        const label = `${p.name}: ${p.grantsCredits} credits · ${store?.price ?? money(p.price_minor_units, p.currency || 'USD')}`;
-        return store ? (
-          <Card key={p.addonId} title={label}>
-            <Button label={`BUY · ${p.grantsCredits} CREDITS`} busy={buy.isPending} onPress={() => buy.mutate(store.sku)} />
+        const price = store?.price ?? money(p.price_minor_units, p.currency || 'USD');
+        return (
+          <Card key={p.addonId} icon="auto-awesome" title={`${p.grantsCredits} ${tr('AI credits')}`} detail={price}>
+            {store ? <Button label={`${tr('BUY')} · ${price}`} busy={buy.isPending} onPress={() => buy.mutate(store.sku)} /> : null}
+            {checkout ? <Button secondary={!!store} label={store ? tr('BUY ON THE WEB') : `${tr('BUY')} · ${price}`} busy={card.isPending} onPress={() => card.mutate(p.addonId)} /> : null}
           </Card>
-        ) : <Muted key={p.addonId}>{label}</Muted>;
+        );
       })}
       {buy.isSuccess ? <Body>{tr('Done.')}</Body> : null}
-      <Problem error={buy.error} />
+      <Problem error={buy.error ?? card.error} />
       {note ? <Button secondary label={note.text.toUpperCase()} onPress={() => Linking.openURL(note.url)} /> : null}
     </>
   );
@@ -92,7 +99,9 @@ export function AddonShop() {
   const creditsInStore = useStoreItems('ai_credits');
   const storeBuy = useMutation({ mutationFn: (sku: string) => buyProduct(sku), onSuccess: changed });
   const held = sub.data?.addons ?? [];
-  const items = (addons.data?.items ?? []).filter(a => !creditsInStore(a.addonId) && !held.includes(a.addonId));
+  const packs = useQuery({ queryKey: ['credit-packs'], queryFn: () => api<Packs>('/credits/packs') });
+  const packIds = new Set((packs.data?.items ?? []).map(p => p.addonId));
+  const items = (addons.data?.items ?? []).filter(a => !creditsInStore(a.addonId) && !packIds.has(a.addonId) && !a.name.toLowerCase().startsWith('ai credits') && !held.includes(a.addonId));
   return (
     <>
       <Problem error={addons.error ?? buy.error ?? storeBuy.error} />
@@ -144,6 +153,7 @@ export function Billing() {
           icon="workspace-premium" title={`${s.planId.toUpperCase()} plan`}
           detail={[paid && s.status, paid && s.currentPeriodEnd && `${s.cancelAtPeriodEnd ? 'Ends' : 'Renews'} ${day(s.currentPeriodEnd)}`, paid && s.cancelAtPeriodEnd && 'Cancelled at period end', paid && s.platform && `Billed through ${s.platform}`].filter(Boolean).join(' · ') || null}
         >
+          {s.trial?.active ? <Body>{trialLine(s.trial)}</Body> : null}
           <Button label={paid ? tr('CHANGE PLAN') : tr('SEE PLANS')} onPress={() => go('/account/plans')} />
           {paid && s.platform === STORE ? <Button secondary label={tr('CANCEL OR CHANGE IN THE STORE')} onPress={() => Linking.openURL(MANAGE)} /> : null}
           {paid && (s.platform === 'apple' || s.platform === 'google') && s.platform !== STORE ? <Muted>{`Change or cancel it in the ${s.platform} store.`}</Muted> : null}

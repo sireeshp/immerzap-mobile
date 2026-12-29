@@ -22,3 +22,17 @@ export function highlights(t: Tier, max = 8): string[] {
   if (t.monthlyCredits) lines.push(`${t.monthlyCredits} AI credits a month`);
   return lines.slice(0, max);
 }
+
+export interface TrialState { active: boolean; endsOn: string; willRenewOn?: string | null; cancelAtPeriodEnd?: boolean }
+
+const shortDay = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); };
+
+/** Days left in a running trial, never below 0. */
+export const trialDaysLeft = (t: TrialState, now = Date.now()) => Math.max(0, Math.ceil((new Date(t.endsOn).getTime() - now) / 86_400_000));
+
+/** What a person on a free trial needs to know: when it ends and whether they will be charged. */
+export function trialLine(t: TrialState): string {
+  const end = `Free trial until ${shortDay(t.endsOn)}`;
+  if (t.cancelAtPeriodEnd || !t.willRenewOn) return `${end}. You cancelled, so nothing will be charged.`;
+  return `${end}. First payment ${shortDay(t.willRenewOn)}. Cancel before then and you pay nothing.`;
+}

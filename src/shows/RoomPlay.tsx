@@ -427,7 +427,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
     return <GameBoard controlsTitle="Your action" surface={<>{stage}{social}</>} controls={controls} />;
   }
   // The new Invisible Hand has its own screens (rules version 2.0, or the new phase names).
-  const v2 = room.gameId === 'invisible_hand' && (game?.rulesVersion === '2.0' || ['brief', 'pitch', 'offers', 'shock', 'accuse', 'final'].includes(room.phase ?? '') || room.public?.ruleset === 'v2');
+  const v2 = room.gameId === 'invisible_hand' && (game?.rulesVersion === '2.0' || ['brief', 'pitch', 'offers', 'respond', 'shock', 'accuse', 'final'].includes(room.phase ?? '') || room.public?.ruleset === 'v2');
   if (v2) {
     const hand = (
       <>
@@ -448,7 +448,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
         ) : null}
       </>
     );
-    return embedded ? hand : <LockableScroll contentStyle={roomPage}>{hand}</LockableScroll>;
+    return embedded ? hand : <LockableScroll contentStyle={gamePage}>{hand}</LockableScroll>;
   }
   if (room.gameId === 'majority_trap') {
     const trap = (
@@ -470,7 +470,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
         ) : null}
       </>
     );
-    return embedded ? trap : <LockableScroll contentStyle={roomPage}>{trap}</LockableScroll>;
+    return embedded ? trap : <LockableScroll contentStyle={gamePage}>{trap}</LockableScroll>;
   }
   if (room.gameId === 'secret_circle') {
     // Its own screens, and only the game: no credits, scores or tabs around it.
@@ -495,13 +495,16 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
         {room.status === 'finished' && !nightId && !embedded ? <Button secondary label={tr('PLAY AGAIN')} onPress={() => router.replace('/shows/secret_circle' as never)} /> : null}
       </>
     );
-    return embedded ? game_ : <LockableScroll contentStyle={roomPage}>{game_}</LockableScroll>;
+    return embedded ? game_ : <LockableScroll contentStyle={gamePage}>{game_}</LockableScroll>;
   }
   const page = <>{stage}{controls}{social}</>;
   return embedded ? page : <LockableScroll contentStyle={roomPage}>{page}</LockableScroll>;
 }
 
-const roomPage = { paddingHorizontal: spacing.l, paddingBottom: spacing.xxxl, gap: spacing.m };
+/** The three full-screen games are one 430 wide card: the buttons under it sit in the same column. */
+const gamePage = { paddingHorizontal: spacing.l, paddingBottom: spacing.xxxl, gap: spacing.m, width: '100%' as const, maxWidth: 430 + spacing.l * 2, alignSelf: 'center' as const };
+export const ROOM_WIDTH = 760;
+const roomPage = { paddingHorizontal: spacing.l, paddingBottom: spacing.xxxl, gap: spacing.m, width: '100%' as const, maxWidth: ROOM_WIDTH, alignSelf: 'center' as const };
 
 function useLandscapeFor(on: boolean) {
   useEffect(() => (on ? allowLandscape() : undefined), [on]);

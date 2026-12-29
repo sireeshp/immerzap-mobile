@@ -39,6 +39,8 @@ jest.mock('@/purchases/store', () => ({
   loadStoreItems: async (...types: string[]) => mockStore.filter(i => types.includes(i.productType)),
   buyProduct: async (sku: string) => { mockBought.push(sku); },
   recoverPurchases: async () => 0,
+  loadStorePlans: async () => [],
+  buyPlan: async () => undefined,
 }));
 let mockVideo: (e: ImmersiveEvent) => void;
 jest.mock('@/player/PlayerFlat', () => ({ PlayerFlat: (props: any) => { mockVideo = props.onEvent; return props.overlay ?? null; } }));
@@ -179,8 +181,8 @@ it('buys a pass, an add-on and credits through the store', async () => {
   const billing = await render(wrap(<BillingScreen />));
   await waitFor(() => billing.getByText('BUY · EXTRA SIMULTANEOUS SCREEN'), wait);
   await fireEvent.press(billing.getByText('BUY · EXTRA SIMULTANEOUS SCREEN'));
-  await waitFor(() => billing.getByText(/^BUY · \d+ CREDITS$/), wait);
-  await fireEvent.press(billing.getByText(/^BUY · \d+ CREDITS$/));
+  await waitFor(() => billing.getByText("BUY · €5.99"), wait);
+  await fireEvent.press(billing.getByText("BUY · €5.99"));
   await waitFor(() => expect(mockBought).toEqual(['store.pass', 'extra_screen', 'ai_credits_pack_s']), wait);
   await billing.unmount();
 });
