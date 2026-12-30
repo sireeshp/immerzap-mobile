@@ -1,4 +1,5 @@
 import { AiAssistant } from '@/ai/Assistant';
+import { FloatingPin } from '@/home/FloatingPin';
 import { InstallBanner } from '@/web/install';
 import { router, Stack, type Href } from 'expo-router';
 import { isWeb, TopNav } from '@/web/nav';
@@ -12,13 +13,15 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useCallback, useEffect, useState } from 'react';
+import { useFonts } from 'expo-font';
+import { RobotoMono_700Bold } from '@expo-google-fonts/roboto-mono';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { AppState, type AppStateStatus } from 'react-native';
 import { refreshGeo } from '@/api/geo';
 import { QueryProvider } from '@/api/QueryProvider';
 import { queryClient } from '@/api/queryClient';
 import { loadConsent } from '@/state/consent';
-import { colors } from '@/theme/tokens';
+import { colors, isLightTheme } from '@/theme/tokens';
 import { beginSession, endSession, track } from '@/analytics/tracker';
 import { hydrateSession, useSession } from '@/state/session';
 import { listenForAlertTaps, registerForAlerts } from '@/alerts/push';
@@ -35,6 +38,8 @@ import { offerGuestWatched } from '@/watch/local';
 
 export default function RootLayout() {
   const { ready, token } = useSession();
+  // Android's number font ships with the app; the others use the phone's own font or the web page's @font-face.
+  useFonts({ RobotoMono_700Bold });
 
   // A 401 here is how a phone learns it was signed out from another device.
   const syncAccount = useCallback(() => {
@@ -121,7 +126,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.void }}>
       <SafeAreaProvider>
         <QueryProvider>
-          <StatusBar style="light" />
+          <StatusBar style={isLightTheme() ? 'dark' : 'light'} />
           <Live />
           <RouteGate />
           <UserStream />
@@ -148,6 +153,7 @@ export default function RootLayout() {
               }}
             />
           </Stack> : null}
+          <FloatingPin />
           <AiAssistant />
           {isWeb ? <InstallBanner /> : null}
         </QueryProvider>

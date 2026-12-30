@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   rankNo: { color: colors.textMuted, fontSize: sizes.s, ...typography.mono, width: 24 },
   pick: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
   pts: { fontSize: sizes.m, ...typography.mono },
-  winCard: { alignItems: 'center', gap: 4, paddingVertical: spacing.xl, paddingHorizontal: spacing.l, borderRadius: radius.lg, backgroundColor: '#1b1448', borderWidth: 2, borderColor: colors.brand },
+  winCard: { alignItems: 'center', gap: 4, paddingVertical: spacing.xl, paddingHorizontal: spacing.l, borderRadius: radius.lg, backgroundColor: `${colors.predict}22`, borderWidth: 2, borderColor: colors.brand },
   winBrand: { color: colors.brand, letterSpacing: 4, fontWeight: '900', fontSize: sizes.s },
   winPoints: { color: '#2BD576', fontSize: 56, fontWeight: '900' },
   winUnit: { color: colors.textMuted, fontSize: sizes.m, fontWeight: '700' },

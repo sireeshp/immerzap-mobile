@@ -319,7 +319,7 @@ export function MyPlayShelf() {
                 ))}
               </View>
             </>
-          ) : <EmptyCard icon="bar-chart" text={tr('Your record starts with your first pick.')} label={tr('Make a pick')} onPress={() => go('/bet')} />}
+          ) : <EmptyCard icon="bar-chart" text={tr('Your record starts with your first pick.')} label={tr('Make a pick')} onPress={() => go('/predict')} />}
         </View>
         <View style={[styles.card, { flex: large ? 2 : undefined }]}>
           <View style={[styles.row, { justifyContent: 'space-between' }]}>

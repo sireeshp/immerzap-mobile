@@ -10,7 +10,7 @@ import { FeatureUpgrade } from '@/components/UpgradeCard';
 import { MatchSheetHost, showInSheet } from '@/match/MatchSheet';
 import { MatchTop10 } from '@/match/Top10';
 import { MatchActions } from '@/match/Actions';
-import { ChatButton, DelayBanner, MatchShop, MatchToolbar, NextUp, OpenSummary } from '@/match/Header';
+import { ChatButton, DelayBanner, MatchPerks, MatchShop, MatchToolbar, NextUp, OpenSummary } from '@/match/Header';
 import { useGate, featureForPath } from '@/api/gate';
 import { TeamsTab } from '@/match/Esports';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
@@ -283,12 +283,12 @@ export default function MatchScreen() {
               <View style={[styles.col, { flex: 1 }]}>
                 {head}{p.watch}
                 <MatchActions matchId={d.matchId} predictLabel={exp.labels?.tab ?? 'Predict'} hasPlay={!!d.experience.layout?.tabs.some(t => t.id === 'play')} hasChat={!!d.experience.layout?.tabs.some(t => t.id === 'wall')} over={isOver(d.match.status)} inPlay={isInPlay(d.match.status)} />
-                {merchOn ? <MatchShop /> : null}
+                {merchOn ? <MatchShop /> : null}<MatchPerks matchId={d.matchId} />
               </View>
               <View style={[styles.col, { flex: 1.2 }]}><MatchTabs tabs={tabs} bar="main" /><ChatButton matchId={d.matchId} /></View>
             </View>
           ) : (
-            <View style={styles.col}>{head}{p.watch}<MatchTabs tabs={tabs} bar="main" /><ChatButton matchId={d.matchId} />{merchOn ? <MatchShop /> : null}</View>
+            <View style={styles.col}>{head}{p.watch}<MatchTabs tabs={tabs} bar="main" /><ChatButton matchId={d.matchId} />{merchOn ? <MatchShop /> : null}<MatchPerks matchId={d.matchId} /></View>
           )
         ) : null}
       </ScrollView>

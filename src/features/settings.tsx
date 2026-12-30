@@ -5,6 +5,7 @@ import { tr } from '@/i18n/tr';
 import type { FeatureProps } from './registry';
 
 const PAGES: { title: string; detail: string; path: string }[] = [
+  { title: 'Appearance', detail: 'Dark, Light or follow your device', path: '/account/appearance' },
   { title: 'Language', detail: 'Choose the language of the app', path: '/account/language' },
   { title: 'Alerts', detail: 'What we notify you about', path: '/account/alerts' },
   { title: 'Profile', detail: 'Your name and details', path: '/account/details' },

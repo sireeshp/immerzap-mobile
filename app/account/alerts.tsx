@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { spacing } from '@/theme/tokens';
 import { nameOf, switchesOf } from '@/alerts/switches';
 import { followNotice, openGameRoom, type NoticeAction, openApproval, registerForAlerts } from '@/alerts/push';
@@ -90,7 +90,7 @@ function AlertsBody() {
           label={tr('TURN ON ALERTS')}
           onPress={() => registerForAlerts(true).then(ok => {
             setOn(ok);
-            if (!ok) setError(new Error('Alerts are blocked. Allow them for Immerzap in your phone settings.'));
+            if (!ok) setError(new Error(Platform.OS === 'web' ? 'Alerts are blocked. Allow notifications for this site in your browser settings, then try again.' : 'Alerts are blocked. Allow them for Immerzap in your phone settings.'));
           }).catch(setError)}
         />
       ) : null}

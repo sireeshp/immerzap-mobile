@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Modal, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, sizes, spacing, typography } from '@/theme/tokens';
+import { videoColors as colors, sizes, spacing, typography } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
 
 // react-native-webview 14 types don't resolve against RN 0.88 JSX typings yet.

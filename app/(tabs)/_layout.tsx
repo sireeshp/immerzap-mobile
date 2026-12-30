@@ -75,6 +75,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" />
       <Tabs.Screen name="live" />
       <Tabs.Screen name="social" />
+      <Tabs.Screen name="predict" />
       <Tabs.Screen name="bet" />
       <Tabs.Screen name="play" />
       <Tabs.Screen name="shop" />

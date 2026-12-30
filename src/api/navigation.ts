@@ -49,6 +49,7 @@ export function appRoute(route: string): string {
   if (f) return `/fanroom/${f[1]}`;
   if (route.startsWith('/sports/teams/roster')) return `/team?url=${encodeURIComponent(route)}`;
   if (/^\/live\/streams\/[^/]+$/.test(route)) return '/live/now';
+  if (route === '/bet') return '/predict';
   if (route === '/subscriptions') return '/account/plans';
   if (route.startsWith('/credits')) return '/billing';
   if (route.startsWith('/sports/matches?')) return `/matches?path=${encodeURIComponent(route)}`;

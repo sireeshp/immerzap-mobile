@@ -6,7 +6,7 @@ import { api } from '@/api/http';
 import { flatCatalog, type Catalog } from '@/shows/api';
 
 const PLACES: Record<string, string> = {
-  home: '/', live: '/live', social: '/social', bet: '/bet', betting: '/bet', play: '/play', shop: '/shop',
+  home: '/', live: '/live', social: '/social', bet: '/predict', betting: '/predict', predict: '/predict', play: '/play', shop: '/shop',
   search: '/search', casino: '/casino', fantasy: '/fantasy', rooms: '/rooms', 'watch rooms': '/rooms', 'watch together': '/rooms',
   'game shows': '/shows', games: '/shows', 'my games': '/shows/mine', 'make a game': '/shows/create', arena: '/arena',
   account: '/account', 'my account': '/account', profile: '/people/me', wallet: '/people/wallet', 'my wallet': '/people/wallet',

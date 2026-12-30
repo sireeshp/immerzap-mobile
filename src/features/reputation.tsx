@@ -73,7 +73,7 @@ function MyCard() {
         )}
         {c.tails ? <Text style={styles.small}>{`${c.tails.count} ${tr('people copied your picks')}. ${tr('A copy costs')} ${c.tails.pricePoints} ${tr('Play Points')} ${tr('or')} ${c.tails.priceCredits} ${tr('Credits')}.`}</Text> : null}
         {c.note ? <Text style={styles.small}>{c.note}</Text> : null}
-        <Button label={tr('Make a pick')} onPress={() => go('/bet')} />
+        <Button label={tr('Make a pick')} onPress={() => go('/predict')} />
       </View>
       {!c.verified ? (
         <View style={{ gap: spacing.s }}>

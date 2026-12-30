@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { colors, radius } from '@/theme/tokens';
+import { videoColors as colors, radius } from '@/theme/tokens';
 import type { ImmersiveEvent } from './PlayerImmersive';
 
 interface Props {

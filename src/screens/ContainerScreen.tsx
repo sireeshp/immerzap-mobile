@@ -54,7 +54,7 @@ const BOTTOM_INSET = isWeb ? 0 : 120;
 // Which web page each tab is, for its title and description.
 const PAGE: Record<string, keyof typeof pages> = {
   container_home: '/', container_live: '/live', container_social: '/social',
-  container_bet: '/bet', container_play: '/play', container_shop: '/shop',
+  container_bet: '/predict', container_predict: '/predict', container_play: '/play', container_shop: '/shop',
 };
 
 /** A shelf marked "center" goes to the middle of the others. */

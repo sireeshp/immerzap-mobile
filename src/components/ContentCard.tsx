@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import {
   accentForContent,
-  colors,
+  videoColors as colors,
   fmtDuration,
   radius,
   shadows,

@@ -67,3 +67,34 @@ self.addEventListener('message', event => {
     if (name) keptFirst(name, new Request(address, { mode: url.origin === self.location.origin ? 'cors' : 'no-cors' })).catch(() => {});
   }
 });
+
+// Browser alerts. The server sends {title, body, data, kind, icon, tag, image?, opens}; `opens` says where a tap goes.
+self.addEventListener('push', event => {
+  let m = {};
+  try { m = event.data ? event.data.json() : {}; } catch { m = { title: 'Immerzap', body: event.data ? event.data.text() : '' }; }
+  event.waitUntil(self.registration.showNotification(m.title || 'Immerzap', {
+    body: m.body || '',
+    icon: m.icon || '/icon-192.png',
+    badge: '/icon-192.png',
+    image: m.image || undefined,
+    // The same tag replaces the alert already on screen (a new score for the same match).
+    tag: m.tag || undefined,
+    renotify: !!m.tag,
+    data: { opens: m.opens || null },
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const opens = event.notification.data && event.notification.data.opens;
+  event.waitUntil((async () => {
+    const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const mine = tabs.find(c => new URL(c.url).origin === self.location.origin);
+    if (mine) {
+      await mine.focus();
+      if (opens) mine.postMessage({ type: 'open', opens });
+      return;
+    }
+    await self.clients.openWindow(opens ? '/?open=' + encodeURIComponent(JSON.stringify(opens)) : '/account/alerts');
+  })());
+});

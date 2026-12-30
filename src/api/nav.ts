@@ -4,7 +4,7 @@ import type { NavItem } from '@/types/content';
 /** Screens that already have their own address, kept so website links stay the same. */
 const KNOWN: Record<string, string> = {
   container_home: '/', container_live: '/live', container_social: '/social',
-  container_bet: '/bet', container_play: '/play', container_shop: '/shop',
+  container_bet: '/predict', container_predict: '/predict', container_play: '/play', container_shop: '/shop',
 };
 
 /** Where a nav item goes, or undefined for one this app cannot open. */

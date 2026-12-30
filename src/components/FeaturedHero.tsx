@@ -8,7 +8,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   accentForContent,
-  colors,
+  videoColors as colors,
   fmtDuration,
   radius,
   shadows,

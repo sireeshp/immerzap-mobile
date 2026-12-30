@@ -1,15 +1,6 @@
-import { useLayout } from '@/api/client';
-import { useExperience } from '@/play/betMode';
-import { ContainerScreen } from '@/screens/ContainerScreen';
+import { Redirect, type Href } from 'expo-router';
 
-export default function BetTab() {
-  const { data } = useLayout();
-  const exp = useExperience();
-  const item = data?.navigation?.items?.find(i => i.itemId === 'nav_bet');
-  return (
-    <ContainerScreen
-      containerId={item?.containerId ?? 'container_bet'}
-      title={exp.legacy ? item?.label ?? exp.labels.title : exp.labels.title}
-    />
-  );
+/** The old address of the Predict tab; links and bookmarks to /bet land on /predict. */
+export default function OldBet() {
+  return <Redirect href={'/predict' as Href} />;
 }

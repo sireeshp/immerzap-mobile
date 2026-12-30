@@ -1,6 +1,9 @@
 /** The match page's own pieces from the design: the status bar, the delayed banner, "Open in this match", the shop card, the chat button and "Next up". */
 import { MaterialIcons } from '@expo/vector-icons';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Clipboard from 'expo-clipboard';
+import * as WebBrowser from 'expo-web-browser';
+import { apiBase } from '@/api/config';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
@@ -132,6 +135,70 @@ export function MatchShop() {
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+interface PerkCard {
+  contentId: string;
+  info: { title: string; subtitle?: string; imageUrl?: string | null; thumbnailUrl?: string | null; costPoints?: number; unlocked?: boolean; available?: boolean; reason?: string | null; affiliateDisclosure?: string };
+  action?: { route?: string; label?: string };
+}
+interface PerkShelf { title?: string; subtitle?: string; compliance?: { disclosure?: string }; items?: PerkCard[] }
+interface Got { code?: string; link?: string }
+
+/** Partner perks that fit this match, from the Play block. Points have no cash value; links are free, codes cost Points. Nothing is drawn when the server sends none. */
+export function MatchPerks({ matchId }: { matchId: string }) {
+  const client = useQueryClient();
+  const [got, setGot] = useState<Record<string, Got>>({});
+  const q = useQuery({ queryKey: ['feature', 'play', matchId], retry: false, staleTime: 15_000, queryFn: () => api<{ perks?: PerkShelf | null }>(`/sports/matches/${enc(matchId)}/play`) });
+  const unlock = useMutation({
+    mutationFn: (c: PerkCard) => api<Got>(c.action?.route ?? `/partner-perks/${enc(c.contentId)}/unlock`, { body: { idempotencyKey: `${c.contentId}-${Date.now()}` } }),
+    onSuccess: (r, c) => {
+      setGot(g => ({ ...g, [c.contentId]: r }));
+      client.invalidateQueries({ queryKey: ['partner-perks'] });
+      client.invalidateQueries({ queryKey: ['points'] });
+      if (r.link) WebBrowser.openBrowserAsync(r.link.startsWith('/') ? `${apiBase()}${r.link}` : r.link).catch(() => undefined);
+    },
+  });
+  const shelf = q.data?.perks;
+  const items = (shelf?.items ?? []).slice(0, 6);
+  if (!items.length) return null;
+  return (
+    <View style={styles.panel}>
+      <View style={styles.head}>
+        <View style={[styles.dot, { backgroundColor: `${colors.predict}22` }]}><MaterialIcons name="redeem" size={18} color={colors.predict} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>{shelf?.title ?? tr('Partner perks')}</Text>
+          {shelf?.subtitle ? <Text style={styles.itemSub}>{shelf.subtitle}</Text> : null}
+        </View>
+      </View>
+      {items.map(c => {
+        const i = c.info;
+        const cost = i.costPoints ?? 0;
+        const held = got[c.contentId];
+        const label = i.unlocked || held ? tr('Open') : cost > 0 ? `${cost.toLocaleString()} ${tr('pts')}` : tr('Shop');
+        return (
+          <View key={c.contentId}>
+            <Pressable accessibilityRole="button" style={styles.item} disabled={i.available === false || unlock.isPending} onPress={() => unlock.mutate(c)}>
+              {i.thumbnailUrl || i.imageUrl ? <Image source={i.thumbnailUrl ?? i.imageUrl!} style={styles.thumb} contentFit="cover" /> : null}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.itemName} numberOfLines={1}>{i.subtitle ?? i.title}</Text>
+                <Text style={styles.itemSub} numberOfLines={1}>{i.available === false ? (i.reason ?? tr('Not available')) : i.title}</Text>
+              </View>
+              <View style={[styles.btn, i.available === false && { opacity: 0.5 }]}><Text style={styles.btnText}>{label}</Text></View>
+            </Pressable>
+            {held?.code ? (
+              <Pressable accessibilityRole="button" style={[styles.btn, { alignSelf: 'flex-start', marginTop: spacing.xs }]} onPress={() => Clipboard.setStringAsync(held.code!)}>
+                <Text style={styles.btnText}>{`${tr('COPY CODE')} ${held.code}`}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        );
+      })}
+      {unlock.error ? <Text style={styles.itemSub}>{tr('Sign in to unlock a perk, or try again.')}</Text> : null}
+      <Text style={styles.itemSub}>{shelf?.compliance?.disclosure ?? tr('Points unlock a partner promotion. You pay the merchant. No cash value.')}</Text>
+      <Text style={styles.itemSub}>{items.find(c => c.info.affiliateDisclosure)?.info.affiliateDisclosure ?? ''}</Text>
     </View>
   );
 }

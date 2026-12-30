@@ -59,7 +59,7 @@ import { activePath, pathForNavItem, linksThatFit, splitTabs, tabsOf } from '@/a
 
 describe('server tabs', () => {
   it('keeps the known addresses and gives a new container its own', () => {
-    expect(pathForNavItem({ action: 'LoadContainer', containerId: 'container_bet' })).toBe('/bet');
+    expect(pathForNavItem({ action: 'LoadContainer', containerId: 'container_bet' })).toBe('/predict');
     expect(pathForNavItem({ action: 'LoadContainer', containerId: 'container_news' })).toBe('/c/container_news');
     expect(pathForNavItem({ action: 'OpenSearch' })).toBe('/search');
     expect(pathForNavItem({ action: 'Mystery', containerId: 'container_x' })).toBeUndefined();
@@ -70,9 +70,9 @@ describe('server tabs', () => {
     expect(tabs.map(t => t.item.itemId)).toEqual(['b', 'a']);
   });
   it('knows which tab a page is in', () => {
-    const tabs = [{ path: '/' }, { path: '/bet' }, { path: '/c/container_news' }];
+    const tabs = [{ path: '/' }, { path: '/predict' }, { path: '/c/container_news' }];
     expect(activePath(tabs, '/')).toBe('/');
-    expect(activePath(tabs, '/bet')).toBe('/bet');
+    expect(activePath(tabs, '/predict')).toBe('/predict');
     expect(activePath(tabs, '/c/container_news')).toBe('/c/container_news');
     expect(activePath(tabs, '/betting')).toBeUndefined();
   });

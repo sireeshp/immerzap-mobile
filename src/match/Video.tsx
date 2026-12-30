@@ -3,7 +3,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { apiBase } from '@/api/config';
-import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
+import { videoColors as colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import type { MatchExperience } from './api';
 import { tr } from '@/i18n/tr';
 

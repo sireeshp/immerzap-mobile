@@ -141,7 +141,7 @@ it('lets go of the microphone when the time is up or the server refuses', async 
 it('goes where it is asked', async () => {
   await expect(destination('Open the Live tab.')).resolves.toMatchObject({ path: '/live' });
   await expect(destination('show me my games')).resolves.toMatchObject({ path: '/shows/mine' });
-  await expect(destination('bet')).resolves.toMatchObject({ path: '/bet' });
+  await expect(destination('bet')).resolves.toMatchObject({ path: '/predict' });
   await expect(destination('search for cricket highlights')).resolves.toMatchObject({ path: '/search?q=cricket%20highlights' });
   await expect(destination('play darts')).resolves.toMatchObject({ path: '/shows/darts' });
   await expect(destination('open European Roulette')).resolves.toMatchObject({ path: '/casino/roulette' });

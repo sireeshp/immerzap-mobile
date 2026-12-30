@@ -94,7 +94,7 @@ export default function CreatePrediction() {
           {match.isLoading || templates.isLoading ? <Loading /> : null}
           <Problem error={match.error ?? templates.error} />
           {!matchId ? (
-            <Box><Text style={styles.h}>{tr('Pick a match first')}</Text><Muted>{tr('Predictions are made about a match. Open one, then choose Create a challenge.')}</Muted><Button label={tr('CHOOSE A MATCH')} onPress={() => go('/bet')} /></Box>
+            <Box><Text style={styles.h}>{tr('Pick a match first')}</Text><Muted>{tr('Predictions are made about a match. Open one, then choose Create a challenge.')}</Muted><Button label={tr('CHOOSE A MATCH')} onPress={() => go('/predict')} /></Box>
           ) : made ? (
             <Box hot>
               <Text style={{ color: colors.text, fontSize: sizes.l, fontWeight: '800' }}>{made.moderationStatus === 'pending' ? 'Sent for review' : 'Your prediction is live'}</Text>

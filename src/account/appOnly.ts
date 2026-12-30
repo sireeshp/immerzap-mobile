@@ -13,14 +13,16 @@ export interface AppOnlyEntry {
 }
 
 export const APP_ONLY: AppOnlyEntry[] = [
-  { icon: 'casino', title: 'Predict', path: '/bet', top: true },
+  { icon: 'casino', title: 'Predict', path: '/predict', top: true },
   { icon: 'sports-esports', title: 'Play', path: '/play', top: true },
+  { icon: 'query-stats', title: 'League of Legends history', detail: 'Pro games, players and teams since 2014', path: '/esports/lol', top: true },
   { icon: 'receipt-long', title: 'My picks', path: '/betting/bets', signedIn: true, top: true },
   { icon: 'redeem', title: 'Spend points', detail: 'Perks you can get with your points', path: '/perks', signedIn: true, top: true },
   { icon: 'notifications', title: 'Notifications', path: '/account/alerts', signedIn: true, top: true },
   { icon: 'person-add', title: 'Invite friends', detail: 'Earn points when they join', path: '/invite', signedIn: true, top: true },
   { icon: 'groups', title: 'Watch-along rooms', detail: 'Join a creator by code', path: '/fanroom/join', signedIn: true },
   { icon: 'face', title: 'Profile picture', path: '/account/avatar', signedIn: true },
+  { icon: 'brightness-6', title: 'Appearance', detail: 'Dark, Light or follow your device', path: '/account/appearance' },
   { icon: 'translate', title: 'Language', detail: 'Choose the language of the app', path: '/account/language' },
   { icon: 'lock', title: 'Sign-in security', detail: 'Second step and recovery codes', path: '/account/security', signedIn: true },
   { icon: 'alternate-email', title: 'Email and phone', path: '/account/details', signedIn: true },

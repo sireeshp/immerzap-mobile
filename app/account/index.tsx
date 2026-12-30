@@ -58,7 +58,7 @@ const MAIN_MENU_SECTIONS = new Set(['Quick access', 'Explore', 'Play', 'Watch & 
 const ACCOUNT_LABEL = /wallet|token|earnings|orders/i;
 const NOT_ACCOUNT_PATHS = new Set(['/bet', '/play', '/betting/bets', '/predict/leaderboard', '/predict/challenges', '/capsules', '/market-picks', '/predict/community', '/predict/achievements', '/casino/history', '/casino/live', '/betting', '/fanroom/join']);
 const GROUPS: [string, string[]][] = [
-  ['Profile and sign-in', ['/account/avatar', '/account/details', '/account/security', '/people/security', '/account/connected', '/account/devices', '/account/link', '/account/language', '/welcome?step=preferences']],
+  ['Profile and sign-in', ['/account/avatar', '/account/details', '/account/security', '/people/security', '/account/connected', '/account/devices', '/account/link', '/account/appearance', '/account/language', '/welcome?step=preferences']],
   ['Wallet and plans', ['/betting/wallet', '/points', '/account/plans', '/account/billing', '/account/usage', '/account/codes', '/perks', '/shop/coupons', '/passes']],
   ['Activity', ['/account/alerts', '/invite', '/badges', '/wardrobe', '/stadium']],
   ['Privacy and safety', ['/account/privacy', '/wellbeing', '/betting/responsible', '/betting/eligibility', '/casino/fair', '/account/address', '/account/location']],
@@ -120,7 +120,7 @@ function AppOnlyEntries() {
     .filter(e => e.path !== '/betting/wallet' || (!exp.legacy && exp.mode !== 'off'))
         .map(e => (e.path === '/wellbeing' && !(exp.mode === 'bet' && exp.money && !exp.legacy) ? { ...e, title: 'Parental controls', detail: 'Limits protected by a PIN' } : e))
     .map(e => (e.path === '/betting/bets' && e.title === 'My picks' ? { ...e, title: exp.labels.history } : e.path === '/betting' ? { ...e, title: exp.mode === 'bet' ? 'Picks slip' : 'Points balance' } : e));
-  const mine = shown.filter(e => !NOT_ACCOUNT_PATHS.has(e.path) && !['/bet', '/play'].includes(e.path));
+  const mine = shown.filter(e => !NOT_ACCOUNT_PATHS.has(e.path) && !['/bet', '/predict', '/play'].includes(e.path));
   if (!mine.length) return null;
   const seenPaths = new Set<string>();
   const groups = [...GROUPS.map(([title, paths]) => ({ title, items: mine.filter(e => paths.includes(e.path)) })), { title: 'More', items: mine.filter(e => !GROUPS.some(([, ps]) => ps.includes(e.path))) }]

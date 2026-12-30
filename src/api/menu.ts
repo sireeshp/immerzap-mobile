@@ -19,7 +19,7 @@ export interface MenuSection { sectionId: string; title: string; items: MenuItem
 /** The app's own screen for a server screen. */
 export const SCREEN_ROUTES: Record<string, string> = {
   screen_profile: '/people/me', screen_subscriptions: '/billing', screen_login: '/sign-in',
-  screen_explore: '/explore', screen_capsules: '/capsules', container_predict: '/bet', container_shop: '/shop',
+  screen_explore: '/explore', screen_capsules: '/capsules', container_predict: '/predict', container_shop: '/shop',
   screen_creator_earnings: '/creator/earnings', screen_game_shows: '/shows', screen_game_builder: '/games/create', screen_match_host: '/host', screen_cowatch: '/watch',
   screen_favorites: '/people/history', screen_history: '/people/history', screen_collectables: '/collectables',
   screen_friends: '/social/friends', screen_circles: '/social/communities', screen_people: '/social/feed',
@@ -29,7 +29,7 @@ export const SCREEN_ROUTES: Record<string, string> = {
   screen_winnings: '/account/earnings', screen_notifications: '/account/alerts', screen_casino: '/casino',
   screen_fantasy: '/fantasy', screen_talent: '/talent', screen_channels: '/tv', screen_ai_studio: '/studio',
   screen_arena: '/arena', screen_player_search: '/insights/player', screen_devices: '/account/devices',
-  screen_kyc: '/account/verify', screen_survivor: '/survivor', screen_partner_perks: '/perks', screen_bundle_redeem: '/account/codes', screen_xi_planner: '/fantasy/xi', screen_hit_or_miss: '/hitormiss', screen_voice: '/voice', screen_handoff: '/account/handoff', screen_perks: '/perks', screen_rivalry: '/predict/rivalry', screen_momentum: '/momentum', screen_squad_battle: '/squad/open',
+  screen_kyc: '/account/verify', screen_survivor: '/survivor', screen_partner_perks: '/perks', screen_bundle_redeem: '/account/codes', screen_xi_planner: '/fantasy/xi', screen_hit_or_miss: '/hitormiss', screen_voice: '/voice', screen_handoff: '/account/handoff', screen_perks: '/perks', screen_lol_history: '/esports/lol', screen_esports_lol: '/esports/lol', screen_rivalry: '/predict/rivalry', screen_momentum: '/momentum', screen_squad_battle: '/squad/open',
 };
 
 /** Where a server screen opens: the app's own screen, or the generic one. */

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View, Text, type GestureResponderEvent } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
 import { ContextPanelView } from '@/components/ContextPanelView';
-import { colors, radius, sizes, spacing } from '@/theme/tokens';
+import { videoColors as colors, radius, sizes, spacing } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
 
 export interface Marker { x: number; y: number; label?: string; side: 'home' | 'away' | 'ball' }
