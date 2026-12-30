@@ -69,13 +69,13 @@ export function TopNav() {
         </Link>
         {wide ? <View style={styles.links} role="navigation">{links}</View> : <View style={{ flex: 1 }} />}
         <HeaderActions wide={wide} menu={wide} overflow={more.map(m => ({ label: m.label, path: m.path, section: m.section, icon: m.icon }))} />
-        {wide ? null : (
+        {wide || isWeb ? null : (
           <Pressable accessibilityRole="button" accessibilityLabel={tr('Menu')} accessibilityState={{ expanded: open }} onPress={() => setOpen(o => !o)}>
             <MaterialIcons name={open ? 'close' : 'menu'} size={28} color={colors.text} />
           </Pressable>
         )}
       </View>
-      {!wide && open ? <View style={styles.drop} role="navigation">{all}{account.map(l => <Item key={l.path} path={l.path} label={l.label} on={path === l.path} />)}</View> : null}
+      {!wide && !isWeb && open ? <View style={styles.drop} role="navigation">{all}{account.map(l => <Item key={l.path} path={l.path} label={l.label} on={path === l.path} />)}</View> : null}
     </View>
   );
 }

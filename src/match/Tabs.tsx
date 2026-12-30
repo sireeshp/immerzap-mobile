@@ -53,9 +53,9 @@ const styles = StyleSheet.create({
   bar: { gap: spacing.s, paddingVertical: 2 },
   tab: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: spacing.l, paddingVertical: 9 },
   // The four or five main tabs: plain words with an underline, each on one line, scrolling sideways when the screen is narrow.
-  mainBar: { flexGrow: 1, gap: spacing.m, justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: colors.border },
-  main: { flexShrink: 0, borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent', paddingHorizontal: 2, paddingVertical: spacing.s, borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  mainOn: { borderBottomColor: colors.brand },
+  mainBar: { flexGrow: 1, gap: spacing.s },
+  main: { flex: 1, minWidth: 92, alignItems: 'center', backgroundColor: 'transparent', paddingVertical: 12, borderColor: colors.borderHi },
+  mainOn: { borderColor: colors.brand, backgroundColor: `${colors.brand}22` },
   on: { borderColor: colors.brand, backgroundColor: `${colors.brand}22` },
   text: { color: colors.textMuted, fontSize: sizes.s, fontWeight: '700' },
   textOn: { color: colors.text },

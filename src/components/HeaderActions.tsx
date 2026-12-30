@@ -153,6 +153,8 @@ export function HeaderActions({ wide = false, menu = true, overflow }: { wide?: 
   const { width: screenWidth } = useWindowDimensions();
   const openMenu = () => {
     // Where the button ends, so the menu drops down right under it.
+    // The website's Explore button opens the Explore page, which lists everything and holds the account.
+    if (wide) { go('/explore'); return; }
     if (wide && button.current?.measureInWindow) button.current.measureInWindow((x, _y, w) => { setRight(Math.max(0, screenWidth - (x + w) - 16)); setOpen(true); });
     else setOpen(true);
   };

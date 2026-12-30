@@ -117,6 +117,7 @@ export function WinProbability({ data }: { data: MatchExperience }) {
           </View>
         ))}
       </View>
+      {data.match.viewers ? <Text style={styles.winText}><Text style={styles.winPct}>{data.match.viewers.toLocaleString()}</Text> {tr('watching')}</Text> : null}
     </View>
   );
 }

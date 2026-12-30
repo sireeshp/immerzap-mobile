@@ -41,6 +41,11 @@ export function openItem(item: ContentItem, { play }: { play?: boolean } = {}): 
     const id = item.action?.route?.match(/\/fanrooms?\/([^/?]+)/)?.[1] ?? item.contentId;
     if (id) { router.push(`/fanroom/${encodeURIComponent(id)}` as Href); return; }
   }
+  // A partner perk is not a video: it has its own page with the cost, terms and the unlock button.
+  if (type === 'partner.perk' && item.contentId) {
+    router.push(`/partner/${encodeURIComponent(item.contentId)}` as Href);
+    return;
+  }
   // A match to bet on or predict opens its match centre.
   if (type === 'betting.event' && item.info?.betting?.matchId) {
     router.push(`/match/${encodeURIComponent(item.info.betting.matchId)}` as Href);

@@ -443,6 +443,9 @@ export interface ContainerModule {
   /** "center": the shelf to keep in the middle. */
   position?: string;
   total?: number;
+  /** A season-league rail: which competition it is and whether the viewer follows it. */
+  competitionId?: string;
+  followed?: boolean;
   /** "View all": opens the full list behind a short row. */
   viewAll?: { label?: string; type?: string; route?: string; count?: number };
 }

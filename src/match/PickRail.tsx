@@ -135,7 +135,7 @@ function Grouped({ markets, data }: { markets: Market[]; data: MatchExperience }
 }
 
 /** `between` sits under the main pick and above the other markets, so a long market list does not push it off screen. */
-export function PickRail({ data, between, flash: flashAllowed = true }: { data: MatchExperience; between?: React.ReactNode; flash?: boolean }) {
+export function PickRail({ data, between, flash: flashAllowed = true, mode }: { data: MatchExperience; between?: React.ReactNode; flash?: boolean; mode?: 'open' | 'all' | 'picked' }) {
   const [main, ...rest] = data.markets;
   // Markets the server marks as fast-changing (every ball or over) sit together under their own heading.
   // A market with a single answer is not a choice (the server has dropped the other side), so it is not offered.
@@ -163,14 +163,15 @@ export function PickRail({ data, between, flash: flashAllowed = true }: { data: 
   const pickedMarkets = all.filter(picked);
   // The Picked tab lists every pick on this match, including ones whose market has since moved on or been decided.
   const total = Math.max(history.length, pickedMarkets.length);
-  const tab = total || slip ? view : 'open';
+  // `mode` is the page's own pills (Open now / All markets / My picks); without it the rail has its own two-way switch.
+  const tab = mode ? (mode === 'picked' ? 'picked' : 'open') : total || slip ? view : 'open';
   const open = tab === 'open';
   // Live (flash) markets come first; the main market and the rest follow, and anything already picked moves to its own tab.
   const flashOpen = flash.filter(m => !picked(m));
   const mainOpen = !picked(main) && playable(main);
   const othersOpen = others.filter(m => !picked(m));
   // The next few questions are drawn in full under the main one (winner, then next map, total maps, correct score); only the rest sit behind "More markets".
-  const INLINE = 3;
+  const INLINE = mode === 'all' ? 999 : 3;
   const inline = othersOpen.slice(0, INLINE);
   const rest2 = othersOpen.slice(INLINE);
   const flashName = predict ? 'Flash Predict' : 'Flash bets';
@@ -183,7 +184,7 @@ export function PickRail({ data, between, flash: flashAllowed = true }: { data: 
           <Text style={styles.createText}>{shield ? 'Shield on for your next pick' : `Use a shield on your next pick (${summary.shields} left)`}</Text>
         </Pressable>
       ) : null}
-      {total || slip ? (
+      {!mode && (total || slip) ? (
         <View style={styles.switch}>
           {([['open', predict ? 'To predict' : 'To bet on'], ['picked', `Picked (${total})`]] as const).map(([id, label]) => (
             <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} style={[styles.switchItem, tab === id && { backgroundColor: `${colors.predict}33`, borderColor: colors.predict }]} onPress={() => setView(id)}>

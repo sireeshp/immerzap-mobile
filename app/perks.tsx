@@ -5,6 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { api } from '@/api/http';
+import { apiBase } from '@/api/config';
 import { Button, Card, Empty, go, Heading, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
 import { colors, sizes, spacing } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
@@ -31,7 +32,7 @@ function Got({ u }: { u: Unlocked }) {
   return (
     <Card title={`${u.brand} · ${u.title}`} detail={u.discountText}>
       {u.code ? <CopyCode code={u.code} /> : null}
-      {u.link ? <Button label={tr('OPEN OFFER')} onPress={() => { WebBrowser.openBrowserAsync(u.link!).catch(() => undefined); }} /> : null}
+      {u.link ? <Button label={tr('OPEN OFFER')} onPress={() => { WebBrowser.openBrowserAsync(u.link!.startsWith('/') ? `${apiBase()}${u.link}` : u.link!).catch(() => undefined); }} /> : null}
       {u.terms ? <Muted>{u.terms}</Muted> : null}
     </Card>
   );

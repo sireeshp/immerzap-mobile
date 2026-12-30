@@ -53,39 +53,30 @@ export function SkeletonBlock({
   );
 }
 
-export function ModuleRowSkeleton() {
+/** A section heading bar and a row of cards that runs off the edge, as Home draws them. */
+export function ModuleRowSkeleton({ card = { width: 300, height: 200 }, count = 4 }: { card?: { width: number; height: number }; count?: number }) {
+  const { gutter } = useRoomy();
   return (
     <View style={styles.skelSection}>
-      <SkeletonBlock
-        width={140}
-        height={20}
-        style={{ marginBottom: spacing.m }}
-      />
-      <View style={styles.skelRow}>
-        {[0, 1, 2].map(i => (
-          <SkeletonBlock
-            key={i}
-            width={180}
-            height={140}
-            style={{ marginRight: spacing.m }}
-          />
+      <SkeletonBlock width={140} height={20} style={{ marginBottom: spacing.m, marginHorizontal: gutter }} />
+      <View style={[styles.skelRow, { paddingHorizontal: gutter, overflow: 'hidden' }]}>
+        {Array.from({ length: count }, (_, i) => (
+          <SkeletonBlock key={i} width={card.width} height={card.height} style={{ marginRight: spacing.m, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border }} />
         ))}
       </View>
     </View>
   );
 }
 
+/** Home while it loads: the same rows of cards, in the same sizes, so nothing jumps when the data arrives. */
 export function ContainerSkeleton() {
-  const { gutter } = useRoomy();
   return (
-    <View style={{ paddingTop: spacing.l, paddingHorizontal: gutter, width: '100%', maxWidth: 1400, alignSelf: 'center' }}>
-      <SkeletonBlock
-        width="100%"
-        height={380}
-        style={{ marginBottom: spacing.l }}
-      />
-      <ModuleRowSkeleton />
-      <ModuleRowSkeleton />
+    <View style={{ paddingTop: spacing.l, width: '100%', maxWidth: 1400, alignSelf: 'center' }}>
+      <ModuleRowSkeleton card={{ width: 340, height: 480 }} count={3} />
+      <ModuleRowSkeleton card={{ width: 300, height: 230 }} count={3} />
+      <ModuleRowSkeleton card={{ width: 300, height: 170 }} count={3} />
+      <ModuleRowSkeleton card={{ width: 260, height: 210 }} count={4} />
+      <ModuleRowSkeleton card={{ width: 300, height: 230 }} count={3} />
     </View>
   );
 }

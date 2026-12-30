@@ -10,7 +10,7 @@ import { FeatureUpgrade } from '@/components/UpgradeCard';
 import { MatchSheetHost, showInSheet } from '@/match/MatchSheet';
 import { MatchTop10 } from '@/match/Top10';
 import { MatchActions } from '@/match/Actions';
-import { MatchMerch } from '@/match/Merch';
+import { ChatButton, DelayBanner, MatchShop, MatchToolbar, NextUp, OpenSummary } from '@/match/Header';
 import { useGate, featureForPath } from '@/api/gate';
 import { TeamsTab } from '@/match/Esports';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
@@ -75,7 +75,6 @@ function panels(data: MatchExperience, exp: Experience, tv: { wait: number; set:
   const watch: ReactNode[] = [];
   const read: ReactNode[] = [];
   const side: ReactNode[] = [];
-  if (has('overview', 'liveVideo') && data.video?.available) watch.push(<VideoPanel key="video" data={data} />);
   const over = isOver(data.match.status);
   // A finished match opens on who won; the live feed label and the crease have nothing left to say.
   if (over) watch.push(<FinishedHero key="hero" data={data} />);
@@ -84,10 +83,13 @@ function panels(data: MatchExperience, exp: Experience, tv: { wait: number; set:
   // An esports match with a broadcast leads with the player; everywhere else the streams sit under the score.
   const esports = data.experience.layout?.family === 'esports' || data.match.sport === 'generic';
   if (esports) watch.unshift(<MatchStreams key="streams" data={data} first />); else watch.push(<MatchStreams key="streams" data={data} />);
+  // Who is winning sits right under the score, before the video (the design's order).
+  const winProb = (data.markets[0]?.selections ?? []).filter(x => x.probability != null).length >= 2;
+  if (winProb && !over) watch.push(<WinProbability key="win" data={data} />);
   if (matchupOn && !over && (has('players', 'playerStatistics') || on.has('overview'))) watch.push(<AtTheCrease key="crease" data={data} />);
+  if (has('overview', 'liveVideo') && data.video?.available) watch.push(<VideoPanel key="video" data={data} />);
   // Everything below the live score sits behind four tabs; the Stats tab has its own pills, and a pill with nothing to show is left out.
   const isWicket = (c: { chartId: string }) => /wicket/i.test(c.chartId);
-  const winProb = (data.markets[0]?.selections ?? []).filter(x => x.probability != null).length >= 2;
   const maps = (data.esports ?? data.experience.esports)?.games?.length ? [<MapsTab key="maps" data={data} />] : [];
   // What each server tab id draws, and which pill it joins.
   const draw: Record<string, { pill: string; nodes: () => ReactNode[] }> = {
@@ -95,7 +97,7 @@ function panels(data: MatchExperience, exp: Experience, tv: { wait: number; set:
     maps: { pill: 'live', nodes: () => maps },
     teams: { pill: 'teams', nodes: () => [<TeamsTab key="teams" matchId={data.matchId} />] },
     analysis: { pill: 'analysis', nodes: () => [
-      ...(winProb ? [<WinProbability key="win" data={data} />] : []),
+      ...(winProb && over ? [<WinProbability key="win" data={data} />] : []),
       ...(data.resources.analysis ? [<PhaseAnalysis key="analysis" data={data} />] : []),
       <AnalysisDepth key="depth" matchId={data.matchId} on />,
     ] },
@@ -121,9 +123,21 @@ function panels(data: MatchExperience, exp: Experience, tv: { wait: number; set:
     else pills.set(d.pill, { id: d.pill, label: names[d.pill]!, nodes: [...nodes] });
   }
   const tabs: MatchTab[] = [];
-  if (over) tabs.push({ id: 'result', label: 'Match report', nodes: [<ResultTab key="result" data={data} />] });
   tabs.push(...['live', 'scorecard', 'analysis', 'series', 'players', 'teams'].flatMap(k => (pills.has(k) ? [pills.get(k)!] : [])));
+  // Tactics and the AI coach open as dialogs over the match.
+  if (has('ai', 'aiChat') || cricket) tabs.push({ id: 'coach', label: 'AI Coach', nodes: [<LaunchCard key="coach" title="AI Coach" text="Three things to try, from how this match is going." button="Open" path={`/coach/${encodeURIComponent(data.matchId)}`} />, <LaunchCard key="tactics" title="Tactics" text="Field settings, plans and what each side is trying." button="Open" path={`/tactics/${encodeURIComponent(data.matchId)}`} />] });
   return { watch, read, side, tabs, history: has('activity'), aiOn: has('ai', 'aiChat'), timelineOn: has('timeline'), flashOn: (layout ? layout.flash?.enabled !== false : true) && data.openSelectionCount !== 0 };
+}
+
+/** A card with one button that opens a dialog over the match. */
+function LaunchCard({ title, text, button, path }: { title: string; text: string; button: string; path: string }) {
+  return (
+    <View style={styles.maps}>
+      <Text style={styles.mapsTitle}>{tr(title)}</Text>
+      <Text style={styles.mapState}>{tr(text)}</Text>
+      <Pressable accessibilityRole="button" style={styles.launch} onPress={() => { if (!showInSheet(path)) router.push(path as Href); }}><Text style={styles.launchText}>{tr(button)}</Text></Pressable>
+    </View>
+  );
 }
 
 /** Esports: the maps of the series, in order, with who took each. */
@@ -196,11 +210,9 @@ export default function MatchScreen() {
   const over = !!d && isOver(d.match.status);
   const title = d ? d.match.teams.map(t => t.name).join(' v ') : '';
   const head = d ? (
-    <View style={{ gap: 6 }}>
-      {d.match.status === 'live' ? <View style={styles.liveBadge} accessibilityLabel={tr('Live now')}><View style={styles.liveDot} /><Text style={styles.liveBadgeText}>{tr('LIVE')}</Text></View> : null}
-      {phaseLabel(d) ? <Text style={styles.phase}>{phaseLabel(d)}</Text> : null}
-      <Text style={styles.venue}>{[d.match.competition, d.match.venue?.name, d.match.conditions?.weather && `${d.match.conditions.temperatureC != null ? `${d.match.conditions.temperatureC}°C, ` : ''}${d.match.conditions.weather.toLowerCase()}`, d.match.conditions?.pitch].filter(Boolean).join(' · ')}</Text>
-      {exp.disclosure ? <Muted>{exp.disclosure.text}</Muted> : null}
+    <View style={{ gap: spacing.s }}>
+      <MatchToolbar data={d} phase={phaseLabel(d)}>{exp.disclosure ? <Muted>{exp.disclosure.text}</Muted> : null}</MatchToolbar>
+      <DelayBanner data={d} />
     </View>
   ) : null;
 
@@ -208,19 +220,28 @@ export default function MatchScreen() {
   // The server puts a Play tab first on every match layout; it is drawn only when the layout lists it.
   const tabs: MatchTab[] = d && p ? [
     { id: 'predict', label: exp.labels?.tab ?? 'Predict', nodes: [
-      over ? <MatchWrapup key="wrap" data={d} />
-        : blocked ? <View key="blocked" style={styles.restricted}><Text style={styles.restrictedText}>{exp.restriction?.message ?? exp.message ?? 'Not available where you are.'}</Text></View>
-        : <View key="pick" style={styles.col}><MatchStanding matchId={d.matchId} /><PickRail data={d} flash={p.flashOn} /></View>,
-      <LiveMoments key="moments" matchId={d.matchId} status={d.match.status} over={over} />,
-      <AnalystPicks key="analysts" matchId={d.matchId} on={!blocked && !over} />,
-      <CrowdBar key="crowd" matchId={d.matchId} on={!blocked && !over} />,
-      <MatchAd key="ad-picks" data={d} slot="below_picks" />,
-      <MatchTop10 key="top10" matchId={d.matchId} />,
-      <MatchCommunity key="community" data={d} />,
-      <MatchMomentum key="momentum" matchId={d.matchId} live={d.match.status === 'live' && !blocked && ['cricket', 'football'].includes(d.match.sport)} />,
-      <MatchScenarios key="scen" matchId={d.matchId} on={!blocked} cricket={d.experience.layout ? d.experience.layout.family === 'cricket' : d.match.sport === 'cricket'} status={d.match.status} />,
-      <ParallelCard key="par" matchId={d.matchId} on={!blocked && !over} />,
-      <MarketView key="market" matchId={d.matchId} home={d.match.teams[0]?.name ?? 'Home'} away={d.match.teams[1]?.name ?? 'Away'} on={!blocked} />,
+      <MatchTabs key="predict-pills" tabs={[
+        { id: 'open', label: 'Open now', nodes: [
+          over ? null : <OpenSummary key="summary" data={d} />,
+          over ? null
+            : blocked ? <View key="blocked" style={styles.restricted}><Text style={styles.restrictedText}>{exp.restriction?.message ?? exp.message ?? 'Not available where you are.'}</Text></View>
+            : <View key="pick" style={styles.col}><MatchStanding matchId={d.matchId} /><PickRail data={d} flash={p.flashOn} mode="open" /></View>,
+          <LiveMoments key="moments" matchId={d.matchId} status={d.match.status} over={over} />,
+          <MatchAd key="ad-picks" data={d} slot="below_picks" />,
+        ].filter(Boolean) as ReactNode[] },
+        ...(!over && !blocked ? [{ id: 'all', label: 'All markets', nodes: [<PickRail key="all" data={d} flash={p.flashOn} mode="all" />] }] : []),
+        { id: 'insights', label: 'Insights', nodes: [
+          <AnalystPicks key="analysts" matchId={d.matchId} on={!blocked && !over} />,
+          <CrowdBar key="crowd" matchId={d.matchId} on={!blocked && !over} />,
+          <MatchTop10 key="top10" matchId={d.matchId} />,
+          <MatchCommunity key="community" data={d} />,
+          <MatchMomentum key="momentum" matchId={d.matchId} live={d.match.status === 'live' && !blocked && ['cricket', 'football'].includes(d.match.sport)} />,
+          <MatchScenarios key="scen" matchId={d.matchId} on={!blocked} cricket={d.experience.layout ? d.experience.layout.family === 'cricket' : d.match.sport === 'cricket'} status={d.match.status} />,
+          <ParallelCard key="par" matchId={d.matchId} on={!blocked && !over} />,
+          <MarketView key="market" matchId={d.matchId} home={d.match.teams[0]?.name ?? 'Home'} away={d.match.teams[1]?.name ?? 'Away'} on={!blocked} />,
+        ] },
+        { id: 'mine', label: 'My picks', nodes: [<PickRail key="mine" data={d} flash={false} mode="picked" />] },
+      ]} />,
     ] },
     { id: 'commentary', label: 'Commentary', nodes: [
       // Fan chat and the match story are two tabs, so neither is a long scroll below the other.
@@ -234,14 +255,14 @@ export default function MatchScreen() {
       <MatchFriends key="friends" data={d} />,
       <Together key="more" matchId={d.matchId} over={over} live={d.match.status === 'live'} cricket={d.experience.layout ? d.experience.layout.family === 'cricket' : d.match.sport === 'cricket'} part="more" />,
     ] },
-    { id: 'intel', label: 'Stats', alias: ['ai', 'analysis', 'stats', 'players', 'overs', 'result'], nodes: [
+    { id: 'intel', label: 'Stats', alias: ['ai', 'analysis', 'stats', 'players', 'overs'], nodes: [
       p.tabs.length ? <MatchTabs key="pills" tabs={p.tabs} /> : null,
       // Ask AI sits at the foot of the tab, where the thumb is.
     ].filter(Boolean) as ReactNode[] },
-    ...(merchOn ? [{ id: 'merch', label: 'Merch', nodes: [<MatchMerch key="merch" />] }] : []),
+    ...(over ? [{ id: 'result', label: 'Result', alias: ['result'], nodes: [<MatchWrapup key="wrap2" data={d} />, <ResultTab key="report" data={d} />, <NextUp key="next" data={d} />] }] : []),
   ] : [];
   // Predict first, then Together, then Stats & AI, then the rest in the order they were built.
-  const ORDER = ['predict', 'together', 'intel'];
+  const ORDER = over ? ['result', 'predict', 'together', 'intel'] : ['predict', 'together', 'intel'];
   tabs.sort((x, y) => (ORDER.indexOf(x.id) + 1 || 99) - (ORDER.indexOf(y.id) + 1 || 99));
 
   return (
@@ -255,15 +276,19 @@ export default function MatchScreen() {
         {match.error && !unknown ? <Problem error={match.error} /> : null}
         {d && p && !over ? <View style={{ marginBottom: spacing.m, gap: spacing.s }}><FeatureUpgrade feature="video_call" /><LiveActions matchId={d.matchId} sport={d.match.sport} />
           <OfferSlot surface="match" sport={d.match.sport} matchId={d.matchId} phase={d.match.lifecycle === 'innings_break' ? 'break' : d.match.status === 'live' ? 'live' : 'pre'} /></View> : null}
-        {d && p ? <View style={{ marginBottom: spacing.m }}><MatchActions matchId={d.matchId} predictLabel={exp.labels?.tab ?? 'Predict'} hasPlay={!!d.experience.layout?.tabs.some(t => t.id === 'play')} hasChat={!!d.experience.layout?.tabs.some(t => t.id === 'wall')} over={isOver(d.match.status)} inPlay={isInPlay(d.match.status)} /></View> : null}
+        {d && p && cols === 1 ? <View style={{ marginBottom: spacing.m }}><MatchActions matchId={d.matchId} predictLabel={exp.labels?.tab ?? 'Predict'} hasPlay={!!d.experience.layout?.tabs.some(t => t.id === 'play')} hasChat={!!d.experience.layout?.tabs.some(t => t.id === 'wall')} over={isOver(d.match.status)} inPlay={isInPlay(d.match.status)} /></View> : null}
         {d && p ? (
           cols === 2 ? (
             <View style={styles.cols}>
-              <View style={[styles.col, { flex: 1 }]}>{head}{p.watch}</View>
-              <View style={[styles.col, { flex: 1.2 }]}><MatchTabs tabs={tabs} bar="main" /></View>
+              <View style={[styles.col, { flex: 1 }]}>
+                {head}{p.watch}
+                <MatchActions matchId={d.matchId} predictLabel={exp.labels?.tab ?? 'Predict'} hasPlay={!!d.experience.layout?.tabs.some(t => t.id === 'play')} hasChat={!!d.experience.layout?.tabs.some(t => t.id === 'wall')} over={isOver(d.match.status)} inPlay={isInPlay(d.match.status)} />
+                {merchOn ? <MatchShop /> : null}
+              </View>
+              <View style={[styles.col, { flex: 1.2 }]}><MatchTabs tabs={tabs} bar="main" /><ChatButton matchId={d.matchId} /></View>
             </View>
           ) : (
-            <View style={styles.col}>{head}{p.watch}<MatchTabs tabs={tabs} bar="main" /></View>
+            <View style={styles.col}>{head}{p.watch}<MatchTabs tabs={tabs} bar="main" /><ChatButton matchId={d.matchId} />{merchOn ? <MatchShop /> : null}</View>
           )
         ) : null}
       </ScrollView>
@@ -298,5 +323,7 @@ const styles = StyleSheet.create({
   mapRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.m },
   mapName: { color: colors.text, fontSize: sizes.m, fontWeight: '700' },
   mapState: { color: colors.textMuted, fontSize: sizes.m, flexShrink: 1, textAlign: 'right' },
+  launch: { minHeight: 44, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderHi, alignItems: 'center', justifyContent: 'center' },
+  launchText: { color: colors.text, fontSize: sizes.m, fontWeight: '800' },
   restrictedText: { color: colors.text, fontSize: sizes.m },
 });

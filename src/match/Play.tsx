@@ -233,7 +233,7 @@ export function MyPlay({ mine }: { mine?: PlayData['mine'] }) {
 }
 
 /** The "My play" dashboard at the top of the Play container: counts, a pick-record ring and the picks still waiting on a result. */
-type Sec = { count?: number; items?: Record<string, any>[]; open?: number; won?: number; lost?: number };
+type Sec = { summary?: string; count?: number; items?: Record<string, any>[]; open?: number; won?: number; lost?: number };
 const TILES: { key: string; label: string; sub: string; icon: keyof typeof MaterialIcons.glyphMap; color: string }[] = [
   { key: 'picks', label: 'Picks', sub: 'open', icon: 'ads-click', color: colors.predict },
   { key: 'fantasy', label: 'Fantasy', sub: 'teams in play', icon: 'emoji-events', color: colors.fantasy },
@@ -245,6 +245,8 @@ const pill = (status: string) => {
   const t = status.toLowerCase();
   return t === 'live' ? { bg: colors.live, fg: colors.text, border: colors.live } : t === 'locked' ? { bg: `${colors.warning}22`, fg: colors.warning, border: colors.warning } : { bg: 'transparent', fg: colors.textMuted, border: colors.borderHi };
 };
+
+const when = (iso: string) => { const d = new Date(iso); if (isNaN(d.getTime())) return 'open'; const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); return d.toDateString() === new Date().toDateString() ? `Today ${t}` : `${d.toLocaleDateString([], { weekday: 'short' })} ${t}`; };
 
 function Ring({ won, lost, open }: { won: number; lost: number; open: number }) {
   const size = 176, stroke = 20, r = (size - stroke) / 2, c = 2 * Math.PI * r;
@@ -280,7 +282,7 @@ export function MyPlayShelf() {
   const picks = d.picks ?? {};
   const won = picks.won ?? 0, lost = picks.lost ?? 0;
   const open = picks.open ?? Math.max(0, n('picks') - won - lost);
-  const items = (picks.items ?? []).filter(i => !['won', 'lost', 'correct', 'missed'].includes(String(i.result ?? i.status).toLowerCase()));
+  const items = (picks.items ?? []).filter(i => ['open', 'live', 'locked'].includes(String(i.status ?? 'open').toLowerCase()));
   const wide = columns >= 2;
   return (
     <View style={{ gap: spacing.m }} testID="my-play">
@@ -297,7 +299,7 @@ export function MyPlayShelf() {
             </View>
             <View>
               <Text style={styles.t}>{tr(t.label)}</Text>
-              <Text style={styles.small}>{t.key === 'picks' ? `${open} ${tr(t.sub)}` : tr(t.sub)}</Text>
+              <Text style={styles.small} numberOfLines={2}>{d[t.key]?.summary || (t.key === 'picks' ? `${open} ${tr(t.sub)}` : tr(t.sub))}</Text>
             </View>
           </Pressable>
         ))}
@@ -325,7 +327,8 @@ export function MyPlayShelf() {
             {items.length ? <Pressable accessibilityRole="button" onPress={() => go('/screen/screen_my_play')}><Text style={[styles.t, { color: colors.brandHi }]}>{tr('All picks')}</Text></Pressable> : null}
           </View>
           {items.length ? items.slice(0, large ? 5 : 3).map((i, k) => {
-            const status = String(i.status ?? i.result ?? 'open');
+            const raw = String(i.status ?? 'open').toLowerCase();
+            const status = raw === 'open' && i.startsAt ? when(i.startsAt) : raw;
             const pts = i.rewardPoints ?? i.points ?? i.pointsEarned;
             const pc = pill(status);
             return (

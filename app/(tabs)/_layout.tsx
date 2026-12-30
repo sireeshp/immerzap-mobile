@@ -2,9 +2,8 @@ import { Tabs, router, usePathname, type Href } from 'expo-router';
 import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { MoreSheet } from '@/components/MoreSheet';
 import { useExperience } from '@/play/betMode';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLayout } from '@/api/client';
 import { appRoute, useNavigation } from '@/api/navigation';
@@ -31,15 +30,15 @@ function ServerTabBar() {
   const split = nav?.main?.length
     ? { main: nav.main.map(fromServer), more: (nav.more?.items ?? []).filter(i => i.route).map(i => fromServer({ id: i.id, label: i.label, icon: i.icon, route: i.route!, badge: i.badge })) }
     : splitTabs(tabs, nav?.phoneMax ?? 4);
-  const { main, more } = split;
-  const [sheet, setSheet] = useState(false);
-  const moreOn = more.some(t => t.path === here);
+  const { main } = split;
   const tint = layout?.branding?.branding?.primaryColorHex ?? colors.text;
-  // The website has its menu at the top.
-  if (isWeb || !tabs.length) return null;
+  const { width } = useWindowDimensions();
+  // A wide website has its menu at the top; a phone's browser gets the same tab bar as the app.
+  if ((isWeb && width >= 900) || !tabs.length) return null;
+  const exploreOn = pathname.startsWith('/explore');
 
   return (
-    <View style={[styles.bar, { height: 62 + insets.bottom, paddingBottom: insets.bottom }]}>
+    <View style={[styles.bar, isWeb && { position: 'relative' }, { height: 62 + insets.bottom, paddingBottom: insets.bottom }]}>
       <View style={StyleSheet.absoluteFill}>
         <BlurView tint="dark" intensity={70} style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,7,12,0.55)' }]} />
@@ -62,19 +61,10 @@ function ServerTabBar() {
           </Pressable>
         );
       })}
-      {more.length ? (
-        <Pressable
-          style={styles.tab} accessibilityRole="tab" accessibilityLabel={tr('EXPLORE')}
-          accessibilityState={{ selected: moreOn, expanded: sheet }} onPress={() => setSheet(true)}
-        >
-          <MaterialIcons name="more-horiz" size={22} color={moreOn ? tint : colors.textDim} />
-          <Text style={[styles.label, { color: moreOn ? tint : colors.textDim }]}>{tr('EXPLORE')}</Text>
-        </Pressable>
-      ) : null}
-      <MoreSheet
-        open={sheet} entries={more} here={here} onClose={() => setSheet(false)}
-        onPick={path => { setSheet(false); router.navigate(path as Href); }}
-      />
+      <Pressable style={styles.tab} accessibilityRole="tab" accessibilityLabel={tr('EXPLORE')} accessibilityState={{ selected: exploreOn }} onPress={() => { if (!exploreOn) router.navigate('/explore' as Href); }}>
+        <MaterialIcons name="apps" size={22} color={exploreOn ? tint : colors.textDim} />
+        <Text style={[styles.label, { color: exploreOn ? tint : colors.textDim }]}>{tr('EXPLORE')}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -88,6 +78,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="bet" />
       <Tabs.Screen name="play" />
       <Tabs.Screen name="shop" />
+      <Tabs.Screen name="explore" />
       <Tabs.Screen name="c/[containerId]" />
     </Tabs>
   );

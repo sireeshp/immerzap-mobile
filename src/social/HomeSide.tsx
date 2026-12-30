@@ -2,7 +2,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '@/api/http';
-import { useContainer } from '@/api/client';
 import { Button, go } from '@/components/ui';
 import { usePredictSummary } from '@/play/betMode';
 import { useSession } from '@/state/session';
@@ -42,20 +41,15 @@ const when = (iso?: string) => {
 };
 
 export function HomeRight() {
-  const home = useContainer('container_home').data;
-  const trending = useQuery({ queryKey: ['tags', 'trending'], staleTime: 120_000, retry: false, queryFn: () => api<{ items: { tag: string; posts: number }[] }>('/hashtags/trending?limit=5') });
-  const next = (home?.modules ?? []).flatMap(m => m.items ?? [])
-    .filter(i => i.contentType === 'betting.event' && i.info?.betting?.startTime && i.info.betting.status !== 'live' && !i.info.betting.isLive)
-    .sort((a, b) => String(a.info!.betting!.startTime).localeCompare(String(b.info!.betting!.startTime)))
-    .filter((i, n, all) => all.findIndex(o => o.info?.betting?.matchId === i.info?.betting?.matchId) === n)
-    .slice(0, 3);
-  const tags = trending.data?.items ?? [];
+  const side = useQuery({ queryKey: ['home', 'side'], staleTime: 120_000, retry: false, queryFn: () => api<{ upNext?: { matchId: string; match: string; startsAt?: string }[]; trending?: { tag: string; posts: number }[] }>('/home/side') });
+  const next = side.data?.upNext ?? [];
+  const tags = side.data?.trending ?? [];
   return (
     <View style={{ gap: spacing.m }}>
       {next.length ? (
         <View style={styles.card}>
           <Text style={styles.title}>{tr('Up next')}</Text>
-          {next.map(i => <Row key={i.contentId} label={i.info?.betting?.match ?? i.info?.title ?? ''} value={when(i.info?.betting?.startTime)} onPress={() => i.info?.betting?.matchId && go(`/match/${encodeURIComponent(i.info.betting.matchId)}`)} />)}
+          {next.map(i => <Row key={i.matchId} label={i.match} value={when(i.startsAt)} onPress={() => go(`/match/${encodeURIComponent(i.matchId)}`)} />)}
         </View>
       ) : null}
       {tags.length ? (

@@ -6,7 +6,7 @@ import { AnalysisDepth, MatchScenarios, ParallelCard } from '@/match/Games';
 import { BoostChips, CardBuilder, MarketView, payTable, TailFeed } from '@/match/Extras';
 import MarketPicks from '../../app/market-picks';
 import Capsules from '../../app/capsules';
-import Explore from '../../app/explore';
+import Explore from '../../app/(tabs)/explore';
 
 const mockRouter = require('../routerMock');
 jest.mock('expo-router', () => require('../routerMock'));

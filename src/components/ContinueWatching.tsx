@@ -49,7 +49,7 @@ export function ContinueWatching() {
   return (
     <View style={styles.block}>
       <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, side]}>
-        <Text style={styles.heading}>{tr('CONTINUE')}</Text>
+        <Text style={styles.heading}>{tr('Continue')}</Text>
         {Platform.OS === 'web' ? (
           <View style={{ flexDirection: 'row', gap: spacing.s }}>
             <Pressable accessibilityRole="button" accessibilityLabel="Scroll left" onPress={() => nudge(-1)}><MaterialIcons name="chevron-left" size={28} color={colors.text} /></Pressable>
@@ -123,8 +123,8 @@ const styles = StyleSheet.create({
   crest: { width: 56, height: 56 },
   kind: { color: colors.textDim, fontSize: sizes.xs, fontWeight: '800', letterSpacing: 0.8 },
   sub: { color: colors.textMuted, fontSize: sizes.xs },
-  block: { marginBottom: spacing.l, gap: spacing.s },
-  heading: { color: colors.textDim, fontSize: sizes.xs, ...typography.eyebrow },
+  block: { marginTop: spacing.xl, marginBottom: spacing.s, gap: spacing.m },
+  heading: { color: colors.text, fontSize: sizes.xl, ...typography.title },
   row: { gap: spacing.m },
   card: { gap: 4 },
   image: { borderRadius: radius.md, backgroundColor: colors.surface },

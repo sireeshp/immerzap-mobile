@@ -1,10 +1,15 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/api/http';
+import { useSession } from '@/state/session';
+import { go } from './ui';
 import { MaterialIcons } from '@expo/vector-icons';
 import { FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRoomy } from '@/theme/roomy';
-import { colors, sizes, spacing, typography } from '@/theme/tokens';
+import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import type { ContainerModule, ContentItem } from '@/types/content';
 import { BettingCard } from './BettingCard';
+import { MatchTile, QuickPickCard } from '@/home/Cards';
 import { ContentCard } from './ContentCard';
 import { BANNER_HEIGHT, gridCard, lookFor, ROW_CARD, THUMB } from './shelf';
 
@@ -51,6 +56,13 @@ export function moduleParts(module: ContainerModule, r: Roomy): { key: string; m
 export function ModuleRow({ module, part }: ModuleRowProps) {
   const rail = useRef<{ scrollToOffset: (o: { offset: number; animated: boolean }) => void } | null>(null);
   const at = useRef(0);
+  const { signedIn } = useSession();
+  const client = useQueryClient();
+  const [following, setFollowing] = useState<boolean>(!!module.followed);
+  const follow = useMutation({
+    mutationFn: () => api<{ followed: boolean }>(`/me/competitions/${encodeURIComponent(module.competitionId!)}`, { method: following ? 'DELETE' : 'PUT' }),
+    onSuccess: r => { setFollowing(r.followed); client.invalidateQueries({ queryKey: ['home', 'side'] }); client.invalidateQueries({ queryKey: ['container', 'container_home'] }); },
+  });
   const nudge = (d: number) => { at.current = Math.max(0, at.current + d * 360); rail.current?.scrollToOffset({ offset: at.current, animated: true }); };
   const { large, width: screen, columns, gutter, scale } = useRoomy();
   const gap = large ? spacing.xl : spacing.m;
@@ -71,7 +83,7 @@ export function ModuleRow({ module, part }: ModuleRowProps) {
       <View style={[side, large && styles.columns, large && { columnGap: gap }]}>
         {items.map((item, i) => (
           <View key={key(item, i)} style={large ? { width: Math.floor((inside - gap * (columns - 1)) / columns) } : undefined}>
-            {item.contentType === 'betting.event' ? <BettingCard item={item} /> : <ContentCard item={item} variant="list" thumb={bigger(THUMB[cardSize])} />}
+            {item.contentType === 'pick.quick' ? <QuickPickCard item={item} /> : item.contentType === 'betting.event' ? <BettingCard item={item} /> : <ContentCard item={item} variant="list" thumb={bigger(THUMB[cardSize])} />}
           </View>
         ))}
       </View>
@@ -102,9 +114,13 @@ export function ModuleRow({ module, part }: ModuleRowProps) {
         horizontal
         data={items}
         keyExtractor={key}
-        renderItem={({ item }) => (item.contentType === 'betting.event'
-          ? <View style={{ width: Math.max(card.width, 300) }}><BettingCard item={item} /></View>
-          : <ContentCard item={item} {...card} />)}
+        renderItem={({ item }) => (item.contentType === 'pick.quick'
+          ? <QuickPickCard item={item} />
+          : item.contentType === 'betting.event' && item.info?.state && item.info?.teams
+            ? <MatchTile item={item} />
+            : item.contentType === 'betting.event'
+              ? <View style={{ width: Math.max(card.width, 300) }}><BettingCard item={item} /></View>
+              : <ContentCard item={item} {...card} />)}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={[side, { gap: gap - spacing.m }]}
         snapToInterval={style === 'banner' ? card.width + gap : undefined}
@@ -121,7 +137,16 @@ export function ModuleRow({ module, part }: ModuleRowProps) {
       {/* An empty title is a panel's cards that sit under no sub-heading. */}
       {module.title === '' || part?.first === false ? null : (
         <View style={[styles.header, side, large && { marginBottom: spacing.l }]}>
-          <Text style={styles.title}>{module.title ?? module.moduleId}</Text>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.m, flexWrap: 'wrap' }}>
+            <Text style={styles.title}>{module.title ?? module.moduleId}</Text>
+            {module.competitionId ? (
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: following }} disabled={follow.isPending}
+                onPress={() => (signedIn ? follow.mutate() : go('/sign-in'))} style={[styles.follow, following && styles.followOn]}>
+                <MaterialIcons name={following ? 'check' : 'add'} size={14} color={following ? colors.textInverse : colors.text} />
+                <Text style={[styles.followText, following && { color: colors.textInverse }]}>{following ? 'Following' : 'Follow'}</Text>
+              </Pressable>
+            ) : null}
+          </View>
           {Platform.OS === 'web' && style !== 'list' && style !== 'grid' ? (
             <View style={{ flexDirection: 'row', gap: spacing.s }}>
               {(['chevron-left', 'chevron-right'] as const).map((n, k) => (
@@ -145,6 +170,9 @@ const styles = StyleSheet.create({
     marginBottom: spacing.m,
   },
   title: { color: colors.text, fontSize: sizes.xl, ...typography.title },
+  follow: { flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1, borderColor: colors.borderHi, borderRadius: radius.pill, paddingHorizontal: spacing.m, paddingVertical: 4 },
+  followOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  followText: { color: colors.text, fontSize: sizes.s, fontWeight: '700' },
   arrow: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.borderHi, alignItems: 'center', justifyContent: 'center' },
   count: { color: colors.textDim, fontSize: sizes.s, ...typography.mono },
   sectionLarge: { marginTop: spacing.xxxl },
