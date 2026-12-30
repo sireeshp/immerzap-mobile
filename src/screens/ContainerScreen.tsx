@@ -182,8 +182,6 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
       <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><OfferSlot surface={containerId.replace('container_', '').replace('bet', 'predict')} /></View>
       {containerId === 'container_play' ? <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><ResumeGame /></View> : null}
       {['container_live', 'container_predict', 'container_bet', 'container_play'].includes(containerId) ? <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><LiveActions /></View> : null}
-      {/* Everything you have going on, across sports, at the top of Play. */}
-      {containerId === 'container_play' ? <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><MyPlayShelf /></View> : null}
 
       {tabs.length > 1 && current ? (
         <View style={isWeb && styles.page}>
@@ -221,6 +219,8 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
           }
           ListHeaderComponent={
             <>
+              {/* Everything you have going on, across sports, at the top of Play. It scrolls with the list: above it, it took the whole phone screen. */}
+              {containerId === 'container_play' ? <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><MyPlayShelf /></View> : null}
               {/* The server sends this row itself once it can; do not draw it twice. */}
               {containerId === 'container_home' && !shelves && !data?.modules?.some(m => m.moduleId === 'continue_watching')
                 ? <ContinueWatching /> : null}

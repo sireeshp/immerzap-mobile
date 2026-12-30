@@ -5,6 +5,8 @@
  * older sources (`/app/layout`) are used.
  */
 import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { tr } from '@/i18n/tr';
 import { Alert, Linking } from 'react-native';
 import { api } from '@/api/http';
 import { signOut } from '@/auth/signIn';
@@ -56,15 +58,28 @@ export function appRoute(route: string): string {
   return route;
 }
 
+/** Entries the app adds to the server's More menu when the server does not list them yet. */
+const LOL_ITEM: NavItem = { id: 'app:lol', label: 'League of Legends', detail: 'Pro games, players and teams since 2014', icon: 'query-stats', kind: 'route', route: '/esports/lol' };
+function withApp(nav?: Navigation): Navigation | undefined {
+  const more = nav?.menus?.more;
+  if (!nav || !more?.sections?.length) return nav;
+  if (more.sections.some(s => s.items.some(i => i.route === LOL_ITEM.route))) return nav;
+  const at = Math.max(0, more.sections.findIndex(s => /explore/i.test(s.title ?? s.id)));
+  const item = { ...LOL_ITEM, label: tr(LOL_ITEM.label), detail: tr(LOL_ITEM.detail!) };
+  const sections = more.sections.map((s, i) => (i === at ? { ...s, items: [...s.items, item] } : s));
+  return { ...nav, menus: { ...nav.menus, more: { ...more, sections } } } as Navigation;
+}
+
 /** Asked again after sign-in or sign-out and after a language change: both are part of the key. */
 export function useNavigation(): Navigation | undefined {
   const { signedIn, deviceId } = useSession();
-  return useQuery({
+  const data = useQuery({
     queryKey: ['navigation', signedIn, chosenLanguage()],
     queryFn: () => api<Navigation>('/app/navigation'),
     // A server without it answers 404: fall back, and ask again later.
     retry: false, staleTime: 5 * 60_000, enabled: !!deviceId,
   }).data;
+  return useMemo(() => withApp(data), [data]);
 }
 
 /** What tapping an item does. */
