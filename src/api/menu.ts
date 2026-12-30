@@ -29,7 +29,7 @@ export const SCREEN_ROUTES: Record<string, string> = {
   screen_winnings: '/account/earnings', screen_notifications: '/account/alerts', screen_casino: '/casino',
   screen_fantasy: '/fantasy', screen_talent: '/talent', screen_channels: '/tv', screen_ai_studio: '/studio',
   screen_arena: '/arena', screen_player_search: '/insights/player', screen_devices: '/account/devices',
-  screen_kyc: '/account/verify', screen_xi_planner: '/fantasy/xi', screen_hit_or_miss: '/hitormiss', screen_voice: '/voice', screen_handoff: '/account/handoff', screen_perks: '/perks', screen_rivalry: '/predict/rivalry', screen_momentum: '/momentum', screen_squad_battle: '/squad/open',
+  screen_kyc: '/account/verify', screen_survivor: '/survivor', screen_bundle_redeem: '/account/codes', screen_xi_planner: '/fantasy/xi', screen_hit_or_miss: '/hitormiss', screen_voice: '/voice', screen_handoff: '/account/handoff', screen_perks: '/perks', screen_rivalry: '/predict/rivalry', screen_momentum: '/momentum', screen_squad_battle: '/squad/open',
 };
 
 /** Where a server screen opens: the app's own screen, or the generic one. */

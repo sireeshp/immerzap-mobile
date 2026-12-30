@@ -1,5 +1,5 @@
 /** A post and its comments. */
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -22,10 +22,14 @@ export default function PostScreen() {
   const blocked = useBlocked();
   const path = `/posts/${enc(id)}`;
   const post = useQuery({ queryKey: ['post', id], queryFn: () => api<Post>(path) });
-  const comments = useQuery({ queryKey: ['comments', id], queryFn: () => api<{ items: Comment[] }>(`${path}/comments`) });
+  const comments = useInfiniteQuery({
+    queryKey: ['comments', id], initialPageParam: '' as string,
+    queryFn: ({ pageParam }) => api<{ items: Comment[]; nextCursor?: string | null }>(`${path}/comments${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ''}`),
+    getNextPageParam: last => last.nextCursor ?? undefined,
+  });
   const send = useAct('comments');
   useLeaveIfDisabled(post.error);
-  const items = (comments.data?.items ?? [])
+  const items = (comments.data?.pages.flatMap(p => p.items ?? []) ?? [])
     .filter(c => !blocked.has(c.user_id))
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
 
@@ -44,6 +48,7 @@ export default function PostScreen() {
       empty: comments.data ? <Muted>{tr('No comments yet.')}</Muted> : null,
       footer: (
         <View style={{ gap: spacing.m }}>
+          {comments.hasNextPage ? <Button label={tr('LOAD MORE COMMENTS')} busy={comments.isFetchingNextPage} onPress={() => comments.fetchNextPage()} /> : null}
           <Field value={text} onChangeText={setText} placeholder={tr('Add a comment')} multiline maxLength={1000} />
           <Problem error={send.error} />
           <Button label={tr('COMMENT')} busy={send.isPending} disabled={!text.trim()}

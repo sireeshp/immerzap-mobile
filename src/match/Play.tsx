@@ -7,11 +7,14 @@ import { openAssistant } from '@/ai/Assistant';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
+import Svg, { Circle } from 'react-native-svg';
+import { useRoomy } from '@/theme/roomy';
 import { api } from '@/api/http';
 import { Button, Chip, Field, go, Muted, Problem, requireSignIn, Wrap } from '@/components/ui';
 import { enc } from '@/social/api';
 import { useSession } from '@/state/session';
-import { colors, radius, sizes, spacing } from '@/theme/tokens';
+import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import type { MatchExperience, MatchStream } from './api';
 import { Embed, ImmerzapStream } from './Around';
 import { makeLink, shareLink } from '@/share/api';
@@ -229,12 +232,135 @@ export function MyPlay({ mine }: { mine?: PlayData['mine'] }) {
   );
 }
 
-/** The "My play" shelf at the top of the Play container: everything across sports. */
+/** The "My play" dashboard at the top of the Play container: counts, a pick-record ring and the picks still waiting on a result. */
+type Sec = { count?: number; items?: Record<string, any>[]; open?: number; won?: number; lost?: number };
+const TILES: { key: string; label: string; sub: string; icon: keyof typeof MaterialIcons.glyphMap; color: string }[] = [
+  { key: 'picks', label: 'Picks', sub: 'open', icon: 'ads-click', color: colors.predict },
+  { key: 'fantasy', label: 'Fantasy', sub: 'teams in play', icon: 'emoji-events', color: colors.fantasy },
+  { key: 'rooms', label: 'Rooms', sub: 'you are in', icon: 'forum', color: colors.brand },
+  { key: 'challenges', label: 'Challenges', sub: 'with friends', icon: 'flag', color: colors.vod },
+  { key: 'squadBattles', label: 'Squad battles', sub: 'going on', icon: 'groups', color: colors.ar },
+];
+const pill = (status: string) => {
+  const t = status.toLowerCase();
+  return t === 'live' ? { bg: colors.live, fg: colors.text, border: colors.live } : t === 'locked' ? { bg: `${colors.warning}22`, fg: colors.warning, border: colors.warning } : { bg: 'transparent', fg: colors.textMuted, border: colors.borderHi };
+};
+
+function Ring({ won, lost, open }: { won: number; lost: number; open: number }) {
+  const size = 176, stroke = 20, r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  const total = Math.max(1, won + lost + open);
+  const settled = won + lost;
+  let offset = 0;
+  const arcs = [[won, colors.win], [lost, colors.loss], [open, colors.brand]] as const;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.borderHi} strokeWidth={stroke} fill="none" />
+        {arcs.map(([v, col], k) => {
+          if (!v) return null;
+          const len = (v / total) * c;
+          const el = <Circle key={k} cx={size / 2} cy={size / 2} r={r} stroke={col} strokeWidth={stroke} fill="none" strokeDasharray={`${Math.max(0, len - 3)} ${c}`} strokeDashoffset={-offset} />;
+          offset += len;
+          return el;
+        })}
+      </Svg>
+      <Text style={[typography.mono, { color: colors.text, fontSize: sizes.xxxl }]}>{settled ? `${Math.round((100 * won) / settled)}%` : '–'}</Text>
+      <Text style={styles.small}>{tr('of settled picks')}</Text>
+    </View>
+  );
+}
+
 export function MyPlayShelf() {
   const { signedIn } = useSession();
-  const q = useQuery({ queryKey: ['me', 'play'], enabled: signedIn, retry: false, staleTime: 60_000, queryFn: () => api<PlayData['mine']>('/sports/me/play') });
-  return <MyPlay mine={q.data} />;
+  const { large, columns } = useRoomy();
+  const q = useQuery({ queryKey: ['me', 'play'], enabled: signedIn, retry: false, staleTime: 60_000, queryFn: () => api<Record<string, Sec>>('/sports/me/play') });
+  if (!signedIn || !q.data) return null;
+  const d = q.data;
+  const n = (k: string) => d[k]?.count ?? d[k]?.items?.length ?? 0;
+  const picks = d.picks ?? {};
+  const won = picks.won ?? 0, lost = picks.lost ?? 0;
+  const open = picks.open ?? Math.max(0, n('picks') - won - lost);
+  const items = (picks.items ?? []).filter(i => !['won', 'lost', 'correct', 'missed'].includes(String(i.result ?? i.status).toLowerCase()));
+  const wide = columns >= 2;
+  return (
+    <View style={{ gap: spacing.m }} testID="my-play">
+      <View>
+        <Text style={styles.eyebrow}>{tr('PLAY')}</Text>
+        <Text style={[typography.display, { color: colors.text, fontSize: sizes.xxxl }]}>{tr('My play')}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.m }}>
+        {TILES.map(t => (
+          <Pressable key={t.key} accessibilityRole="button" accessibilityLabel={`${tr(t.label)} ${n(t.key)}`} onPress={() => go('/screen/screen_my_play')} style={[tile.box, { minWidth: wide ? 150 : 140, flexBasis: wide ? 0 : '45%' }]}>
+            <View style={[styles.row, { justifyContent: 'space-between', alignItems: 'flex-start' }]}>
+              <View style={[tile.icon, { backgroundColor: `${t.color}26`, borderColor: `${t.color}66` }]}><MaterialIcons name={t.icon} size={18} color={t.color} /></View>
+              <Text style={[typography.mono, { color: n(t.key) ? colors.text : colors.textDim, fontSize: sizes.xxl }]}>{t.key === 'picks' || n(t.key) ? n(t.key) : 0}</Text>
+            </View>
+            <View>
+              <Text style={styles.t}>{tr(t.label)}</Text>
+              <Text style={styles.small}>{t.key === 'picks' ? `${open} ${tr(t.sub)}` : tr(t.sub)}</Text>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      <View style={{ flexDirection: large ? 'row' : 'column', gap: spacing.m, alignItems: 'stretch' }}>
+        <View style={[styles.card, { flex: large ? 1 : undefined }]}>
+          <Text style={styles.h}>{tr('Pick record')}</Text>
+          {n('picks') ? (
+            <>
+              <View style={{ alignItems: 'center', paddingVertical: spacing.m }}><Ring won={won} lost={lost} open={open} /></View>
+              <View style={[styles.row, { gap: spacing.s }]}>
+                {[[won, 'Correct', colors.win], [lost, 'Missed', colors.loss], [open, 'Open', colors.brand]].map(([v, label, col]) => (
+                  <View key={label as string} style={tile.stat}>
+                    <Text style={[typography.mono, { color: colors.text, fontSize: sizes.xl }]}>{v as number}</Text>
+                    <View style={styles.row}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: col as string }} /><Text style={styles.small}>{tr(label as string)}</Text></View>
+                  </View>
+                ))}
+              </View>
+            </>
+          ) : <EmptyCard icon="bar-chart" text={tr('Your record starts with your first pick.')} label={tr('Make a pick')} onPress={() => go('/bet')} />}
+        </View>
+        <View style={[styles.card, { flex: large ? 2 : undefined }]}>
+          <View style={[styles.row, { justifyContent: 'space-between' }]}>
+            <Text style={styles.h}>{tr('Waiting on')}{items.length ? ` ${items.length}` : ''}</Text>
+            {items.length ? <Pressable accessibilityRole="button" onPress={() => go('/screen/screen_my_play')}><Text style={[styles.t, { color: colors.brandHi }]}>{tr('All picks')}</Text></Pressable> : null}
+          </View>
+          {items.length ? items.slice(0, large ? 5 : 3).map((i, k) => {
+            const status = String(i.status ?? i.result ?? 'open');
+            const pts = i.rewardPoints ?? i.points ?? i.pointsEarned;
+            const pc = pill(status);
+            return (
+              <Pressable key={itemId(i) ?? k} accessibilityRole="button" disabled={!i.matchId} onPress={() => i.matchId && go(`/match/${enc(i.matchId)}`)} style={[styles.row, tile.line]}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.t} numberOfLines={2}>{i.label ?? i.market ?? itemTitle(i)}</Text>
+                  <Text style={styles.small} numberOfLines={2}>{[i.match, i.market && i.label ? i.market : ''].filter(Boolean).join(' · ')}</Text>
+                </View>
+                <Text style={[styles.pill, { backgroundColor: pc.bg, color: pc.fg, borderColor: pc.border }]}>{status.toUpperCase()}</Text>
+                {pts ? <Text style={[typography.mono, { color: colors.text }]}>+{pts}<Text style={styles.small}> pts</Text></Text> : null}
+              </Pressable>
+            );
+          }) : <EmptyCard icon="schedule" text={tr('Nothing waiting. Pick on a live match.')} label={tr('Find a match')} onPress={() => go('/matches')} />}
+        </View>
+      </View>
+    </View>
+  );
 }
+
+function EmptyCard({ icon, text, label, onPress }: { icon: keyof typeof MaterialIcons.glyphMap; text: string; label: string; onPress: () => void }) {
+  return (
+    <View style={{ alignItems: 'center', gap: spacing.m, paddingVertical: spacing.l }}>
+      <View style={[tile.icon, { width: 56, height: 56, borderRadius: 28, backgroundColor: `${colors.brand}22`, borderColor: `${colors.brand}55` }]}><MaterialIcons name={icon} size={24} color={colors.brand} /></View>
+      <Text style={[styles.small, { fontSize: sizes.m, textAlign: 'center' }]}>{text}</Text>
+      <Button label={label} onPress={onPress} />
+    </View>
+  );
+}
+
+const tile = StyleSheet.create({
+  box: { flexGrow: 1, padding: spacing.l, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, gap: spacing.l },
+  icon: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  stat: { flex: 1, padding: spacing.m, borderRadius: radius.md, backgroundColor: colors.surfaceHi, gap: 2 },
+  line: { padding: spacing.m, borderRadius: radius.md, backgroundColor: colors.surfaceHi, gap: spacing.m },
+});
 
 export function PlayTab({ data }: { data: MatchExperience }) {
   const { signedIn } = useSession();
@@ -261,5 +387,7 @@ const styles = StyleSheet.create({
   drop: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.m, paddingHorizontal: spacing.m, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderHi, backgroundColor: colors.surface },
   opt: { padding: spacing.m, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, gap: 2 },
   optOn: { borderColor: colors.predict, backgroundColor: `${colors.predict}22` },
+  eyebrow: { color: colors.textDim, fontSize: sizes.xs, ...typography.eyebrow },
+  pill: { fontSize: sizes.xs, fontWeight: '800', letterSpacing: 1, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3, overflow: 'hidden' },
   badge: { color: colors.predict, borderWidth: 1, borderColor: colors.predict, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, fontSize: sizes.xs, fontWeight: '800', overflow: 'hidden' },
 });

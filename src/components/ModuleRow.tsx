@@ -1,4 +1,6 @@
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { MaterialIcons } from '@expo/vector-icons';
+import { FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRoomy } from '@/theme/roomy';
 import { colors, sizes, spacing, typography } from '@/theme/tokens';
 import type { ContainerModule, ContentItem } from '@/types/content';
@@ -47,6 +49,9 @@ export function moduleParts(module: ContainerModule, r: Roomy): { key: string; m
  * A tall shelf is cut into slices by `moduleParts`, which the screen's own list windows.
  */
 export function ModuleRow({ module, part }: ModuleRowProps) {
+  const rail = useRef<{ scrollToOffset: (o: { offset: number; animated: boolean }) => void } | null>(null);
+  const at = useRef(0);
+  const nudge = (d: number) => { at.current = Math.max(0, at.current + d * 360); rail.current?.scrollToOffset({ offset: at.current, animated: true }); };
   const { large, width: screen, columns, gutter, scale } = useRoomy();
   const gap = large ? spacing.xl : spacing.m;
   const side = { paddingHorizontal: gutter };
@@ -91,6 +96,9 @@ export function ModuleRow({ module, part }: ModuleRowProps) {
       : bigger(ROW_CARD[cardSize]);
     body = (
       <FlatList
+        ref={(r: unknown) => { rail.current = r as never; }}
+        onScroll={e => { at.current = e.nativeEvent.contentOffset.x; }}
+        scrollEventThrottle={50}
         horizontal
         data={items}
         keyExtractor={key}
@@ -114,7 +122,13 @@ export function ModuleRow({ module, part }: ModuleRowProps) {
       {module.title === '' || part?.first === false ? null : (
         <View style={[styles.header, side, large && { marginBottom: spacing.l }]}>
           <Text style={styles.title}>{module.title ?? module.moduleId}</Text>
-          <Text style={styles.count}>{part?.total ?? items.length}</Text>
+          {Platform.OS === 'web' && style !== 'list' && style !== 'grid' ? (
+            <View style={{ flexDirection: 'row', gap: spacing.s }}>
+              {(['chevron-left', 'chevron-right'] as const).map((n, k) => (
+                <Pressable key={n} accessibilityRole="button" accessibilityLabel={k ? 'Scroll right' : 'Scroll left'} onPress={() => nudge(k ? 1 : -1)} style={styles.arrow}><MaterialIcons name={n} size={22} color={colors.text} /></Pressable>
+              ))}
+            </View>
+          ) : <Text style={styles.count}>{part?.total ?? items.length}</Text>}
         </View>
       )}
       {body}
@@ -131,6 +145,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.m,
   },
   title: { color: colors.text, fontSize: sizes.xl, ...typography.title },
+  arrow: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.borderHi, alignItems: 'center', justifyContent: 'center' },
   count: { color: colors.textDim, fontSize: sizes.s, ...typography.mono },
   sectionLarge: { marginTop: spacing.xxxl },
   columns: { flexDirection: 'row', flexWrap: 'wrap' },
