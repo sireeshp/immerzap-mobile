@@ -12,7 +12,7 @@ import { tr } from '@/i18n/tr';
 const SAYS: Record<string, string> = {
   sent: 'Invite sent', already_invited: 'Already invited', already_member: 'Already on Immerzap', invalid: 'Not a valid email or number', limit: 'Daily limit reached',
 };
-const STATUS: Record<string, { label: string; color: string }> = { joined: { label: 'Joined', color: '#2BD576' }, sent: { label: 'Waiting', color: colors.textMuted }, expired: { label: 'Expired', color: colors.textDim } };
+const STATUS: Record<string, { label: string; color: string }> = { joined: { label: 'Joined', color: colors.win }, sent: { label: 'Waiting', color: colors.textMuted }, expired: { label: 'Expired', color: colors.textDim } };
 
 /** What the invite is for: the match, game room or watch party the friend should land in. */
 const FOR: Record<string, string> = { match: 'this match', game: 'this game room', watch: 'this watch party', challenge: 'this challenge' };
@@ -29,6 +29,8 @@ function Body() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const [results, setResults] = useState<InviteResult[]>([]);
+  // What you typed, in the order it was sent, so your own results show the full address.
+  const [typed, setTyped] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
   const s = summary.data;
   const unavailable = summary.error instanceof ApiError && (summary.error.status === 404 || summary.error.status === 405);
@@ -42,6 +44,7 @@ function Body() {
   };
   const send = async () => {
     setBusy(true); setError(undefined);
+    setTyped(added.map(c => c.value));
     try { setResults(await sendInvites(added.map(c => (c.kind === 'email' ? { email: c.value } : { phone: c.value })), context ? (context.kind === 'match' ? { matchId: context.target } : { roomId: context.target, kind: context.kind }) : {})); setAdded([]); refresh(); } catch (e) { setError(e); } finally { setBusy(false); }
   };
 
@@ -91,7 +94,7 @@ function Body() {
         <Button label={`SEND ${added.length || ''} INVITE${added.length === 1 ? '' : 'S'}`.replace('  ', ' ')} busy={busy} disabled={!added.length} onPress={send} />
         {results.map(r => (
           <View key={r.to} style={{ gap: spacing.s }}>
-            <Text style={[styles.result, r.status === 'sent' ? { color: '#2BD576' } : null]}>{maskContact(r.to)}: {r.status === 'already_member' && r.person ? `Already on Immerzap as ${r.person.displayName ?? (r.person.handle ? `@${r.person.handle}` : 'a fan')}` : SAYS[r.status] ?? r.status}</Text>
+            <Text style={[styles.result, r.status === 'sent' ? { color: colors.win } : null]}>{typed.find(t => maskContact(t) === maskContact(r.to) || t === r.to) ?? maskContact(r.to)}: {r.status === 'already_member' && r.person ? `Already on Immerzap as ${r.person.displayName ?? (r.person.handle ? `@${r.person.handle}` : 'a fan')}` : SAYS[r.status] ?? r.status}</Text>
             {/* The profile has follow and message; the server only names people who allow it. */}
             {r.status === 'already_member' && r.person ? <Button secondary label={tr('VIEW PROFILE AND FOLLOW')} onPress={() => go(`/people/${encodeURIComponent(r.person!.userId)}`)} /> : null}
             {/* A challenge is a question about a match, so it is offered only when this screen was opened for one. */}

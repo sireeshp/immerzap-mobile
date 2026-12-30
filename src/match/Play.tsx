@@ -89,7 +89,9 @@ function CollectForm({ it, matchId, done }: { it: GuideItem; matchId: string; do
 function Guide({ data, play }: { data: MatchExperience; play: PlayData }) {
   const { signedIn } = useSession();
   const [form, setForm] = useState<string>();
-  const items = play.guide?.current ?? [];
+  // An item that only jumps to another tab is the tab bar's job: keep what opens a dialog, a form or a share.
+  const doesSomething = (it: GuideItem) => it.kind !== 'allow' || /predict_xi|draft_team|ai_draft|xi_planner|hit_?or_?miss|hitormiss|fantasy|share/.test(`${it.feature ?? ''} ${it.id}`.toLowerCase());
+  const items = (play.guide?.current ?? []).filter(doesSomething);
   if (!items.length) return null;
   const m = data.matchId;
   const run = (it: GuideItem) => {
@@ -184,8 +186,8 @@ function AiRooms({ rooms }: { rooms: AiRoom[] }) {
   const { signedIn } = useSession();
   const join = useMutation({
     mutationFn: async (r: AiRoom) => {
-      const code = r.code ?? (typeof r.join === 'string' ? r.join : r.join?.code ?? r.join?.body?.code);
-      if (code) await api('/fanrooms/join', { body: { code } });
+      // An AI room is public: join it by its id, no code needed (joining twice is fine).
+      await api(`/fanrooms/${enc(r.roomId)}/join`, { method: 'POST' });
       return r.roomId;
     },
     onSuccess: id => go(`/fanroom/${enc(id)}`),

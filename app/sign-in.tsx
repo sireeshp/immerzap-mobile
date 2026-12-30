@@ -1,3 +1,4 @@
+import { DateField } from '@/components/DateField';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -143,7 +144,7 @@ export default function SignInScreen() {
           <Field label={tr('Name')} value={name} onChangeText={setName} maxLength={64} textContentType="name" autoComplete="name" />
           {emailField}
           {newPassword}
-          <Field label={tr('Date of birth (YYYY-MM-DD)')} value={dob} onChangeText={setDob} keyboardType="numbers-and-punctuation" maxLength={10} />
+          <DateField label={tr('Date of birth')} value={dob} onChange={setDob} min={new Date(1900, 0, 1)} max={new Date()} />
           <Problem error={error} />
           <Primary label={tr('Create account')} busy={busy} disabled={!name.trim() || !email || password.length < 8 || !/^\d{4}-\d{2}-\d{2}$/.test(dob)}
             onPress={() => run(() => signUp(name, email, password, dob))} />

@@ -7,8 +7,8 @@ import { useSession } from '@/state/session';
 import { colors, sizes, spacing } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
 
-interface Tournament { id: string; title: string; description?: string; sport?: string; status?: string; startsAt?: string; endsAt?: string; players?: number; alive?: number; joined?: boolean }
-interface Available { matches?: { matchId: string; title?: string; teams: { side: 'home' | 'away'; teamId?: string; name: string; available: boolean; unavailableReason?: 'locked' | 'used' | null; picked?: boolean }[] }[] }
+interface Tournament { id: string; title: string; description?: string; sport?: string; league?: string; status?: string; startsAt?: string; endsAt?: string; entrants?: number; alive?: number; joined?: boolean; canJoin?: boolean; yourStatus?: string; currentMatchday?: number }
+interface Available { canPick?: boolean; yourPick?: unknown; items?: { matchId: string; title?: string; locked?: boolean; calledOff?: boolean; teams: { side: 'home' | 'away'; teamId?: string; name: string; available: boolean; unavailableReason?: 'locked' | 'used' | null; selected?: boolean }[] }[] }
 
 function Picks({ id }: { id: string }) {
   const client = useQueryClient();
@@ -18,7 +18,7 @@ function Picks({ id }: { id: string }) {
     onSuccess: () => client.invalidateQueries({ queryKey: ['survivor', id] }),
   });
   if (av.isLoading) return <Loading />;
-  const matches = av.data?.matches ?? [];
+  const matches = av.data?.items ?? [];
   return (
     <View style={{ gap: spacing.s }}>
       <Problem error={av.error ?? pick.error} />
@@ -27,8 +27,8 @@ function Picks({ id }: { id: string }) {
         <View key={m.matchId} style={{ gap: spacing.xs }}>
           {m.title ? <Text style={{ color: colors.text, fontSize: sizes.s, fontWeight: '700' }}>{m.title}</Text> : null}
           {m.teams.map(t => (
-            <Button key={t.side} secondary={!t.picked} disabled={!t.available && !t.picked} busy={pick.isPending}
-              label={`${t.name}${t.picked ? ` · ${tr('your pick')}` : t.unavailableReason === 'used' ? ` · ${tr('already used')}` : t.unavailableReason === 'locked' ? ` · ${tr('locked')}` : ''}`}
+            <Button key={t.side} secondary={!t.selected} disabled={!t.available && !t.selected} busy={pick.isPending}
+              label={`${t.name}${t.selected ? ` · ${tr('your pick')}` : t.unavailableReason === 'used' ? ` · ${tr('already used')}` : t.unavailableReason === 'locked' ? ` · ${tr('locked')}` : ''}`}
               onPress={() => pick.mutate({ matchId: m.matchId, side: t.side })} />
           ))}
         </View>
@@ -46,10 +46,10 @@ function One({ t }: { t: Tournament }) {
     onSuccess: () => { client.invalidateQueries({ queryKey: ['survivor'] }); setOpen(true); },
   });
   return (
-    <Card title={t.title} detail={[t.status, t.sport, t.players != null ? `${t.players} ${tr('players')}` : ''].filter(Boolean).join(' · ')}>
+    <Card title={t.title} detail={[t.status, t.league ?? t.sport, t.entrants != null ? `${t.entrants} ${tr('players')}` : ''].filter(Boolean).join(' · ')}>
       {t.description ? <Muted>{t.description}</Muted> : null}
       <Problem error={join.error} />
-      {t.joined ? <Button secondary label={open ? tr('HIDE PICKS') : tr('MAKE YOUR PICK')} onPress={() => setOpen(o => !o)} /> : <Button label={tr('JOIN FREE')} busy={join.isPending} onPress={() => { if (requireSignIn(signedIn)) join.mutate(); }} />}
+      {t.joined || t.canJoin === false ? (t.joined ? <Button secondary label={open ? tr('HIDE PICKS') : tr('MAKE YOUR PICK')} onPress={() => setOpen(o => !o)} /> : null) : <Button label={tr('JOIN FREE')} busy={join.isPending} onPress={() => { if (requireSignIn(signedIn)) join.mutate(); }} />}
       {open && t.joined ? <Picks id={t.id} /> : null}
     </Card>
   );

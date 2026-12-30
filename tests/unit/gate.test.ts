@@ -33,9 +33,9 @@ describe('server menu', () => {
     expect(pathForScreen('screen_gifts')).toBe('/screen/screen_gifts');
   });
   it('does not offer a form it cannot draw', () => {
-    const form = { screenId: 'screen_language', layout: 'form', modules: [{ type: 'language_list', dataUrl: '/content/locales' }] };
+    const form = { screenId: 'screen_unknown_form', layout: 'form', modules: [{ type: 'language_list', dataUrl: '/content/locales' }] };
     const list = { screenId: 'screen_gifts', layout: 'list', modules: [{ type: 'session_list', dataUrl: '/cowatch' }] };
-    expect(canOpen('screen_language', form)).toBe(false);
+    expect(canOpen('screen_unknown_form', form)).toBe(false);
     expect(canOpen('screen_gifts', list)).toBe(true);
     expect(canOpen('screen_unknown')).toBe(false);
   });

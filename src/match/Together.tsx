@@ -26,7 +26,7 @@ export const useTogether = (matchId: string, on = true) =>
   useQuery({ queryKey: ['together', matchId], enabled: on && !!matchId, staleTime: 30_000, queryFn: () => api<{ modules: TogetherModule[] }>(`/sports/matches/${encodeURIComponent(matchId)}/together`) });
 
 /** Match features with a screen of the app's own; the match id follows the path. */
-export const MATCH_SCREENS: Record<string, string> = { screen_xi_planner: '/fantasy/xi', screen_hit_or_miss: '/hitormiss' };
+export const MATCH_SCREENS: Record<string, string> = { screen_xi_planner: '/fantasy/xi', screen_hit_or_miss: '/hitormiss', screen_momentum: '/momentum', screen_squad_battle: '/squad', screen_billboards: '/billboards', screen_tactics: '/tactics', screen_coach: '/coach' };
 
 /** Where an item leads. The four match buttons take the app's own forms, which ask for what the server's `fill` lists. */
 export async function openTogether(matchId: string, it: TogetherItem, signedIn: boolean): Promise<void> {
@@ -67,11 +67,10 @@ export function Together({ matchId, over, live, cricket, part }: { matchId: stri
   const hom = useQuery({ queryKey: ['hitormiss', matchId, signedIn, 'avail'], enabled: hasHom && signedIn, staleTime: 60_000, retry: false, queryFn: () => api<{ available?: boolean }>(`/hitormiss/matches/${encodeURIComponent(matchId)}`) });
   const homOff = hom.data?.available === false;
   // Predicting the XI is for before the match; once it is under way the teams are known.
-  const gone = (i: TogetherItem) => (cricket && /half.?time/i.test(`${i.info?.title ?? ''} ${i.contentId}`)) || (i.action?.screenId === 'screen_hit_or_miss' && homOff) || (i.action?.screenId === 'screen_xi_planner' && (!!live || !!over));
+  const gone = (i: TogetherItem) => (cricket && /half.?time/i.test(`${i.info?.title ?? ''} ${i.contentId}`)) || (i.action?.screenId === 'screen_hit_or_miss' && homOff) || (i.action?.screenId === 'screen_xi_planner' && (!!live || !!over)) || (i.action?.screenId === 'screen_momentum' && !live) || (i.action?.screenId === 'screen_fantasy' && (!!live || !!over));
   const screens = useScreens().data ?? [];
   // A feature link to a screen the app cannot draw (or one already on this page) is left out, not drawn dead.
-  const inline = new Set(['screen_parallel', 'screen_scenarios', 'screen_analysis_depth']);
-  const openable = (i: TogetherItem) => i.contentType !== 'feature.link' || (!!i.action?.screenId && !inline.has(i.action.screenId) && canOpen(i.action.screenId, screens.find(x => x.screenId === i.action!.screenId)));
+  const openable = (i: TogetherItem) => i.contentType !== 'feature.link' || (!!i.action?.screenId && canOpen(i.action.screenId, screens.find(x => x.screenId === i.action!.screenId)));
   const run = (it: TogetherItem) => openTogether(matchId, it, signedIn).catch(() => undefined);
   // A finished match has nothing left to join or host; only the share button stays.
   const modules = (q.data?.modules ?? [])

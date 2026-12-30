@@ -19,7 +19,7 @@ const goal = (u: Capsule['unlocksOn']) => `${u.subject ?? ''}${u.threshold ? ` $
 function CapsuleCard({ c }: { c: Capsule }) {
   const open = c.status === 'unlocked';
   return (
-    <View style={[styles.card, open && { borderColor: '#31C48D' }]}>
+    <View style={[styles.card, open && { borderColor: colors.win }]}>
       <Text style={styles.small}>{open ? `OPENED · sealed ${c.daysSealed ?? 0} days${c.badge ? ' · Prophet' : ''}` : c.status === 'missed' ? 'MISSED' : 'SEALED'}{c.held ? ' · in review' : ''}</Text>
       <Text style={styles.t}>{c.status === 'sealed' && c.author?.displayName !== 'You' ? 'A sealed take' : c.text}</Text>
       <Text style={styles.small}>{tr('Opens when:')} {goal(c.unlocksOn)}{c.unlocksOn.deadline ? ` · by ${c.unlocksOn.deadline}` : ''}</Text>
@@ -29,28 +29,46 @@ function CapsuleCard({ c }: { c: Capsule }) {
   );
 }
 
+const NOUN: Record<string, string> = { b100: 'centuries', b50: 'fifties', bRuns: 'runs', wWkts: 'wickets', b6: 'sixes', b4: 'fours' };
+const THIS_YEAR = new Date().getFullYear();
+
+/** Steps: who, what, how many, which season, then the take (written for you, editable). */
 function Seal({ done }: { done: () => void }) {
-  const [text, setText] = useState('');
   const [subject, setSubject] = useState('');
   const [stat, setStat] = useState('b100');
-  const [threshold, setThreshold] = useState('');
-  const [season, setSeason] = useState('');
+  const [threshold, setThreshold] = useState(5);
+  const [season, setSeason] = useState(String(THIS_YEAR));
+  const [edited, setEdited] = useState<string>();
   const [isPublic, setPublic] = useState(true);
+  const auto = subject.trim() ? `${subject.trim()} will get ${threshold} ${NOUN[stat] ?? stat} in ${season}.` : '';
+  const text = edited ?? auto;
   const seal = useMutation({
-    mutationFn: () => api('/capsules', { body: { text: text.trim(), public: isPublic, unlocksOn: { kind: 'event', subject: subject.trim(), condition: 'player_stat_threshold', stat, threshold: Number(threshold) || undefined, season: season.trim() || undefined } } }),
+    mutationFn: () => api('/capsules', { body: { text: text.trim(), public: isPublic, unlocksOn: { kind: 'event', subject: subject.trim(), condition: 'player_stat_threshold', stat, threshold, season } } }),
     onSuccess: done,
   });
-  const ok = text.trim().length > 0 && subject.trim().length > 0 && Number(threshold) > 0;
+  const ok = text.trim().length > 0 && subject.trim().length > 0 && threshold > 0;
   return (
     <View style={styles.card}>
-      <Field label={tr('Your take')} value={text} onChangeText={setText} multiline maxLength={5000} />
-      <Field label={tr('Player or team')} value={subject} onChangeText={setSubject} maxLength={80} />
-      <View style={styles.chips}>{STATS.map(([id, label]) => <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: stat === id }} style={[styles.chip, stat === id && styles.on]} onPress={() => setStat(id)}><Text style={styles.t}>{label}</Text></Pressable>)}</View>
-      <Field label={tr('How many')} value={threshold} onChangeText={setThreshold} keyboardType="number-pad" maxLength={6} />
-      <Field label={tr('Season (optional, like 2026)')} value={season} onChangeText={setSeason} maxLength={12} />
+      <Heading>{tr('1. Who is it about?')}</Heading>
+      <Field label={tr('A player or a team')} value={subject} onChangeText={setSubject} maxLength={80} />
+      <Heading>{tr('2. What will they do?')}</Heading>
+      <View style={styles.chips}>{STATS.map(([id, label]) => <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: stat === id }} style={[styles.chip, stat === id && styles.on]} onPress={() => setStat(id)}><Text style={styles.t}>{tr(label)}</Text></Pressable>)}</View>
+      <Heading>{tr('3. How many?')}</Heading>
+      <View style={[styles.chips, { alignItems: 'center' }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Fewer')} style={styles.chip} onPress={() => setThreshold(n => Math.max(1, n - 1))}><Text style={styles.t}>−</Text></Pressable>
+        <Text style={[styles.t, { minWidth: 48, textAlign: 'center', fontSize: sizes.xl }]}>{threshold}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('More')} style={styles.chip} onPress={() => setThreshold(n => n + 1)}><Text style={styles.t}>+</Text></Pressable>
+        <Pressable accessibilityRole="button" style={styles.chip} onPress={() => setThreshold(n => n + 10)}><Text style={styles.t}>+10</Text></Pressable>
+      </View>
+      <Heading>{tr('4. In which season?')}</Heading>
+      <View style={styles.chips}>{[THIS_YEAR, THIS_YEAR + 1, THIS_YEAR + 2].map(y => <Pressable key={y} accessibilityRole="button" accessibilityState={{ selected: season === String(y) }} style={[styles.chip, season === String(y) && styles.on]} onPress={() => setSeason(String(y))}><Text style={styles.t}>{y}</Text></Pressable>)}</View>
+      <Heading>{tr('5. Your take')}</Heading>
+      <Field label={tr('Written for you from the steps above. Change it if you like.')} value={text} onChangeText={setEdited} multiline maxLength={5000} />
+      {ok ? <Muted>{`${tr('It opens when')} ${goal({ subject: subject.trim(), threshold, statName: NOUN[stat], season })}. ${tr('We check the real stats for you.')}`}</Muted> : <Muted>{tr('Fill in a name to see when it opens.')}</Muted>}
       <Pressable accessibilityRole="switch" accessibilityState={{ checked: isPublic }} onPress={() => setPublic(v => !v)}><Text style={styles.t}>{isPublic ? '☑' : '☐'} {tr('Show it publicly once it comes true')}</Text></Pressable>
       <Problem error={seal.error} />
       <Button label={tr('SEAL IT')} disabled={!ok} busy={seal.isPending} onPress={() => seal.mutate()} />
+      <Muted>{tr('A sealed take cannot be edited or deleted. Free, for bragging rights.')}</Muted>
     </View>
   );
 }
@@ -72,7 +90,7 @@ function Body() {
       empty: (tab === 'mine' ? mine.data : pub.data) ? <Empty>{tab === 'mine' ? 'No capsules yet. Seal a take and see if you were right.' : 'Nothing has come true yet.'}</Empty> : null,
       footer: tab === 'public' && pub.hasNextPage ? <Button secondary label={tr('MORE')} busy={pub.isFetchingNextPage} onPress={() => pub.fetchNextPage()} /> : null,
     }}>
-      <Muted>{mine.data?.note ?? 'Time Capsules are for fun and bragging rights. Nothing here has a cash value.'}</Muted>
+      <Muted>{tr('Predict a whole season, not one match. For example: "Kohli will score 5 centuries in 2027". Seal it now. When the real stats show it came true, you earn the Prophet badge. Nothing here has a cash value.')}</Muted>
       <View style={styles.chips}>{(['mine', 'public'] as const).map(t => <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={[styles.chip, tab === t && styles.on]} onPress={() => setTab(t)}><Text style={styles.t}>{t === 'mine' ? 'My capsules' : 'Came true'}</Text></Pressable>)}</View>
       {tab === 'mine' ? (form ? <Seal done={() => { setForm(false); client.invalidateQueries({ queryKey: ['capsules'] }); }} /> : <Button label={tr('SEAL A NEW TAKE')} onPress={() => setForm(true)} />) : null}
       {(tab === 'mine' ? mine.isLoading : pub.isLoading) ? <Loading /> : null}

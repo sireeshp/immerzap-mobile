@@ -65,16 +65,25 @@ function ChallengeCard({ c, title, matchId }: { c: Challenge; title: string; mat
   );
 }
 
-export function MatchScenarios({ matchId, on }: { matchId: string; on: boolean }) {
+export function MatchScenarios({ matchId, on, cricket = false, status }: { matchId: string; on: boolean; cricket?: boolean; status?: string }) {
   const q = useOptional<Scenarios>(['scenarios', matchId], `/scenarios/match/${enc(matchId)}`, on, 15_000);
   const d = q.data;
-  if (!d) return null;
+  const live = status === 'live';
+  // Nothing open right now: say what this is and when it opens, so it is never a missing feature.
+  const intro = cricket && on && status !== 'finished' ? (
+    <View style={{ gap: spacing.xs }} testID="scenarios-intro">
+      <Text style={styles.h}>{tr('What-if and Alternate Reality')}</Text>
+      <Muted>{tr('At an innings break or a turning point (a dropped catch, a review) you are asked what happened next in a similar past match. Answer, then see the real result. Free, Points only.')}</Muted>
+      <Muted>{live ? tr('Nothing is open right now. It appears here at the next break or turning point.') : tr('Opens when the match is live.')}</Muted>
+    </View>
+  ) : null;
+  if (!d) return intro;
   const items: { c: Challenge; title: string }[] = [];
   if (d.whatIf?.current) items.push({ c: d.whatIf.current, title: 'What if…' });
   if (d.current) items.push({ c: d.current, title: 'Scenario challenge' });
   const last = d.whatIf?.recent?.[0] ?? d.recent?.[0];
   if (!items.length && last) items.push({ c: last, title: d.whatIf?.recent?.[0] ? 'What if…' : 'Scenario challenge' });
-  if (!items.length) return null;
+  if (!items.length) return intro;
   return <View style={{ gap: spacing.s }} testID="scenarios">{items.map(i => <ChallengeCard key={i.c.challengeId} {...i} matchId={matchId} />)}<Muted>{tr('Points only. Simulated scenarios are not real results.')}</Muted></View>;
 }
 

@@ -12,7 +12,10 @@ const PREDICT: Experience = {
   ...LEGACY, legacy: false, mode: 'predict', showOdds: false, stakeInput: false, rewardPoints: 50,
   labels: { ...LEGACY.labels, tab: 'Predict', title: 'Predict', slip: 'Your pick', place: 'Lock pick', return: 'If correct', history: 'My picks', pending: 'Result pending', won: 'Correct', lost: 'Not this time' },
 };
-const BET: Experience = { ...LEGACY, legacy: false, money: true };
+const BET: Experience = {
+  ...LEGACY, legacy: false, money: true,
+  labels: { ...LEGACY.labels, mode: 'bet', tab: 'Bet', title: 'Bet', slip: 'Bet slip', history: 'My bets', review: 'Review bet', place: 'Place bet', stake: 'Stake', return: 'Potential return', receiptTitle: 'Your bet is accepted', pending: 'Pending', won: 'Won', lost: 'Lost', walletTitle: 'Wallet', unit: 'chips', emptyHistory: 'No bets yet' },
+};
 
 const item: ContentItem = {
   contentId: 'bet_1', moduleId: 'bet_cricket', contentType: 'betting.event',

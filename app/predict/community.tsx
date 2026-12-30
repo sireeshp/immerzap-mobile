@@ -18,7 +18,7 @@ export default function CommunityScreen() {
   const q = useCommunity(scope, matchId);
   const { signedIn } = useSession();
   return (
-    <Screen title={tr('Community predictions')} fill>
+    <Screen title={tr('Community predictions')} fill wide={720 + gutter * 2}>
       <FlatList contentContainerStyle={{ padding: gutter, gap: 12, paddingBottom: 80, maxWidth: 720, width: '100%', alignSelf: 'center' }}
         data={signedIn ? q.data ?? [] : []}
         keyExtractor={p => p.predictionId}

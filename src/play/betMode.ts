@@ -41,9 +41,10 @@ export interface Experience {
 export const LEGACY: Experience = {
   mode: 'bet', money: false, stakeInput: true, showOdds: true, rewardPoints: 0, eligible: true, state: 'ok', canPredict: true, legacy: true,
   labels: {
-    mode: 'bet', tab: 'Bet', title: 'Bet', slip: 'Bet slip', history: 'My bets', review: 'Review bet', place: 'Place bet',
-    stake: 'Stake', return: 'Potential return', receiptTitle: 'Your bet is accepted', pending: 'Pending', won: 'Won', lost: 'Lost',
-    walletTitle: 'Wallet', unit: 'chips', emptyHistory: 'No bets yet',
+    // Until the server says otherwise the words are Predict: free picks, never betting.
+    mode: 'bet', tab: 'Predict', title: 'Predict', slip: 'Your pick', history: 'My picks', review: 'Review pick', place: 'Lock pick',
+    stake: 'Points', return: 'If correct', receiptTitle: 'Your pick is locked', pending: 'Result pending', won: 'Correct', lost: 'Not this time',
+    walletTitle: 'Points', unit: 'points', emptyHistory: 'No picks yet',
   },
   endpoints: { slip: '/betting/bets', history: '/betting/bets' },
 };

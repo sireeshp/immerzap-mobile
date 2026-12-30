@@ -14,7 +14,7 @@ export default function Challenges() {
   const q = useChallenges();
   const { signedIn } = useSession();
   return (
-    <Screen title={tr('Friend challenges')} fill>
+    <Screen title={tr('Friend challenges')} fill wide={720 + gutter * 2}>
       <FlatList contentContainerStyle={{ padding: gutter, gap: 12, paddingBottom: 80, maxWidth: 720, width: '100%', alignSelf: 'center' }}
         data={signedIn ? q.data ?? [] : []}
         keyExtractor={c => c.challengeId}

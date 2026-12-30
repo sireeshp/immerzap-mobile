@@ -20,20 +20,21 @@ export function openItem(item: ContentItem, { play }: { play?: boolean } = {}): 
     return;
   }
   const type = item.contentType ?? '';
-  // The card says where it opens in `action.route`: a room game (`/play?game=ID`), Hit or Miss, Last Fan Standing, or the AI game maker.
-  if (type === 'game.play' && !item.gameId && item.action?.route) {
-    const route = item.action.route;
-    const room = route.match(/[?&]game=([^&]+)/)?.[1];
-    if (room) { router.push(`/shows/${room}` as Href); return; }
-    router.push(appRoute(route) as Href);
-    return;
-  }
-  if (type === 'game.play' && item.gameId) {
-    const at = item.playAt ?? '/game-shows/rooms';
-    // A room game has its own page, with how to play and the button that opens a room.
-    const to = at === '/game-shows/rooms' ? `/shows/${encodeURIComponent(item.gameId)}` : pathFor(item.gameId, at);
-    router.push(to as Href);
-    return;
+  // A game card says where it opens in `playAt` (or `action.route`): a room game (`/play?game=ID`), Hit or Miss for a match, Last Fan Standing, or the AI game maker.
+  if (type === 'game.play') {
+    const route = item.playAt ?? item.action?.route;
+    if (route && route !== '/game-shows/rooms' && !route.startsWith('/casino/') && route !== '/betting/matches' && route !== '/fantasy/matches') {
+      const room = route.match(/[?&]game=([^&]+)/)?.[1];
+      if (room) { router.push(`/shows/${room}` as Href); return; }
+      router.push(appRoute(route) as Href);
+      return;
+    }
+    if (item.gameId) {
+      const at = item.playAt ?? '/game-shows/rooms';
+      // A room game has its own page, with how to play and the button that opens a room.
+      router.push((at === '/game-shows/rooms' ? `/shows/${encodeURIComponent(item.gameId)}` : pathFor(item.gameId, at)) as Href);
+      return;
+    }
   }
   // A fan room is a text chat (with an AI host): its own screen, never the video page.
   if (type === 'room.fan') {

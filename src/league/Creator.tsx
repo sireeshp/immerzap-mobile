@@ -120,7 +120,15 @@ export function Dashboard() {
   const hub = useCreatorHub();
   const client = useQueryClient();
   const [copied, setCopied] = useState(false);
-  const apply = useMutation({ mutationFn: () => api('/creator/application', { method: 'POST', body: {} }), onSuccess: () => client.invalidateQueries({ queryKey: ['creator-hub'] }) });
+  const form = useQuery({ queryKey: ['creator-application'], retry: false, queryFn: () => api<{ status: string; reason?: string | null; eligible: boolean; fields: { key: string; type?: string; label: string; required?: boolean }[] }>('/creator/application') });
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const apply = useMutation({
+    mutationFn: () => api('/creator/application', { method: 'POST', body: { answers } }),
+    onSuccess: () => { client.invalidateQueries({ queryKey: ['creator-application'] }); client.invalidateQueries({ queryKey: ['creator-hub'] }); },
+  });
+  const fields = form.data?.fields ?? [];
+  const missing = fields.some(f => f.required && !(answers[f.key] ?? '').trim());
+  const pending = form.data?.status === 'pending' || apply.isSuccess;
   if (hub.isLoading) return <Loading />;
   const h = hub.data;
   if (!h) return <Problem error={hub.error} />;
@@ -130,8 +138,17 @@ export function Dashboard() {
         <View style={styles.box}>
           <Text style={styles.title}>{tr('Become a creator')}</Text>
           <Muted>{tr('Get your own code and a free league. Fans who join through your link play against you, and you earn a share of what they buy.')}</Muted>
-          <Problem error={apply.error} />
-          {apply.isSuccess ? <Text style={styles.note}>{tr('Thanks. We have your application and will be in touch.')}</Text> : <Button label={tr('APPLY')} busy={apply.isPending} onPress={() => apply.mutate()} />}
+          {pending ? <Text style={styles.note}>{tr('Thanks. We have your application and will be in touch.')}</Text> : (
+            <>
+              {form.data?.status === 'rejected' && form.data.reason ? <Muted>{form.data.reason}</Muted> : null}
+              {fields.map(f => (
+                <Field key={f.key} label={`${f.label}${f.required ? ' *' : ''}`} value={answers[f.key] ?? ''} multiline={f.type === 'textarea'}
+                  onChangeText={t => setAnswers(a => ({ ...a, [f.key]: t }))} />
+              ))}
+              <Problem error={form.error ?? apply.error} />
+              <Button label={tr('APPLY')} busy={apply.isPending} disabled={missing || !fields.length} onPress={() => apply.mutate()} />
+            </>
+          )}
         </View>
         <Ways ways={h.ways} />
         <Rules rules={h.rules} />

@@ -11,7 +11,7 @@ const PLACES: Record<string, string> = {
   'game shows': '/shows', games: '/shows', 'my games': '/shows/mine', 'make a game': '/shows/create', arena: '/arena',
   account: '/account', 'my account': '/account', profile: '/people/me', wallet: '/people/wallet', 'my wallet': '/people/wallet',
   alerts: '/account/alerts', notifications: '/account/alerts', channels: '/tv', tv: '/tv', talent: '/talent', friends: '/social/friends',
-  messages: '/social/messages', 'my bets': '/betting/bets', cart: '/shop/cart', orders: '/shop/orders',
+  messages: '/social/feed', 'my bets': '/betting/bets', cart: '/shop/cart', orders: '/shop/orders',
 };
 
 export interface Destination { path: string; name: string }

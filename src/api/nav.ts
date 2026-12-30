@@ -43,7 +43,7 @@ export const BEFORE_LAYOUT: NavItem[] = [
   { itemId: 'nav_home', label: 'Home', iconName: 'home', action: 'LoadContainer', containerId: 'container_home' },
   { itemId: 'nav_live', label: 'Live', iconName: 'live_tv', action: 'LoadContainer', containerId: 'container_live' },
   { itemId: 'nav_social', label: 'Social', iconName: 'group', action: 'LoadContainer', containerId: 'container_social' },
-  { itemId: 'nav_bet', label: 'Bet', iconName: 'drag_indicator', action: 'LoadContainer', containerId: 'container_bet' },
+  { itemId: 'nav_bet', label: 'Predict', iconName: 'drag_indicator', action: 'LoadContainer', containerId: 'container_bet' },
   { itemId: 'nav_play', label: 'Play', iconName: 'sports_esports', action: 'LoadContainer', containerId: 'container_play' },
   { itemId: 'nav_shop', label: 'Shop', iconName: 'shopping_cart', action: 'LoadContainer', containerId: 'container_shop' },
 ];

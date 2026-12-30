@@ -51,9 +51,11 @@ export default function FantasyScreen() {
   useLeaveIfDisabled(matches.error);
   // One section per sport when the server groups them; a plain list otherwise.
   type Row = { head: string } | FantasyMatch;
+  // A team cannot be made once a match has started, so only matches still open are listed.
+  const open = (m: FantasyMatch) => !m.locked && !m.finished && m.status !== 'live' && m.status !== 'finished';
   const rows: Row[] = matches.data?.groups?.length
-    ? matches.data.groups.flatMap(g => [{ head: g.sport === 'esports' && !g.label ? 'Esports' : g.label }, ...g.items])
-    : matches.data?.items ?? [];
+    ? matches.data.groups.flatMap(g => { const items = g.items.filter(open); return items.length ? [{ head: g.sport === 'esports' && !g.label ? 'Esports' : g.label }, ...items] : []; })
+    : (matches.data?.items ?? []).filter(open);
 
   return (
     <Screen title={tr('Fantasy')} list={{

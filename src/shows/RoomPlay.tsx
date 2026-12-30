@@ -7,7 +7,7 @@ import { api } from '@/api/http';
 import { useRememberGame } from './resume';
 import { useChannel } from '@/api/realtime';
 import { allowLandscape, GameBoard, LockableScroll, Tabs } from '@/components/layout';
-import { Body, Button, Card, Chip, Field, go, Heading, leave, Loading, money, Muted, Problem, useLeaveIfDisabled, Wrap } from '@/components/ui';
+import { Body, Button, Card, Chip, Field, go, Heading, leave, Loading, money, Muted, PlayerPhoto, Problem, useLeaveIfDisabled, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { CreditsFor } from '@/components/Credits';
 import { CHIPS_NOTICE } from '@/play/chips';
@@ -29,7 +29,7 @@ import { LiveCall, type Call } from '@/social/LiveCall';
 import { tr } from '@/i18n/tr';
 
 /** What the last phase came to, in words. */
-function Reveal({ room, options }: { room: Room; options?: string[] }) {
+function Reveal({ room, options, title }: { room: Room; options?: string[]; title?: string }) {
   const last = room.lastReveal;
   if (!last) return null;
   const name = namer(room.players);
@@ -39,14 +39,19 @@ function Reveal({ room, options }: { room: Room; options?: string[] }) {
     if (key === 'answer' && room.gameId === 'picture_storm_360') return POSITIONS[value];
     if (key === 'shadowAt') return `column ${value[0] + 1}, row ${value[1] + 1}`;
     if (Array.isArray(value)) return value.map(v => show('', v)).join(', ');
-    if (value && typeof value === 'object') return Object.entries(value).map(([k, v]) => `${name(k)} ${show('', v)}`).join(', ');
+    if (value && typeof value === 'object') {
+      const parts = Object.entries(value).filter(([, v]) => v !== null && v !== undefined && v !== '');
+      // A record of named parts (accuser, target, correct) reads as "accuser Nova · target Piper"; a map of player to value as "Nova 3, Piper 1".
+      const named = parts.every(([k]) => !/^[a-z0-9_-]{16,}$/i.test(k) && !room.players.some(p => p.userId === k));
+      return parts.map(([k, v]) => (named ? `${label(k.replace(/([A-Z])/g, ' $1').toLowerCase())} ${show(k, v)}` : `${name(k)} ${show('', v)}`)).join(named ? ' · ' : ', ');
+    }
     if (typeof value === 'boolean') return value ? 'yes' : 'no';
     return name(String(value));
   };
   const lines = Object.entries(last.reveal).filter(([k, v]) => !['map', 'cue', 'clues', 'target'].includes(k) && v !== '' && v !== null && !(typeof v === 'object' && !Object.keys(v).length));
   if (!lines.length && !last.out.length) return null;
   return (
-    <Card title={tr('Last turn')}>
+    <Card title={title ?? tr('Last turn')}>
       {lines.map(([k, v]) => <Muted key={k}>{label(k.replace(/([A-Z])/g, ' $1').toLowerCase())}: {show(k, v)}</Muted>)}
       {last.out.length ? <Muted>{tr('Out:')} {last.out.map(name).join(', ')}</Muted> : null}
     </Card>
@@ -84,23 +89,69 @@ function QuestionStyle({ room }: { room: Room }) {
 }
 
 function Results({ room, before }: { room: Room; before?: Set<string> }) {
+  const { user } = useSession();
+  const [seed, setSeed] = useState(false);
   const results = useQuery({
     queryKey: ['show-results', room.roundId],
     queryFn: () => api<{ standings: { rank: number; userId: string; name: string; score: number; input?: string }[]; seed: string; roomScore: number }>(`/game-shows/${enc(room.gameId)}/results/${enc(room.roundId!)}`),
     enabled: !!room.roundId,
   });
+  const rows = results.data?.standings ?? [];
+  const winner = rows[0];
+  const bots = new Set(room.players.filter(p => p.ai || p.bot).map(p => p.userId));
   return (
     <>
-      <Heading>{tr('Results')}</Heading>
       <Earned before={before} />
+      {winner ? (
+        <View style={rs.hero}>
+          <Text style={rs.kicker}>{tr('GAME OVER')}</Text>
+          <Text style={rs.winner}>{winner.userId === user?.userId ? tr('You won!') : `${plainName(winner.name)} ${tr('wins')}`}</Text>
+          <Text style={rs.sub}>{`${winner.score} ${tr('points')}${results.data?.roomScore ? ` · ${tr('room score')} ${results.data.roomScore}` : ''}`}</Text>
+        </View>
+      ) : null}
       {room.prizesPaid && Object.keys(room.prizesPaid).length ? <Card title={tr('Prizes')} detail={Object.entries(room.prizesPaid).filter(([, v]) => v > 0).map(([id, v]) => `${namer(room.players)(id)}: ${v} points`).join('\n')} /> : null}
       <Problem error={results.error} />
-      {results.data?.roomScore ? <Body>{tr('Room score:')} {results.data.roomScore}</Body> : null}
-      {results.data?.standings.map(s => <Card key={s.userId} title={`${s.rank}. ${plainName(s.name)}`} detail={`${s.score} points${s.input === 'touch' ? ' · on a phone' : s.input === 'vr' ? ' · in a headset' : ''}`} />)}
-      {results.data ? <Muted>{tr('Fairness seed:')} {results.data.seed}</Muted> : null}
+      <View style={rs.board}>
+        {rows.map((r, i) => {
+          const me = r.userId === user?.userId;
+          return (
+            <View key={r.userId} style={[rs.row, me && rs.rowMe, i < rows.length - 1 && rs.rowLine]}>
+              <View style={[rs.rank, i === 0 && rs.rankFirst]}><Text style={[rs.rankText, i === 0 && { color: colors.void }]}>{r.rank}</Text></View>
+              <View style={{ flex: 1 }}>
+                <Text style={rs.name}>{`${plainName(r.name)}${me ? ` (${tr('you')})` : ''}`}</Text>
+                <Text style={rs.sub}>{[bots.has(r.userId) ? tr('Bot') : '', r.input === 'touch' ? tr('on a phone') : r.input === 'vr' ? tr('in a headset') : ''].filter(Boolean).join(' · ')}</Text>
+              </View>
+              <Text style={rs.points}>{r.score}</Text>
+            </View>
+          );
+        })}
+      </View>
+      {results.data ? (
+        <View style={{ gap: spacing.xs }}>
+          <Text style={rs.link} onPress={() => setSeed(v => !v)}>{seed ? tr('Hide the fairness check') : tr('Fairness check')}</Text>
+          {seed ? <Muted>{`${tr('Every shuffle in this game came from this seed, so anyone can replay it and confirm nothing was rigged:')} ${results.data.seed}`}</Muted> : null}
+        </View>
+      ) : null}
     </>
   );
 }
+
+const rs = StyleSheet.create({
+  hero: { backgroundColor: colors.surface, borderRadius: 16, padding: spacing.l, gap: spacing.xs, alignItems: 'center', borderWidth: 1, borderColor: colors.brand },
+  kicker: { color: colors.textMuted, fontSize: sizes.xs, fontWeight: '800', letterSpacing: 1.5 },
+  winner: { color: colors.text, fontSize: 28, fontWeight: '800', textAlign: 'center' },
+  sub: { color: colors.textMuted, fontSize: sizes.s },
+  board: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, padding: spacing.m },
+  rowMe: { backgroundColor: colors.surfaceHi },
+  rowLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  rank: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  rankFirst: { backgroundColor: colors.brand },
+  rankText: { color: colors.text, fontWeight: '800' },
+  name: { color: colors.text, fontSize: sizes.m, fontWeight: '700' },
+  points: { color: colors.text, fontSize: sizes.l, fontWeight: '800' },
+  link: { color: colors.brand, fontSize: sizes.s, fontWeight: '700' },
+});
 
 /** Between games the show sells its sponsor's things and seats you for the next one. */
 function Show({ nightId }: { nightId: string }) {
@@ -312,9 +363,9 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
       ) : null}
       {room.status === 'finished' ? (
         <>
-          <Reveal room={room} options={asked.current.before ?? asked.current.now} />
           <Results room={room} before={badgesBefore} />
-          {!nightId && !embedded ? <Button secondary label={tr('PLAY AGAIN')} onPress={() => router.replace((room.customGameId ? '/shows/community' : `/shows/${enc(room.gameId)}`) as never)} /> : null}
+          <Reveal room={room} options={asked.current.before ?? asked.current.now} title={tr('How the last round went')} />
+          {!nightId && !embedded ? <Button label={tr('PLAY AGAIN')} onPress={() => router.replace((room.customGameId ? '/shows/community' : `/shows/${enc(room.gameId)}`) as never)} /> : null}
         </>
       ) : null}
     </>
@@ -374,7 +425,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
       {
         id: 'people', title: 'People', content: (
           <>
-            {room.players.map(p => <Muted key={p.userId}>{plainName(p.name)}{p.userId === me ? ' (you)' : ''}{p.ai || p.bot ? ' · bot' : ''}{room.teams?.[p.userId] ? ` · team ${room.teams[p.userId]}` : ''}</Muted>)}
+            {room.players.map(p => <Card key={p.userId} avatar={<PlayerPhoto url={undefined} name={plainName(p.name)} size={36} />} title={`${plainName(p.name)}${p.userId === me ? ` (${tr('you')})` : ''}`} detail={[p.ai || p.bot ? tr('Bot') : '', room.teams?.[p.userId] ? `${tr('team')} ${room.teams[p.userId]}` : ''].filter(Boolean).join(' · ') || undefined} />)}
             {inRoom && room.status !== 'finished' ? <Invite roomId={room.roomId} code={room.code} /> : null}
             {inRoom && room.status !== 'finished' ? <Handoff what={() => ({ roomId: room.roomId })} note="You keep your seat and score, and this phone stays your private screen." /> : null}
             {inRoom && room.status !== 'finished' ? (

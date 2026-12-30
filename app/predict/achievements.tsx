@@ -12,7 +12,7 @@ export default function AchievementsScreen() {
   const q = useAchievements();
   const d = q.data;
   return (
-    <Screen title={tr('Badges and shields')} fill>
+    <Screen title={tr('Badges and shields')} fill wide={720 + gutter * 2}>
       <ScrollView contentContainerStyle={{ padding: gutter, gap: 12, paddingBottom: 80, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
         <SignedIn what="your badges">
           {q.isLoading ? <Loading /> : null}

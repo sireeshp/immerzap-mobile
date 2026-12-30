@@ -19,7 +19,7 @@ export default function Leaderboard() {
   const me = q.data?.me;
   const { signedIn } = useSession();
   return (
-    <Screen title={q.data?.title ?? 'Leaderboard'} fill>
+    <Screen title={q.data?.title ?? 'Leaderboard'} fill wide={720 + gutter * 2}>
       <FlatList contentContainerStyle={{ padding: gutter, gap: 12, paddingBottom: 80, maxWidth: 720, width: '100%', alignSelf: 'center' }}
         data={signedIn ? q.data?.items ?? [] : []}
         keyExtractor={l => l.userId}

@@ -19,7 +19,7 @@ export const useLiveNow = (sport?: string, game?: string) =>
 
 export const useCanGoLive = () => {
   const { signedIn } = useSession();
-  return useQuery({ queryKey: ['live-eligibility', signedIn], queryFn: () => api<{ canStream?: boolean; applyUrl?: string | null; maxOpen?: number }>('/live/eligibility'), enabled: signedIn, retry: false });
+  return useQuery({ queryKey: ['live-eligibility', signedIn], queryFn: () => api<{ canStream?: boolean; applyUrl?: string | null; maxOpen?: number; reason?: string | null; applicationStatus?: string | null }>('/live/eligibility'), enabled: signedIn, retry: false });
 };
 
 export type LiveSource = 'camera' | 'screen' | 'obs';

@@ -1,4 +1,5 @@
 /** Offer your own time: apply, then publish free slots once approved. */
+import { DateField } from '@/components/DateField';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/api/http';
@@ -21,7 +22,7 @@ function Slots({ talent }: { talent: Talent }) {
     <>
       <Heading>{tr('Your free times')}</Heading>
       {talent.availability?.flatMap(s => s.windows).map(w => <Muted key={w.start}>{when(w.start)} {tr('to')} {when(w.end)}</Muted>)}
-      <Field label={tr('Start (YYYY-MM-DD HH:MM, your time)')} value={start} onChangeText={setStart} placeholder="2027-01-31 18:00" />
+      <DateField label={tr('Start (your time)')} value={start} onChange={setStart} time min={new Date()} />
       <Field label={tr('Length in minutes')} value={minutes} onChangeText={t => setMinutes(t.replace(/\D/g, ''))} keyboardType="number-pad" />
       <Problem error={act.error} />
       <Button label={tr('ADD TIME')} busy={act.isPending} disabled={!valid}

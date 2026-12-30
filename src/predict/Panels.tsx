@@ -43,7 +43,7 @@ function Body({ url, d }: { url: string; d: any }) {
   }
   if (/^\/betting\/bets/.test(url)) {
     const list = rows<{ betId: string; selections?: { label: string; match: string }[]; stakeMinorUnits?: number; currency?: string }>(d, 'bets');
-    return list.length ? <View style={{ gap: 6 }}>{list.slice(0, 3).map(b => <Text key={b.betId} style={styles.line} numberOfLines={1}>{b.selections?.[0]?.label} · {b.selections?.[0]?.match}</Text>)}</View> : <Text style={styles.small}>{tr('No open bets.')}</Text>;
+    return list.length ? <View style={{ gap: 6 }}>{list.slice(0, 3).map(b => <Text key={b.betId} style={styles.line} numberOfLines={1}>{b.selections?.[0]?.label} · {b.selections?.[0]?.match}</Text>)}</View> : <Text style={styles.small}>{tr('No open picks.')}</Text>;
   }
   return null;
 }

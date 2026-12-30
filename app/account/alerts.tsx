@@ -33,7 +33,7 @@ function Preferences() {
           <Chip key={id} label={nameOf(id)} on={!!prefs.data?.[id]} disabled={!prefs.data || save.isPending} onPress={() => save.mutate({ [id]: !prefs.data![id] })} />
         ))}
       </Wrap>
-      <Muted>{tr('Security alerts, purchase requests and the result of your bets are always sent.')}</Muted>
+      <Muted>{tr('Security alerts, purchase requests and the result of your picks are always sent.')}</Muted>
       <Problem error={prefs.error ?? save.error} />
     </>
   );

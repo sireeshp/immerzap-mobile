@@ -2,8 +2,8 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useChannel } from '@/api/realtime';
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/api/http';
 import { openNavItem, useNavigation, type NavItem } from '@/api/navigation';
@@ -72,7 +72,7 @@ function useQuickAccess(): { id: string; label: string; icon: keyof typeof Mater
     .map(e => ({ id: `qa:${e.path}`, label: tr(e.title), icon: e.icon, route: e.path, detail: e.detail ? tr(e.detail) : undefined }));
 }
 
-function MoreMenu({ open, onClose, overflow }: { open: boolean; onClose: () => void; overflow?: { label: string; path: string; section?: string }[] }) {
+function MoreMenu({ open, onClose, overflow, right = 0 }: { open: boolean; onClose: () => void; right?: number; overflow?: { label: string; path: string; section?: string; icon?: string }[] }) {
   const links = useMoreLinks();
   const quick = useQuickAccess();
   const tabs = useMenu();
@@ -82,7 +82,7 @@ function MoreMenu({ open, onClose, overflow }: { open: boolean; onClose: () => v
   const base: { id: string; title?: string; items: NavItem[] }[] = server?.sections?.length
     ? server.sections
     : [{ id: 'more', title: undefined as string | undefined, items: links.map(l => ({ id: l.path, label: l.label, icon: l.icon, kind: 'route' as const, route: l.path })) }];
-  const lead = overflow?.length ? [{ id: 'explore', title: undefined as string | undefined, items: overflow.map(o => ({ id: `ov:${o.path}`, label: o.label, kind: 'route' as const, route: o.path })) as NavItem[] }] : [];
+  const lead = overflow?.length ? [{ id: 'explore', title: undefined as string | undefined, items: overflow.map(o => ({ id: `ov:${o.path}`, label: o.label, icon: o.icon, kind: 'route' as const, route: o.path })) as NavItem[] }] : [];
   const merged = quick.length ? [{ id: 'quick', title: tr('Quick access'), items: quick.map(q => ({ id: q.id, label: q.label, icon: q.icon, detail: q.detail, kind: 'route' as const, route: q.route })) as NavItem[] }, ...base] : base;
   // One entry for one place: a tab already on the top bar, the same route, or the same name is listed once (the first wins).
   const alias = (r: string) => (r === '/betting/wallet' ? '/points' : r === '/betting/bets' ? '/predict/mine' : r);
@@ -97,12 +97,13 @@ function MoreMenu({ open, onClose, overflow }: { open: boolean; onClose: () => v
       { id: 'acct:billing', label: tr('Billing and invoices'), icon: 'receipt-long', kind: 'route' as const, route: '/account/billing' },
       { id: 'acct:usage', label: tr('Usage'), icon: 'data-usage', kind: 'route' as const, route: '/account/usage' },
       ...(league ? [{ id: 'acct:league', label: tr('My league'), icon: 'emoji-events', kind: 'route' as const, route: '/league' }] : []),
+      { id: 'acct:signout', label: tr('Sign out'), icon: 'logout', kind: 'action' as const, action: { id: 'sign_out' } },
     ] : []),
   ] as NavItem[];
   const seenRoute = new Set<string>([...tabPaths.map(alias), ...account.map(a => a.route!)]), seenName = new Set<string>([...tabs.map(m => m.label.trim().toLowerCase()), ...account.map(a => a.label.toLowerCase())]);
   // When the server sends one flat list (no menu of its own), the menu is exactly what did not fit, grouped by the server's section names.
   const flat = !server?.sections?.length && !!overflow?.length && !!overflow.some(o => o.section);
-  const grouped = flat ? [...new Set(overflow!.map(o => o.section ?? ''))].map(name => ({ id: `s:${name}`, title: name || undefined, items: overflow!.filter(o => (o.section ?? '') === name).map(o => ({ id: `ov:${o.path}`, label: o.label, kind: 'route' as const, route: o.path })) as NavItem[] })) : undefined;
+  const grouped = flat ? [...new Set(overflow!.map(o => o.section ?? ''))].map(name => ({ id: `s:${name}`, title: name || undefined, items: overflow!.filter(o => (o.section ?? '') === name).map(o => ({ id: `ov:${o.path}`, label: o.label, icon: o.icon, kind: 'route' as const, route: o.path })) as NavItem[] })) : undefined;
   const sections = (grouped ?? [...lead, ...merged])
     .map(sec => ({ ...sec, items: sec.items.filter(i => {
       const r = alias((i.route ?? '').split('?')[0]!); const n = i.label.trim().toLowerCase();
@@ -116,12 +117,13 @@ function MoreMenu({ open, onClose, overflow }: { open: boolean; onClose: () => v
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('Close')}>
-        <View style={[styles.panel, { marginTop: insets.top + 56, maxHeight: '80%' }]} role="menu">
+        {/* `right` lines the menu's right edge up with the Explore button instead of the screen edge. */}
+        <View style={[styles.panel, { marginTop: insets.top + 56, maxHeight: '80%', alignSelf: 'flex-end', marginRight: right }]} role="menu">
           <ScrollView showsVerticalScrollIndicator={false}>
           {sections.map(sec => (
             <View key={sec.id}>
               {sec.title ? <Text style={styles.sectionTitle}>{sec.title}</Text> : null}
-              {sec.items.filter(l => !/\/account\/(alerts|language)/.test(l.route ?? '')).map(l => (
+              {sec.items.filter(l => !/\/(account\/(alerts|language)|social\/messages)/.test(l.route ?? '')).map(l => (
                 <Pressable key={l.id} accessibilityRole="menuitem" style={styles.row} onPress={() => openNavItem(l, onClose)}>
                   <MaterialIcons name={iconFor(l.icon)} size={20} color={colors.textMuted} />
                   <View style={{ flex: 1 }}>
@@ -144,8 +146,16 @@ function MoreMenu({ open, onClose, overflow }: { open: boolean; onClose: () => v
  * `wide` names the menu "More"; a phone shows ☰. `menu` is false where the page already has its own ☰ (the
  * narrow website), which lists these same links itself.
  */
-export function HeaderActions({ wide = false, menu = true, overflow }: { wide?: boolean; menu?: boolean; overflow?: { label: string; path: string; section?: string }[] }) {
+export function HeaderActions({ wide = false, menu = true, overflow }: { wide?: boolean; menu?: boolean; overflow?: { label: string; path: string; section?: string; icon?: string }[] }) {
   const [open, setOpen] = useState(false);
+  const [right, setRight] = useState(0);
+  const button = useRef<{ measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void } | null>(null);
+  const { width: screenWidth } = useWindowDimensions();
+  const openMenu = () => {
+    // Where the button ends, so the menu drops down right under it.
+    if (wide && button.current?.measureInWindow) button.current.measureInWindow((x, _y, w) => { setRight(Math.max(0, screenWidth - (x + w) - 16)); setOpen(true); });
+    else setOpen(true);
+  };
   const code = useCode();
   const own = useBadge();
   const { signedIn } = useSession();
@@ -185,11 +195,11 @@ export function HeaderActions({ wide = false, menu = true, overflow }: { wide?: 
         <>
           <Pressable
             accessibilityRole="button" accessibilityLabel={wide ? tr('Explore') : tr('Menu')} accessibilityState={{ expanded: open }}
-            style={wide ? styles.more : styles.icon} onPress={() => setOpen(true)}
+            ref={button as never} collapsable={false} style={wide ? styles.more : styles.icon} onPress={openMenu}
           >
             {wide ? <><Text style={styles.moreText}>{tr('Explore')}</Text><MaterialIcons name="expand-more" size={18} color={colors.text} /></> : <MaterialIcons name="menu" size={28} color={colors.text} />}
           </Pressable>
-          <MoreMenu open={open} onClose={() => setOpen(false)} overflow={overflow} />
+          <MoreMenu open={open} onClose={() => setOpen(false)} overflow={overflow} right={right} />
         </>
       ) : null}
     </View>
@@ -205,7 +215,7 @@ const styles = StyleSheet.create({
   pillText: { ...typography.mono, color: colors.text, fontSize: sizes.xs },
   more: { flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1, borderColor: colors.brand, borderRadius: radius.md, paddingVertical: spacing.s, paddingLeft: spacing.l, paddingRight: spacing.m },
   moreText: { color: colors.text, fontSize: sizes.s, fontWeight: '700' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'flex-end', paddingHorizontal: spacing.l },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', paddingHorizontal: spacing.l },
   panel: { minWidth: 230, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderHi, paddingVertical: spacing.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingHorizontal: spacing.l, paddingVertical: spacing.m },
   sectionTitle: { color: colors.textDim, fontSize: sizes.xs, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1, paddingHorizontal: spacing.l, paddingTop: spacing.s },

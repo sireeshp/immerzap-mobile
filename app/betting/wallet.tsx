@@ -9,6 +9,9 @@ import { useRoomy } from '@/theme/roomy';
 import { colors, sizes, spacing, typography } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
 
+/** The server says `credit` or `debit` for points, `in` or `out` for money. */
+const isIn = (t: Transaction) => t.direction === 'credit' || t.direction === 'in';
+
 export default function WalletScreen() {
   const { gutter } = useRoomy();
   const exp = useExperience();
@@ -16,7 +19,7 @@ export default function WalletScreen() {
   const w = q.data;
   const amount = (t: Transaction) => (t.amountMinor != null ? cash(t.amountMinor, w?.balance.currency ?? 'USD') : `${t.value ?? 0} ${w?.balance.unit ?? 'pts'}`);
   return (
-    <Screen title={exp.labels.walletTitle} fill>
+    <Screen title={exp.labels.walletTitle} fill wide={720 + gutter * 2}>
       <ScrollView contentContainerStyle={{ padding: gutter, gap: 12, paddingBottom: 80, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
         <SignedIn what="your balance">
           {q.isLoading ? <Loading /> : null}
@@ -35,7 +38,7 @@ export default function WalletScreen() {
                 <Text style={styles.text}>{t.description ?? t.type}</Text>
                 <Text style={styles.small}>{new Date(t.createdAt).toLocaleString()}{t.status && t.status !== 'completed' ? ` · ${t.status}` : ''}</Text>
               </View>
-              <Text style={[styles.amount, { color: t.direction === 'in' ? colors.betting : colors.text }]}>{t.direction === 'in' ? '+' : '−'}{amount(t)}</Text>
+              <Text style={[styles.amount, { color: isIn(t) ? colors.betting : colors.text }]}>{isIn(t) ? '+' : '−'}{amount(t)}</Text>
             </View>
           )} /> : null}
         </SignedIn>

@@ -53,6 +53,11 @@ const MAP: Record<string, MaterialIconName> = {
   data: 'data-usage',
   help: 'help-outline',
 
+  bolt: 'bolt', groups: 'groups', mic: 'mic', insights: 'insights', gavel: 'gavel', auto_awesome: 'auto-awesome',
+  sports_score: 'sports-score', play_circle: 'play-circle-outline', login: 'login', 'verified-user': 'verified-user',
+  receipt: 'receipt-long', star: 'star', store: 'storefront', gift: 'card-giftcard', handshake: 'handshake',
+  school: 'school', trending: 'trending-up', swap: 'swap-horiz', flag: 'flag', explore: 'explore',
+
   // Misc
   play: 'play-arrow',
   pause: 'pause',

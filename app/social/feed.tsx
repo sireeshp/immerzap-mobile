@@ -25,7 +25,6 @@ function FeedBody() {
       empty: feed.data ? <Empty>{tr('No posts yet.')}</Empty> : null,
     }}>
       <Card icon="forum" title={tr('Communities')} onPress={() => go('/social/communities')} />
-      <Card icon="mail" title={tr('Messages')} onPress={() => go('/social/messages')} />
       <Field value={text} onChangeText={setText} placeholder={tr('Share something')} multiline maxLength={2000} />
       <Button label={tr('POST')} busy={post.isPending} disabled={!text.trim()}
         onPress={() => post.mutate(() => api('/posts', { body: { text: text.trim() } }).then(() => setText('')))} />
@@ -43,7 +42,6 @@ export default function FeedScreen() {
   return (
     <Screen title={tr('Feed')}>
       <Card icon="forum" title={tr('Communities')} onPress={() => go('/social/communities')} />
-      <Card icon="mail" title={tr('Messages')} onPress={() => requireSignIn(signedIn) && go('/social/messages')} />
       <SignedIn why={tr('Sign in to see the feed and post.')}><></></SignedIn>
     </Screen>
   );

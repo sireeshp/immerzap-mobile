@@ -29,7 +29,7 @@ export const SCREEN_ROUTES: Record<string, string> = {
   screen_winnings: '/account/earnings', screen_notifications: '/account/alerts', screen_casino: '/casino',
   screen_fantasy: '/fantasy', screen_talent: '/talent', screen_channels: '/tv', screen_ai_studio: '/studio',
   screen_arena: '/arena', screen_player_search: '/insights/player', screen_devices: '/account/devices',
-  screen_kyc: '/account/verify', screen_xi_planner: '/fantasy/xi', screen_hit_or_miss: '/hitormiss', screen_voice: '/voice', screen_handoff: '/account/handoff',
+  screen_kyc: '/account/verify', screen_xi_planner: '/fantasy/xi', screen_hit_or_miss: '/hitormiss', screen_voice: '/voice', screen_handoff: '/account/handoff', screen_perks: '/perks', screen_rivalry: '/predict/rivalry', screen_momentum: '/momentum', screen_squad_battle: '/squad/open',
 };
 
 /** Where a server screen opens: the app's own screen, or the generic one. */
@@ -38,7 +38,32 @@ export const pathForScreen = (screenId: string) => SCREEN_ROUTES[screenId] ?? `/
 /** The generic screen can show lists. It cannot do what a form asks, so a form with no screen of its own is not offered. */
 export function canOpen(screenId: string, screen?: ServerScreen): boolean {
   if (SCREEN_ROUTES[screenId]) return true;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  if ((require('@/features/registry') as { FEATURES: Record<string, unknown> }).FEATURES[screenId]) return true;
   return !!screen && screen.layout !== 'form' && screen.layout !== 'dialog' && screen.modules.some(m => !!m.dataUrl);
+}
+
+/**
+ * Not places to go. The backend's feature catalogue gives each feature a scope: a match module or a room module
+ * opens from that match or room, and the live-only global screens (momentum, what-if, parallel) have nothing to
+ * show outside a live match. Everything else ("global screen" and "profile" scope) stays in the menu.
+ */
+export const MATCH_ONLY = new Set([
+  // match modules
+  'screen_crowd', 'screen_fog_mode', 'screen_xi_planner', 'screen_esports_markets', 'screen_esports_teams', 'screen_hit_or_miss',
+  'screen_match_wall', 'screen_debates', 'screen_micro_quests', 'screen_pulse', 'screen_billboards', 'screen_ai_rooms',
+  // room modules
+  'screen_squad_battle', 'screen_director',
+  // global screens that only work on a live match
+  'screen_momentum', 'screen_scenarios', 'screen_parallel',
+]);
+
+/** A menu entry for something done during one match: it opens from that match, so the menu leaves it out. */
+export function matchOnlyRoute(route: string): boolean {
+  const id = decodeURIComponent(route.match(/^\/screen\/([^/?]+)/)?.[1] ?? '');
+  if (id && MATCH_ONLY.has(id)) return true;
+  const path = route.split('?')[0];
+  return Object.entries(SCREEN_ROUTES).some(([sid, r]) => MATCH_ONLY.has(sid) && r === path);
 }
 
 export function useMenu(): MenuSection[] {
@@ -57,6 +82,7 @@ export function useMenu(): MenuSection[] {
         if (item.action !== 'OpenScreen' || !item.screenId) return false;
         // Already signed in: no sign-in entry.
         if (item.screenId === 'screen_login') return !signedIn;
+        if (MATCH_ONLY.has(item.screenId)) return false;
         const screen = byId.get(item.screenId);
         if (screen && (screen.enabled === false || !gate(screen.feature))) return false;
         if (!gate(featureForPath(SCREEN_ROUTES[item.screenId] ?? ''))) return false;

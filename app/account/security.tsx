@@ -2,10 +2,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
 import { api } from '@/api/http';
 import { Body, Button, Card, Field, Heading, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
 import { confirm } from '@/shop/api';
+import { colors, radius, spacing } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
 
 type Type = 'totp' | 'sms' | 'email';
@@ -15,12 +17,21 @@ interface Security {
   passkeys?: { id: string; name: string }[];
 }
 
+/** A copy button that shows a tick for a moment, so it is clear the text was copied. */
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try { await Clipboard.setStringAsync(text); setDone(true); setTimeout(() => setDone(false), 2000); } catch { setDone(false); }
+  };
+  return <Button secondary label={done ? `\u2713 ${tr('COPIED')}` : label} onPress={copy} />;
+}
+
 function Codes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   return (
     <Card title={tr('Save your recovery codes')}>
       <Muted>{tr('Each works once if you lose your phone. They are shown only now.')}</Muted>
       {codes.map(c => <Body key={c}>{c}</Body>)}
-      <Button secondary label={tr('COPY')} onPress={() => Clipboard.setStringAsync(codes.join('\n'))} />
+      <CopyButton label={tr('COPY')} text={codes.join('\n')} />
       <Button label={tr('I HAVE SAVED THEM')} onPress={onDone} />
     </Card>
   );
@@ -30,7 +41,17 @@ function Setup({ type, hasPhone, onDone }: { type: Type; hasPhone?: boolean; onD
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const start = useMutation({
-    mutationFn: () => api<{ secret?: string; otpauthUri?: string }>(`/me/security/${type}/start`, { body: type === 'sms' && !hasPhone ? { phone: phone.trim() } : {} }),
+    mutationFn: async () => {
+      // A text that cannot be sent should say so, not spin for ever.
+      const stop = new AbortController();
+      const timer = setTimeout(() => stop.abort(), 20000);
+      try {
+        return await api<{ secret?: string; otpauthUri?: string }>(`/me/security/${type}/start`, { body: type === 'sms' && !hasPhone ? { phone: phone.trim() } : {}, signal: stop.signal });
+      } catch (e) {
+        if (stop.signal.aborted) throw new Error(type === 'totp' ? 'This took too long. Try again.' : 'We could not send the code. Check the number and try again.');
+        throw e;
+      } finally { clearTimeout(timer); }
+    },
   });
   const confirmIt = useMutation({
     mutationFn: () => api<{ recoveryCodes?: string[] }>(`/me/security/${type}/confirm`, { body: { code: code.trim() } }),
@@ -48,9 +69,17 @@ function Setup({ type, hasPhone, onDone }: { type: Type; hasPhone?: boolean; onD
         <>
           {type === 'totp' && start.data?.secret ? (
             <>
-              <Muted>{tr('Add this key to your authenticator app, then type the 6-digit code it shows.')}</Muted>
-              <Body>{start.data.secret}</Body><Button secondary label={tr('COPY KEY')} onPress={() => Clipboard.setStringAsync(start.data!.secret!)} />
-              {start.data.otpauthUri ? <Button secondary label={tr('OPEN IN AUTHENTICATOR')} onPress={() => Linking.openURL(start.data!.otpauthUri!).catch(() => undefined)} /> : null}
+              <Muted>{tr('Scan this QR code with your authenticator app, then type the 6-digit code it shows.')}</Muted>
+              {start.data.otpauthUri ? (
+                <View style={{ alignItems: 'center', padding: spacing.m, backgroundColor: colors.text, borderRadius: radius.md, alignSelf: 'center' }}>
+                  <QRCode value={start.data.otpauthUri} size={180} color={colors.void} backgroundColor={colors.text} />
+                </View>
+              ) : null}
+              <Muted>{tr('Works with Google Authenticator, Microsoft Authenticator, Authy, 1Password, Bitwarden and any app that reads TOTP codes.')}</Muted>
+              <Muted>{tr('Cannot scan? Type this key into the app instead:')}</Muted>
+              <Body>{start.data.secret}</Body>
+              <CopyButton label={tr('COPY KEY')} text={start.data.secret} />
+              {start.data.otpauthUri && Platform.OS !== 'web' ? <Button secondary label={tr('OPEN IN AUTHENTICATOR')} onPress={() => Linking.openURL(start.data!.otpauthUri!).catch(() => undefined)} /> : null}
             </>
           ) : <Muted>{tr('We sent you a code.')}</Muted>}
           <Field label={tr('6-digit code')} value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" />

@@ -2,7 +2,8 @@
 import { useRoomy } from '@/theme/roomy';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '@/api/http';
 import { SyncHint } from '@/components/SyncHint';
 import { go } from '@/components/ui';
@@ -33,6 +34,9 @@ export function ContinueWatching() {
   });
 
   const local = useContinue();
+  const scroller = useRef<{ scrollTo: (o: { x: number; animated: boolean }) => void } | null>(null);
+  const at = useRef(0);
+  const nudge = (d: number) => { at.current = Math.max(0, at.current + d * 360); scroller.current?.scrollTo({ x: at.current, animated: true }); };
   // A match is drawn as the same card Home shows for it (found in the lists already loaded), so it is the same card with live numbers.
   const home = useContainer('container_home').data;
   const client = useQueryClient();
@@ -44,8 +48,16 @@ export function ContinueWatching() {
   if (!rows.data?.length && !local.length) return null;
   return (
     <View style={styles.block}>
-      <Text style={[styles.heading, side]}>{tr('CONTINUE')}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.row, side, large && { gap: spacing.xl }]}>
+      <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, side]}>
+        <Text style={styles.heading}>{tr('CONTINUE')}</Text>
+        {Platform.OS === 'web' ? (
+          <View style={{ flexDirection: 'row', gap: spacing.s }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Scroll left" onPress={() => nudge(-1)}><MaterialIcons name="chevron-left" size={28} color={colors.text} /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Scroll right" onPress={() => nudge(1)}><MaterialIcons name="chevron-right" size={28} color={colors.text} /></Pressable>
+          </View>
+        ) : null}
+      </View>
+      <ScrollView ref={(r: unknown) => { scroller.current = r as never; }} horizontal onScroll={e => { at.current = e.nativeEvent.contentOffset.x; }} scrollEventThrottle={50} showsHorizontalScrollIndicator={Platform.OS === 'web'} contentContainerStyle={[styles.row, side, large && { gap: spacing.xl }]}>
         {local.map(e => {
           const card = e.kind === 'match' || e.kind === 'predict' ? cardFor(e.id) : undefined;
           if (card) return <View key={`${e.kind}:${e.id}`} style={{ width: 340 }}><BettingCard item={card} /></View>;

@@ -51,7 +51,7 @@ export default function BettingScreen() {
   const data = matches.data;
 
   return (
-    <Screen title={exp.legacy ? 'Betting' : exp.labels.title} chips={data?.simulated ? data.chipsNotice ?? true : false} list={{
+    <Screen title={exp.labels.title} chips={data?.simulated ? data.chipsNotice ?? true : false} list={{
       data: data?.items ?? [], key: m => m.matchId,
       render: m => <Card title={`${m.home} v ${m.away}`} detail={`${m.league} · ${scoreLine(m)}`} onPress={() => go(`/betting/${encodeURIComponent(m.matchId)}`)} />,
     }}>

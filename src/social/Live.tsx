@@ -8,7 +8,7 @@ import { useSession } from '@/state/session';
 
 // The sections friends can be told about. Everything else is just "online".
 const SECTIONS: [string, string, string][] = [
-  ['/casino', 'casino', 'Casino'], ['/betting', 'betting', 'Betting'], ['/shows', 'game', 'Game shows'], ['/host', 'watching', 'A match'],
+  ['/casino', 'casino', 'Casino'], ['/betting', 'betting', 'Predict'], ['/shows', 'game', 'Game shows'], ['/host', 'watching', 'A match'],
   ['/fantasy', 'game', 'Fantasy'], ['/games', 'game', "Friends' games"], ['/detail', 'watching', 'Watching'],
   ['/watch', 'watching', 'A watch party'], ['/shop', 'shop', 'Shop'],
 ];

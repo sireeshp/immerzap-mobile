@@ -27,6 +27,7 @@ import { AnalystCards } from '@/match/Chat';
 import { useCan } from '@/predict/api';
 import { useSession } from '@/state/session';
 import { BallCompare, OverByOver, PhaseAnalysis, SeriesLeaders, WinProbability } from '@/match/Live';
+import { MatchMomentum } from '@/match/Momentum';
 import { MatchTabs, registerScroller, showTab, type MatchTab } from '@/match/Tabs';
 import { ScorecardPanel } from '@/match/Scorecard';
 import { AtTheCrease, Compare, Charts, Players, Stats, Timeline } from '@/match/Sections';
@@ -34,8 +35,9 @@ import { FinishedHero, MatchWrapup, ResultTab } from '@/match/Result';
 import { AnalysisDepth, MatchScenarios, ParallelCard } from '@/match/Games';
 import { MarketView } from '@/match/Extras';
 import { Together } from '@/match/Together';
+import { StatTiles } from '@/match/StatTiles';
+import { LiveMoments } from '@/match/LiveMoments';
 import { FanWall } from '@/match/Wall';
-import { PlayTab } from '@/match/Play';
 import { BreakBanner, MatchAd, MatchStreams } from '@/match/Around';
 import { AnalystPicks, BillboardTicker, CrowdBar, TvDelay, useDelayedScore } from '@/match/Crowd';
 import { MatchCommunity, MatchFriends, MatchStanding } from '@/match/Social';
@@ -83,30 +85,31 @@ function panels(data: MatchExperience, exp: Experience, tv: { wait: number; set:
   const esports = data.experience.layout?.family === 'esports' || data.match.sport === 'generic';
   if (esports) watch.unshift(<MatchStreams key="streams" data={data} first />); else watch.push(<MatchStreams key="streams" data={data} />);
   if (matchupOn && !over && (has('players', 'playerStatistics') || on.has('overview'))) watch.push(<AtTheCrease key="crease" data={data} />);
-  // Everything below the live score sits behind four tabs; the Stats & AI tab has its own pills, and a pill with nothing to show is left out.
+  // Everything below the live score sits behind four tabs; the Stats tab has its own pills, and a pill with nothing to show is left out.
   const isWicket = (c: { chartId: string }) => /wicket/i.test(c.chartId);
   const winProb = (data.markets[0]?.selections ?? []).filter(x => x.probability != null).length >= 2;
   const maps = (data.esports ?? data.experience.esports)?.games?.length ? [<MapsTab key="maps" data={data} />] : [];
   // What each server tab id draws, and which pill it joins.
   const draw: Record<string, { pill: string; nodes: () => ReactNode[] }> = {
-    overs: { pill: 'overs', nodes: () => (cricket && data.resources.overSummaries ? [<OverByOver key="overs" data={data} />] : []) },
-    maps: { pill: 'overs', nodes: () => maps },
+    overs: { pill: 'live', nodes: () => (cricket && data.resources.overSummaries ? [<StatTiles key="tiles" data={data} />, <OverByOver key="overs" data={data} />] : []) },
+    maps: { pill: 'live', nodes: () => maps },
     teams: { pill: 'teams', nodes: () => [<TeamsTab key="teams" matchId={data.matchId} />] },
     analysis: { pill: 'analysis', nodes: () => [
       ...(winProb ? [<WinProbability key="win" data={data} />] : []),
       ...(data.resources.analysis ? [<PhaseAnalysis key="analysis" data={data} />] : []),
+      <AnalysisDepth key="depth" matchId={data.matchId} on />,
     ] },
-    statistics: { pill: 'stats', nodes: () => (has('statistics') ? [<Stats key="stats" data={data} />] : []) },
-    scorecard: { pill: 'stats', nodes: () => (data.resources.scorecard ? [<ScorecardPanel key="scorecard" data={data} />] : []) },
-    charts: { pill: 'stats', nodes: () => (has('charts', 'interactiveCharts') ? [<Charts key="charts" data={data} show={c => !isWicket(c)} />] : []) },
-    series: { pill: 'stats', nodes: () => (data.resources.seriesStats ? [<SeriesLeaders key="series" data={data} />] : []) },
-    comparison: { pill: 'stats', nodes: () => (cricket && data.resources.ballComparison && has('charts', 'interactiveCharts') ? [<BallCompare key="ballcmp" data={data} />] : []) },
+    statistics: { pill: 'analysis', nodes: () => (has('statistics') ? [<Stats key="stats" data={data} />] : []) },
+    scorecard: { pill: 'scorecard', nodes: () => (data.resources.scorecard ? [<ScorecardPanel key="scorecard" data={data} />] : []) },
+    charts: { pill: 'live', nodes: () => (has('charts', 'interactiveCharts') ? [<Charts key="charts" data={data} show={c => !isWicket(c)} />] : []) },
+    series: { pill: 'series', nodes: () => (data.resources.seriesStats ? [<SeriesLeaders key="series" data={data} />] : []) },
+    comparison: { pill: 'analysis', nodes: () => (cricket && data.resources.ballComparison && has('charts', 'interactiveCharts') ? [<BallCompare key="ballcmp" data={data} />] : []) },
     players: { pill: 'players', nodes: () => (has('players', 'playerStatistics') ? [<Players key="players" data={data} />, <Compare key="cmp" data={data} />] : []) },
   };
   draw.lineups = draw.players!; draw.boxscore = draw.players!;
   const ids = layout ? [...layout.tabs].sort((x, y) => (x.order ?? 0) - (y.order ?? 0)) : ['overs', 'analysis', 'statistics', 'scorecard', 'charts', 'series', 'comparison', 'players'].map(id => ({ id, label: '' }));
   const pills = new Map<string, MatchTab>();
-  const names: Record<string, string> = { overs: cricket ? 'Over by over' : 'Play by play', analysis: 'Analysis', stats: 'Stats', players: 'Players', teams: 'Teams' };
+  const names: Record<string, string> = { live: 'Live', scorecard: 'Scorecard', analysis: 'Analysis', series: 'Series', players: 'Players', teams: 'Teams' };
   for (const t of ids) {
     const d = draw[t.id];
     if (!d) continue;
@@ -115,11 +118,11 @@ function panels(data: MatchExperience, exp: Experience, tv: { wait: number; set:
     const have = pills.get(d.pill);
     if (have) have.nodes.push(...nodes);
     // The pill takes the server's word for what it is called (Over by over, Maps, Box score).
-    else pills.set(d.pill, { id: d.pill, label: t.label || names[d.pill]!, nodes: [...nodes] });
+    else pills.set(d.pill, { id: d.pill, label: names[d.pill]!, nodes: [...nodes] });
   }
   const tabs: MatchTab[] = [];
   if (over) tabs.push({ id: 'result', label: 'Match report', nodes: [<ResultTab key="result" data={data} />] });
-  tabs.push(...['overs', 'analysis', 'stats', 'players', 'teams'].flatMap(k => (pills.has(k) ? [pills.get(k)!] : [])));
+  tabs.push(...['live', 'scorecard', 'analysis', 'series', 'players', 'teams'].flatMap(k => (pills.has(k) ? [pills.get(k)!] : [])));
   return { watch, read, side, tabs, history: has('activity'), aiOn: has('ai', 'aiChat'), timelineOn: has('timeline'), flashOn: (layout ? layout.flash?.enabled !== false : true) && data.openSelectionCount !== 0 };
 }
 
@@ -203,20 +206,22 @@ export default function MatchScreen() {
 
   // The four tabs. The score, the video and who is at the crease stay above them whichever is open.
   // The server puts a Play tab first on every match layout; it is drawn only when the layout lists it.
-  const playTab = d?.experience.layout?.tabs.find(t => t.id === 'play');
   const tabs: MatchTab[] = d && p ? [
     { id: 'predict', label: exp.labels?.tab ?? 'Predict', nodes: [
       over ? <MatchWrapup key="wrap" data={d} />
         : blocked ? <View key="blocked" style={styles.restricted}><Text style={styles.restrictedText}>{exp.restriction?.message ?? exp.message ?? 'Not available where you are.'}</Text></View>
         : <View key="pick" style={styles.col}><MatchStanding matchId={d.matchId} /><PickRail data={d} flash={p.flashOn} /></View>,
+      <LiveMoments key="moments" matchId={d.matchId} status={d.match.status} over={over} />,
       <AnalystPicks key="analysts" matchId={d.matchId} on={!blocked && !over} />,
       <CrowdBar key="crowd" matchId={d.matchId} on={!blocked && !over} />,
       <MatchAd key="ad-picks" data={d} slot="below_picks" />,
       <MatchTop10 key="top10" matchId={d.matchId} />,
       <MatchCommunity key="community" data={d} />,
+      <MatchMomentum key="momentum" matchId={d.matchId} live={d.match.status === 'live' && !blocked && ['cricket', 'football'].includes(d.match.sport)} />,
+      <MatchScenarios key="scen" matchId={d.matchId} on={!blocked} cricket={d.experience.layout ? d.experience.layout.family === 'cricket' : d.match.sport === 'cricket'} status={d.match.status} />,
+      <ParallelCard key="par" matchId={d.matchId} on={!blocked && !over} />,
       <MarketView key="market" matchId={d.matchId} home={d.match.teams[0]?.name ?? 'Home'} away={d.match.teams[1]?.name ?? 'Away'} on={!blocked} />,
     ] },
-    ...(playTab ? [{ id: 'play', label: playTab.label || 'Play', nodes: [<PlayTab key="play" data={d} />] }] : []),
     { id: 'commentary', label: 'Commentary', nodes: [
       // Fan chat and the match story are two tabs, so neither is a long scroll below the other.
       <MatchTabs key="comm" tabs={[
@@ -229,17 +234,14 @@ export default function MatchScreen() {
       <MatchFriends key="friends" data={d} />,
       <Together key="more" matchId={d.matchId} over={over} live={d.match.status === 'live'} cricket={d.experience.layout ? d.experience.layout.family === 'cricket' : d.match.sport === 'cricket'} part="more" />,
     ] },
-    { id: 'intel', label: 'Stats & AI', alias: ['ai', 'analysis', 'stats', 'players', 'overs', 'result'], nodes: [
+    { id: 'intel', label: 'Stats', alias: ['ai', 'analysis', 'stats', 'players', 'overs', 'result'], nodes: [
       p.tabs.length ? <MatchTabs key="pills" tabs={p.tabs} /> : null,
-      <MatchScenarios key="scen" matchId={d.matchId} on={!blocked} />,
-      <ParallelCard key="par" matchId={d.matchId} on={!blocked && !over} />,
-      <AnalysisDepth key="depth" matchId={d.matchId} on={!blocked} />,
       // Ask AI sits at the foot of the tab, where the thumb is.
     ].filter(Boolean) as ReactNode[] },
     ...(merchOn ? [{ id: 'merch', label: 'Merch', nodes: [<MatchMerch key="merch" />] }] : []),
   ] : [];
-  // Predict first, then Stats & AI, then the rest in the order they were built.
-  const ORDER = ['predict', 'intel'];
+  // Predict first, then Together, then Stats & AI, then the rest in the order they were built.
+  const ORDER = ['predict', 'together', 'intel'];
   tabs.sort((x, y) => (ORDER.indexOf(x.id) + 1 || 99) - (ORDER.indexOf(y.id) + 1 || 99));
 
   return (

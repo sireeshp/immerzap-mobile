@@ -14,16 +14,27 @@ import Fantasy from '../../app/fantasy/[matchId]';
 import Product from '../../app/shop/[id]';
 import GoLive from '../../app/live/go';
 import Rooms from '../../app/rooms/index';
+import Momentum from '../../app/momentum/[matchId]';
+import Squad from '../../app/squad/[matchId]';
+import Billboards from '../../app/billboards/[matchId]';
+import Tactics from '../../app/tactics/[matchId]';
+import Coach from '../../app/coach/[matchId]';
 import AddStream from './AddStream';
 import { tr } from '@/i18n/tr';
 
-type Want = { kind: 'hitormiss' | 'xi' | 'screen' | 'invite' | 'room' | 'challenge' | 'fantasy' | 'product' | 'stream' | 'golive' | 'rooms'; params: Record<string, string> };
+type Want = { kind: 'hitormiss' | 'xi' | 'screen' | 'invite' | 'room' | 'challenge' | 'fantasy' | 'product' | 'stream' | 'golive' | 'rooms' | 'momentum' | 'squad' | 'billboards' | 'tactics' | 'coach'; params: Record<string, string> };
 let opener: ((w: Want | null) => void) | null = null;
 
 /** Which dialog a path belongs to, or null when it has to be a page. */
 function parse(path: string): Want | null {
   let m = path.match(/^\/hitormiss\/([^/?]+)/);
   if (m) return { kind: 'hitormiss', params: { matchId: m[1]! } };
+  m = path.match(/^\/(billboards|tactics|coach)\/([^/?]+)/);
+  if (m) return { kind: m[1] as 'billboards' | 'tactics' | 'coach', params: { matchId: m[2]! } };
+  m = path.match(/^\/squad\/([^/?]+)/);
+  if (m) return { kind: 'squad', params: { matchId: m[1]! } };
+  m = path.match(/^\/momentum\/([^/?]+)/);
+  if (m) return { kind: 'momentum', params: { matchId: m[1]! } };
   m = path.match(/^\/fantasy\/xi\/([^/?]+)/);
   if (m) return { kind: 'xi', params: { matchId: m[1]! } };
   m = path.match(/^\/fantasy\/([^/?]+)(?:\?contest=([^&]+))?$/);
@@ -61,7 +72,7 @@ export function MatchSheetHost() {
   useEffect(() => { setWant(null); }, [path]);
   if (!want) return null;
   const close = () => setWant(null);
-  const Body = { hitormiss: HitOrMiss, xi: PredictXi, screen: ServerScreenView, invite: Invite, room: NewRoom, challenge: CreateChallenge, fantasy: Fantasy, product: Product, stream: AddStream, golive: GoLive, rooms: Rooms }[want.kind];
+  const Body = { hitormiss: HitOrMiss, xi: PredictXi, screen: ServerScreenView, invite: Invite, room: NewRoom, challenge: CreateChallenge, fantasy: Fantasy, product: Product, stream: AddStream, golive: GoLive, rooms: Rooms, momentum: Momentum, squad: Squad, billboards: Billboards, tactics: Tactics, coach: Coach }[want.kind];
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View style={styles.wrap}>

@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
   cardImage: { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md },
   cardTitle: { color: colors.text, fontSize: sizes.l, fontWeight: '700' },
-  input: { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.m },
+  input: { color: colors.text, backgroundColor: colors.void, borderColor: colors.borderHi, borderWidth: 1, borderRadius: radius.md, padding: spacing.m },
   heading: { color: colors.textDim, fontSize: sizes.xs, marginTop: spacing.m, ...typography.eyebrow },
   muted: { color: colors.textMuted, fontSize: sizes.m, lineHeight: 20 },
   text: { color: colors.text, fontSize: sizes.l, lineHeight: 22 },

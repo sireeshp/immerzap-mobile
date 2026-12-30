@@ -35,11 +35,14 @@ function Accounts() {
     [{ text: 'Cancel', style: 'cancel' }, { text: 'Disconnect', style: 'destructive', onPress: () => act.mutate(() => api(`/me/connected-accounts/${provider}`, { method: 'DELETE' })) }],
   );
 
+  const shown = PROVIDERS.filter(([id]) => account.data?.connectedAccounts[id] || getToken[id]);
   if (!account.data) return account.error ? <Problem error={account.error} /> : <Loading />;
   return (
     <>
-      {account.data.email ? <Muted>{account.data.email}</Muted> : null}
+      <Muted>{tr('Link your Apple or Google account so you can sign in to this account with one tap, without a password.')}</Muted>
+      {account.data.email ? <Muted>{`${tr('Signed in as')} ${account.data.email}`}</Muted> : null}
       <Problem error={act.error} />
+      {shown.length === 0 ? <Muted>{tr('Nothing to connect on the website. Open the Immerzap app on your phone to link Apple or Google, and any you link there will show here.')}</Muted> : null}
       {PROVIDERS.map(([id, name]) => {
         const linked = account.data!.connectedAccounts[id];
         if (!linked && !getToken[id]) return null;

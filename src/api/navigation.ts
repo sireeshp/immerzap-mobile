@@ -23,7 +23,7 @@ export interface NavItem {
   kind?: 'route' | 'url' | 'value' | 'action'; requiresAuth?: boolean;
   route?: string; url?: string; value?: string; action?: NavAction;
 }
-export interface NavTab { id: string; label: string; icon?: string; route: string; /** Links, values and other non-screen entries carry no route. */ kind?: string; url?: string; containerId?: string; badge?: string | number | null; highlighted?: boolean; title?: string; items?: NavItem[]; /** The group an extra item belongs to (Quick access, Explore, ...). */ section?: string }
+export interface NavTab { id: string; label: string; icon?: string; route: string; /** Links, values and other non-screen entries carry no route. */ kind?: string; url?: string; containerId?: string; badge?: string | number | null; highlighted?: boolean; title?: string; items?: NavItem[]; /** The group an extra item belongs to (Quick access, Explore, ...). */ section?: string; /** What the feature is: a screen of its own, a match or room module, or part of the profile. */ scope?: 'screen' | 'match' | 'room' | 'profile'; phases?: string[] }
 export interface NavMenu { title?: string; sections?: { id: string; title?: string; items: NavItem[] }[] }
 export interface AccountMenu extends NavMenu {
   header?: { signedIn: boolean; title?: string; subtitle?: string; icon?: string; note?: string };

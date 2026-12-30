@@ -59,8 +59,8 @@ const ACCOUNT_LABEL = /wallet|token|earnings|orders/i;
 const NOT_ACCOUNT_PATHS = new Set(['/bet', '/play', '/betting/bets', '/predict/leaderboard', '/predict/challenges', '/capsules', '/market-picks', '/predict/community', '/predict/achievements', '/casino/history', '/casino/live', '/betting', '/fanroom/join']);
 const GROUPS: [string, string[]][] = [
   ['Profile and sign-in', ['/account/avatar', '/account/details', '/account/security', '/people/security', '/account/connected', '/account/devices', '/account/link', '/account/language', '/welcome?step=preferences']],
-  ['Wallet and plans', ['/betting/wallet', '/points', '/account/plans', '/account/billing', '/account/usage', '/screen/screen_perks', '/shop/coupons', '/passes']],
-  ['Activity', ['/account/alerts', '/social/messages', '/invite', '/badges', '/wardrobe', '/stadium']],
+  ['Wallet and plans', ['/betting/wallet', '/points', '/account/plans', '/account/billing', '/account/usage', '/account/codes', '/perks', '/shop/coupons', '/passes']],
+  ['Activity', ['/account/alerts', '/invite', '/badges', '/wardrobe', '/stadium']],
   ['Privacy and safety', ['/account/privacy', '/wellbeing', '/betting/responsible', '/betting/eligibility', '/casino/fair', '/account/address', '/account/location']],
   ['Shopping', ['/shop/wishlist', '/shop/cart', '/shop/auctions']],
 ];
@@ -118,6 +118,7 @@ function AppOnlyEntries() {
     .filter(e => !['/betting/responsible', '/betting/eligibility'].includes(e.path) || (exp.mode === 'bet' && exp.money))
     .filter(e => { const cap = PREDICT_CAP[e.path]; return !cap || can(exp, cap); })
     .filter(e => e.path !== '/betting/wallet' || (!exp.legacy && exp.mode !== 'off'))
+        .map(e => (e.path === '/wellbeing' && !(exp.mode === 'bet' && exp.money && !exp.legacy) ? { ...e, title: 'Parental controls', detail: 'Limits protected by a PIN' } : e))
     .map(e => (e.path === '/betting/bets' && e.title === 'My picks' ? { ...e, title: exp.labels.history } : e.path === '/betting' ? { ...e, title: exp.mode === 'bet' ? 'Picks slip' : 'Points balance' } : e));
   const mine = shown.filter(e => !NOT_ACCOUNT_PATHS.has(e.path) && !['/bet', '/play'].includes(e.path));
   if (!mine.length) return null;
@@ -143,6 +144,7 @@ const PREDICT_CAP: Record<string, string> = { '/predict/leaderboard': 'leaderboa
 
 /** The account menu exactly as the server sends it: who this is, its sections, the footer and the buttons. */
 function ServerAccount({ menu }: { menu: AccountMenu }) {
+  const { signedIn } = useSession();
   return (
     <Screen title={menu.title ?? tr('Account')}>
       <AccountBar />
@@ -157,6 +159,7 @@ function ServerAccount({ menu }: { menu: AccountMenu }) {
       ))}
       {(menu.footer ?? []).map(i => <Card key={i.id} icon={iconFor(i.icon)} title={i.label} detail={i.detail} onPress={() => openNavItem(i)} />)}
       {(menu.buttons ?? []).map(i => <Button key={i.id} secondary label={i.label.toUpperCase()} onPress={() => openNavItem(i)} />)}
+      {signedIn && ![...(menu.buttons ?? []), ...(menu.footer ?? [])].some(i => i.action?.id === 'sign_out') ? <Button secondary label={tr('SIGN OUT')} onPress={() => { signOut().catch(() => undefined); }} /> : null}
     </Screen>
   );
 }
