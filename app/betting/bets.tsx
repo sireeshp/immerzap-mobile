@@ -64,7 +64,7 @@ function Picks() {
           <Windowed items={picks.data.items} noun="picks" gap={0} render={p => {
             const c = STATUS[p.result] ?? colors.textMuted;
             const status = <Text style={[styles.status, { color: c, backgroundColor: `${c}22` }]}>{resultWords(exp.labels, p.result).toUpperCase()}</Text>;
-            const pts = <Text style={[styles.pts, p.result === 'correct' && { color: '#00C853' }]}>{p.result === 'correct' ? `+${p.pointsEarned} pts` : p.result === 'pending' ? `+${p.rewardPoints} pts if correct` : '0 pts'}</Text>;
+            const pts = <Text style={[styles.pts, p.result === 'correct' && { color: '#00C853' }]}>{p.earn?.locked ? 'For fun · 0 pts' : p.result === 'correct' ? `+${p.pointsEarned} pts` : p.result === 'pending' ? `+${p.rewardPoints} pts if correct` : '0 pts'}</Text>;
             return (
               <View key={p.pickId} style={[styles.tr, !wide && { flexWrap: 'wrap' }]}>
                 <View style={{ flex: 3, minWidth: 160 }}><Text style={styles.label}>{p.label}</Text><Text style={styles.small}>{p.match} · {p.market}</Text></View>

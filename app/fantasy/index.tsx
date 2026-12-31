@@ -49,6 +49,9 @@ export default function FantasyScreen() {
   const { signedIn } = useSession();
   const matches = useQuery({ queryKey: ['fantasy'], queryFn: () => api<{ items: FantasyMatch[]; groups?: { sport: string; label: string; count: number; items: FantasyMatch[] }[] }>('/fantasy/matches'), refetchInterval: 30_000 });
   useLeaveIfDisabled(matches.error);
+  // The classics card is drawn only when the server has classics to offer.
+  const classics = useQuery({ queryKey: ['fantasy', 'classics'], retry: false, queryFn: () => api<{ enabled?: boolean; items: unknown[] }>('/fantasy/classics') });
+  const hasClassics = classics.data?.enabled !== false && !!classics.data?.items?.length;
   // One section per sport when the server groups them; a plain list otherwise.
   type Row = { head: string } | FantasyMatch;
   // A team cannot be made once a match has started, so only matches still open are listed.
@@ -63,6 +66,7 @@ export default function FantasyScreen() {
       render: m => 'head' in m ? <Heading>{m.head}</Heading> : <Card title={fixture(m)} detail={[m.league, whenWords(m), m.contests ? `${m.contests} contests` : null].filter(Boolean).join(' · ')} onPress={() => go(`/fantasy/${encodeURIComponent(m.matchId)}`)} />,
       footer: (
         <>
+          {hasClassics ? <Card icon="emoji-events" title={tr('Beat the Legend')} detail={tr('Play a real past match and see how close you get to the best possible team.')} onPress={() => go('/fantasy/classics')} /> : null}
           <Heading>{tr('My entries')}</Heading>
           {signedIn ? <><Mine /><ByCode /></> : <Button secondary label={tr('SIGN IN TO PLAY CONTESTS')} onPress={() => requireSignIn(false)} />}
         </>

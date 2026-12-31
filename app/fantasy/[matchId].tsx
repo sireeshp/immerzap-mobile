@@ -1,4 +1,5 @@
 /** One match: build a team (captain, vice), join the contests, follow the standings. */
+import { FantasyCoach } from '@/fantasy/FantasyCoach';
 import { OfferSlot } from '@/offers/OfferSlot';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -34,7 +35,7 @@ function Contests({ matchId, team, focus }: { matchId: string; team?: Team; focu
       <Problem error={list.error ?? join.error ?? make.error} />
       {list.data && !items.length ? <Muted>{tr('No contests yet. They open once the squads are announced; you can make a private one for friends.')}</Muted> : null}
       {items.map(c => (
-        <Card key={c.contestId} title={c.name} detail={[c.entryFee ? `${c.entryFee} ${c.currency}` : 'Free', `${c.entries}/${c.maxEntries} in`, c.prizePool ? `Prize ${c.prizePool}` : null, c.code ? `Code ${c.code}` : null].filter(Boolean).join(' · ')} onPress={() => setOpen(open === c.contestId ? undefined : c.contestId)}>
+        <Card key={c.contestId} title={c.name} detail={[c.entryFee ? `${c.entryFee} ${c.currency}` : 'Free', `${c.entries}/${c.maxEntries} in`, c.prizePool ? `Prize ${c.prizePool}` : null, c.code ? `Code ${c.code}` : null, c.beginner ? (c.beginnerNote ?? 'For newer players') : null].filter(Boolean).join(' · ')} onPress={() => setOpen(open === c.contestId ? undefined : c.contestId)}>
           {open === c.contestId ? (
             <>
               {c.status === 'open' && !c.locked ? (
@@ -156,6 +157,7 @@ export default function FantasyMatchScreen() {
             <>
               {mine.length > 1 ? <Wrap>{mine.map((t, i) => <Chip key={t.teamId} label={t.name || `Team ${t.number ?? i + 1}`} on={t.teamId === current?.teamId} onPress={() => setEditing(t.teamId)} />)}</Wrap> : null}
               <Problem error={save.error} />
+              {current ? <FantasyCoach matchId={matchId} teamId={current.teamId} /> : null}
               {save.isSuccess ? <Muted>{tr('Team saved.')}</Muted> : null}
               <Button
                 label={current ? 'SAVE TEAM' : 'CREATE TEAM'} busy={save.isPending}

@@ -3,6 +3,7 @@
  * the match-day strip, the banner, the battle pass; anything else is an ordinary shelf. The server sends them
  * in the admin's order and leaves out the ones with nothing to show.
  */
+import { matchTab } from '@/match/tabName';
 import { Image } from 'expo-image';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -23,7 +24,7 @@ type Act = ItemAction | CardAction;
 function target(a: Act): string | undefined {
   if (!a.route) return undefined;
   const path = appRoute(a.route);
-  return a.tab && path.startsWith('/match/') ? `${path}?tab=${encodeURIComponent(a.tab)}` : path;
+  return a.tab && path.startsWith('/match/') ? `${path}?tab=${encodeURIComponent(matchTab(a.tab))}` : path;
 }
 
 function useRun() {

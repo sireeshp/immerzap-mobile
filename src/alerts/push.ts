@@ -1,4 +1,5 @@
 /** Phone alerts: register this phone, and open what an alert points to. */
+import { matchTab } from '@/match/tabName';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { router, type Href } from 'expo-router';
@@ -77,7 +78,7 @@ export function followNotice(open?: NoticeAction) {
   if (open?.action === 'JoinParty' && open.code) return go(`/watch/${encodeURIComponent(open.code)}`);
   if (open?.action === 'JoinGameRoom' && open.roomId) return openGameRoom(open.roomId);
   if (open?.action === 'OpenBets') return go('/betting/bets');
-  if (open?.action === 'OpenMatch' && open.matchId) return go(`/match/${encodeURIComponent(open.matchId)}${open.tab ? `?tab=${encodeURIComponent(open.tab)}` : ''}`);
+  if (open?.action === 'OpenMatch' && open.matchId) return go(`/match/${encodeURIComponent(open.matchId)}${open.tab ? `?tab=${encodeURIComponent(matchTab(open.tab))}` : ''}`);
   if (open?.action !== 'OpenScreen') return;
   const path = Object.keys(SCREEN_PATHS).find(p => SCREEN_PATHS[p] === open.screenId);
   if (path) go(path);

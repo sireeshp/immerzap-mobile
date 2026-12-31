@@ -121,7 +121,8 @@ export function BettingCard({ item }: { item: ContentItem }) {
             <View key={t.teamId ?? t.name} style={styles.team}>
               <TeamCrest name={t.name} shortName={t.shortName} color={t.color} url={t.flagUrl ?? t.logoUrl} />
               <Text style={[styles.teamName, t.isBatting && { fontWeight: '800' }]} numberOfLines={1}>{t.name}{t.isBatting ? '  ●' : ''}</Text>
-              {t.score ? <Text style={styles.teamScore}>{t.score}{t.overs ? ` (${t.overs})` : ''}</Text> : null}
+              {/* A score of 0 arrives as a number: a bare 0 in a View crashes phones, so it is always drawn inside Text. */}
+              {t.score != null && `${t.score}` !== '' ? <Text style={styles.teamScore}>{`${t.score}${t.overs ? ` (${t.overs})` : ''}`}</Text> : null}
             </View>
           ))
         ) : <Text style={styles.title} numberOfLines={2}>{info.title}</Text>}

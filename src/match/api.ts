@@ -25,7 +25,12 @@ export interface LockOption { text: string; at: string; available: boolean }
 export const isOver = (status?: string) => ['finished', 'completed', 'result_pending', 'settled', 'corrected', 'abandoned', 'cancelled'].includes(status ?? '');
 export const isInPlay = (status?: string) => ['live', 'paused', 'innings_break', 'rain_delay', 'interrupted'].includes(status ?? '');
 
-export interface Market { marketKey: string; name: string; event?: string; suspended: boolean; kind?: string; flash?: boolean; group?: string | { id?: string; label?: string }; groupLabel?: string; selections: Selection[]; lockOptions: LockOption[] }
+/** What this viewer earns on a question: a free viewer may still pick for fun at 0 points; `upgrade` is the server's card for a paid plan or the Season Pass. */
+export interface Earn {
+  points: number; normalPoints: number; locked: boolean; reason?: string;
+  upgrade?: { title: string; body?: string; button?: string; requiredPlanName?: string; priceMinorUnits?: number; currency?: string; action?: { type?: string; route?: string; planId?: string; passId?: string }; passButton?: string; passAction?: { route?: string; passId?: string } };
+}
+export interface Market { earn?: Earn; marketKey: string; name: string; event?: string; suspended: boolean; kind?: string; flash?: boolean; group?: string | { id?: string; label?: string }; groupLabel?: string; selections: Selection[]; lockOptions: LockOption[] }
 /** The server's per-sport screen: which tabs this match has, in order, and the words for its periods and score. */
 export interface MatchLayout {
   sport?: string; family?: 'cricket' | 'football' | 'basketball' | 'tennis' | 'esports' | 'other';

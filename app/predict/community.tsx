@@ -1,5 +1,5 @@
 /** Questions people made about a match. Answer one, see how many chose each side once you have. */
-import { useLocalSearchParams } from 'expo-router';
+import { useRouteParams } from '@/components/sheetContext';
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { Button, Chip, Empty, go, Loading, Problem, Screen, Wrap } from '@/components/ui';
@@ -12,7 +12,7 @@ import { tr } from '@/i18n/tr';
 const Gap = () => <View style={{ height: 12 }} />;
 
 export default function CommunityScreen() {
-  const { matchId } = useLocalSearchParams<{ matchId?: string }>();
+  const { matchId } = useRouteParams<{ matchId?: string }>();
   const { gutter } = useRoomy();
   const [scope, setScope] = useState<'community' | 'mine'>('community');
   const q = useCommunity(scope, matchId);

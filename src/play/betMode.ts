@@ -75,7 +75,7 @@ export const matchIdOf = (info?: { betting?: { matchId?: string } }, fallback?: 
 export interface Pick {
   pickId: string; betId?: string; status: 'open' | 'won' | 'lost' | 'void'; result: 'pending' | 'correct' | 'missed' | 'void';
   matchId: string; match: string; market: string; label: string; selectionId: string; rewardPoints: number;
-  pointsEarned: number; shieldUsed: boolean; early?: boolean; lockedAt?: string; lockAt?: string; changed?: boolean;
+  pointsEarned: number; earn?: { locked?: boolean; reason?: string }; shieldUsed: boolean; early?: boolean; lockedAt?: string; lockAt?: string; changed?: boolean;
 }
 
 export interface PredictSummary {

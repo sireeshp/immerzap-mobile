@@ -1,5 +1,5 @@
 /** Which dialog a match-page path opens, and the hook the match page's dialog host registers. A file of its own so screens can ask for a dialog without importing the dialog's contents (that made a loop). */
-export type Want = { kind: 'hitormiss' | 'xi' | 'screen' | 'invite' | 'room' | 'challenge' | 'fantasy' | 'product' | 'stream' | 'golive' | 'rooms' | 'momentum' | 'squad' | 'billboards' | 'tactics' | 'coach' | 'shows' | 'makegame'; params: Record<string, string> };
+export type Want = { kind: 'hitormiss' | 'xi' | 'screen' | 'invite' | 'room' | 'challenge' | 'fantasy' | 'product' | 'stream' | 'golive' | 'rooms' | 'momentum' | 'squad' | 'billboards' | 'tactics' | 'coach' | 'shows' | 'makegame' | 'market' | 'leaderboard' | 'achievements' | 'community' | 'bets' | 'tiers'; params: Record<string, string> };
 let opener: ((w: Want | null) => void) | null = null;
 
 /** Which dialog a path belongs to, or null when it has to be a page. */
@@ -28,6 +28,14 @@ export function parse(path: string): Want | null {
   if (m) return { kind: 'room', params: { matchId: m[1]! } };
   m = path.match(/^\/predict\/create\?matchId=([^&]+)/);
   if (m) return { kind: 'challenge', params: { matchId: m[1]! } };
+  m = path.match(/^\/market\/([^/?]+)\/([^/?]+)(?:\?q=(.*))?/);
+  if (m) return { kind: 'market', params: { matchId: decodeURIComponent(m[1]!), key: decodeURIComponent(m[2]!), ...(m[3] ? { q: decodeURIComponent(m[3]) } : {}) } };
+  if (/^\/predict\/leaderboard/.test(path)) return { kind: 'leaderboard', params: {} };
+  if (/^\/predict\/achievements/.test(path)) return { kind: 'achievements', params: {} };
+  m = path.match(/^\/predict\/community(?:\?matchId=([^&]+))?/);
+  if (m) return { kind: 'community', params: m[1] ? { matchId: decodeURIComponent(m[1]) } : {} };
+  if (/^\/predict\/tiers/.test(path)) return { kind: 'tiers', params: {} };
+  if (/^\/betting\/bets/.test(path)) return { kind: 'bets', params: {} };
   m = path.match(/^\/match-games\/new\?matchId=([^&]+)/);
   if (m) return { kind: 'makegame', params: { matchId: decodeURIComponent(m[1]!) } };
   // Game shows: the list, one game, a room being played, and the maker. Inside the dialog these stay in it.

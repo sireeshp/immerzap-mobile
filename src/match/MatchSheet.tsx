@@ -22,6 +22,12 @@ import Coach from '../../app/coach/[matchId]';
 import AddStream from './AddStream';
 import ShowsSheet from './ShowsSheet';
 import MakeMatchGame from './MakeMatchGame';
+import MarketSheet from './MarketSheet';
+import Leaderboard from '../../app/predict/leaderboard';
+import Achievements from '../../app/predict/achievements';
+import Community from '../../app/predict/community';
+import Bets from '../../app/betting/bets';
+import Tiers from '../../app/predict/tiers';
 import { tr } from '@/i18n/tr';
 import { markSheet, parse, setSheetOpener, showInSheet, type Want } from './sheetOpener';
 
@@ -36,7 +42,7 @@ export function MatchSheetHost() {
   useEffect(() => { setWant(null); }, [path]);
   if (!want) return null;
   const close = () => setWant(null);
-  const Body = { hitormiss: HitOrMiss, xi: PredictXi, screen: ServerScreenView, invite: Invite, room: NewRoom, challenge: CreateChallenge, fantasy: Fantasy, product: Product, stream: AddStream, golive: GoLive, rooms: Rooms, momentum: Momentum, squad: Squad, billboards: Billboards, tactics: Tactics, coach: Coach, shows: ShowsSheet, makegame: MakeMatchGame }[want.kind];
+  const Body = { hitormiss: HitOrMiss, xi: PredictXi, screen: ServerScreenView, invite: Invite, room: NewRoom, challenge: CreateChallenge, fantasy: Fantasy, product: Product, stream: AddStream, golive: GoLive, rooms: Rooms, momentum: Momentum, squad: Squad, billboards: Billboards, tactics: Tactics, coach: Coach, shows: ShowsSheet, makegame: MakeMatchGame, market: MarketSheet, leaderboard: Leaderboard, achievements: Achievements, community: Community, bets: Bets, tiers: Tiers }[want.kind];
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View style={styles.wrap}>

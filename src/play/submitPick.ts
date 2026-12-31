@@ -18,6 +18,13 @@ import { noteContinue } from '@/continue/store';
 export type PickTarget = { selectionId: string; matchId: string; lockAt?: string };
 
 /** The words for a refused pick; the server's own message wins when it sent one. */
+/** The server's upgrade card when a pick needs a plan or a season pass (HTTP 402, code upgrade_required); null for any other refusal. */
+export function pickUpgrade(e: unknown): { message?: string; card: Record<string, unknown> } | null {
+  if (!(e instanceof ApiError) || e.status !== 402) return null;
+  const d = e.detail && typeof e.detail === 'object' ? (e.detail as Record<string, unknown>) : null;
+  return d && d.code === 'upgrade_required' ? { message: typeof d.message === 'string' ? d.message : undefined, card: d } : null;
+}
+
 export function pickRefusal(e: unknown): string {
   if (!(e instanceof ApiError)) return 'The pick could not be sent. Try again.';
   const d = (e.detail && typeof e.detail === 'object' ? e.detail : {}) as { message?: string; code?: string };

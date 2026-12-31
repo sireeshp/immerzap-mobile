@@ -1,4 +1,5 @@
 /** The pieces the Predict screens share: a challenge, a community question, a leaderboard row, a badge. */
+import { showInSheet } from '@/match/sheetOpener';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -141,7 +142,7 @@ export function BadgeTile({ b }: { b: Achievements['badges'][number] }) {
 }
 
 export function More({ label, to }: { label: string; to: string }) {
-  return <Pressable accessibilityRole="link" onPress={() => go(to)}><Text style={styles.more}>{label}</Text></Pressable>;
+  return <Pressable accessibilityRole="link" onPress={() => { if (!showInSheet(to)) go(to); }}><Text style={styles.more}>{label}</Text></Pressable>;
 }
 export { Muted };
 

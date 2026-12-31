@@ -1,4 +1,5 @@
 /** The cards a finished match shows: the AI report, the series, and this person's wrap-up of their picks. */
+import { showInSheet } from '@/match/sheetOpener';
 import { apiBase } from '@/api/config';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -232,7 +233,7 @@ export function MatchWrapup({ data }: { data: MatchExperience }) {
         </>
       ) : null}
       {w.settled && w.correct > 0 ? <ShareResult matchId={data.matchId} streak={w.streak ?? 0} points={w.pointsNet} correct={w.correct} picks={w.picks} rank={lb?.me ? `#${lb.me.rank} ${tr('of')} ${lb.players}` : undefined} /> : null}
-      <Pressable accessibilityRole="button" style={styles.btn} onPress={() => go('/betting/bets')}><Text style={styles.btnText}>{tr('View my picks')}</Text></Pressable>
+      <Pressable accessibilityRole="button" style={styles.btn} onPress={() => { if (!showInSheet('/betting/bets')) go('/betting/bets'); }}><Text style={styles.btnText}>{tr('View my picks')}</Text></Pressable>
     </View>
   );
 }

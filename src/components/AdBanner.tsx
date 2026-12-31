@@ -56,7 +56,7 @@ function One({ item, ad, placement }: { item: ContentItem; ad: Shown; placement:
   return (
     <View ref={box} collapsable={false}>
       <Pressable accessibilityRole="link" accessibilityLabel={title ?? ad.advertiserName ?? "Advertisement"} style={[styles.card, style === 'product' && styles.product]} onPress={open}>
-        {ad.imageUrl ? <Image source={ad.imageUrl} style={style === 'product' ? styles.square : styles.wide} contentFit="cover" /> : null}
+        {ad.imageUrl ? <Image source={ad.imageUrl} style={style === 'product' ? styles.square : styles.wide} contentFit={style === 'product' ? 'contain' : 'cover'} /> : null}
         <View style={styles.body}>
           <Text style={styles.tag}>{tag}{ad.advertiserName ? ` · ${ad.advertiserName}` : ''}</Text>
           {title ? <Text style={styles.title} numberOfLines={2}>{title}</Text> : null}
@@ -86,7 +86,8 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
   product: { flexDirection: 'row' },
   wide: { width: '100%', aspectRatio: 16 / 6 },
-  square: { width: 110, height: '100%', minHeight: 110 },
+  // A fixed square: a percentage height inside a row grew without limit on phones and pushed the words off the card.
+  square: { width: 110, height: 110, flexShrink: 0, backgroundColor: colors.surfaceHi },
   body: { flex: 1, padding: spacing.m, gap: 4 },
   tag: { color: colors.textMuted, fontSize: sizes.xs, fontWeight: '700' },
   title: { color: colors.text, fontSize: sizes.m, fontWeight: '800' },

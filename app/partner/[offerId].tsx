@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { api } from '@/api/http';
 import { apiBase } from '@/api/config';
-import { Button, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
+import { Button, go, Loading, Muted, Problem, Screen, SignedIn } from '@/components/ui';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
 
@@ -18,6 +18,10 @@ interface Offer {
   offerId: string; brand: string; title: string; description?: string; category?: string; imageUrl?: string; discountText?: string; costPoints: number;
   terms?: string; endsAt?: string | null; stockLeft?: number | null; unlocked: boolean; available: boolean; reason?: string | null;
   compliance?: { disclosure?: string; affiliateDisclosure?: string };
+  /** What the person really gets: a code, a deal, or only a link to the store (no discount promised). */
+  benefit?: { type?: 'code' | 'deal' | 'link'; headline?: string; detail?: string }; blurb?: string; howItWorks?: string[]; cta?: string;
+  pointsBalance?: number; canAfford?: boolean; pointsShort?: number; needsPoints?: boolean; earnMore?: { text?: string; route?: string; label?: string } | null;
+  mine?: { code?: string; openUrl?: string; link?: string } | null; similar?: Offer[];
 }
 interface Offers { pointsBalance?: number; disclosure?: string; notice?: string; items: Offer[] }
 interface Got { code?: string; link?: string; pointsBalance?: number; terms?: string }
@@ -29,18 +33,18 @@ function Body() {
   const client = useQueryClient();
   const [got, setGot] = useState<Got | null>(null);
   const [copied, setCopied] = useState(false);
-  const list = useQuery({ queryKey: ['partner-perks'], queryFn: () => api<Offers>('/partner-perks'), retry: false });
+  const list = useQuery({ queryKey: ['partner-perks', 'one', offerId], enabled: !!offerId, queryFn: () => api<Offer>(`/partner-perks/${encodeURIComponent(offerId!)}`), retry: false });
   const mine = useQuery({ queryKey: ['partner-perks', 'mine'], queryFn: () => api<{ items: (Got & { offerId: string })[] }>('/partner-perks/mine'), retry: false });
   const unlock = useMutation({
     mutationFn: () => api<Got>(`/partner-perks/${encodeURIComponent(offerId!)}/unlock`, { body: { idempotencyKey: `${offerId}-${Date.now()}` } }),
     onSuccess: r => { setGot(r); client.invalidateQueries({ queryKey: ['partner-perks'] }); client.invalidateQueries({ queryKey: ['points'] }); },
   });
   if (list.isLoading) return <Loading />;
-  const o = list.data?.items.find(i => i.offerId === offerId);
+  const o = list.data;
   if (!o) return <><Problem error={list.error} /><Muted>{tr('This offer is not available in your country right now.')}</Muted></>;
-  const held = got ?? mine.data?.items.find(i => i.offerId === offerId) ?? null;
-  const balance = got?.pointsBalance ?? list.data?.pointsBalance;
-  const short = !held && balance != null && o.costPoints > balance;
+  const held = got ?? (o.mine ? { code: o.mine.code, link: o.mine.openUrl ?? o.mine.link } : null) ?? mine.data?.items.find(i => i.offerId === offerId) ?? null;
+  const balance = got?.pointsBalance ?? o.pointsBalance;
+  const short = !held && (o.canAfford === false || (balance != null && o.costPoints > balance));
   const open = (l: string) => { WebBrowser.openBrowserAsync(absolute(l)).catch(() => undefined); };
   return (
     <View style={{ gap: spacing.l }}>
@@ -57,8 +61,10 @@ function Body() {
         <Text style={styles.brand}>{o.brand}</Text>
         <Text style={styles.title}>{o.title}</Text>
         {o.discountText ? <Text style={styles.deal}>{o.discountText}</Text> : null}
-        {o.description ? <Text style={styles.body}>{o.description}</Text> : null}
+        {o.blurb || o.description ? <Text style={styles.body}>{o.blurb ?? o.description}</Text> : null}
       </View>
+      {o.benefit ? <View style={styles.box2}><Text style={styles.statNum2}>{o.benefit.headline}</Text>{o.benefit.detail ? <Text style={styles.small}>{o.benefit.detail}</Text> : null}</View> : null}
+      {o.howItWorks?.length ? <View style={{ gap: 4 }}><Text style={styles.statNum2}>{tr('How it works')}</Text>{o.howItWorks.map((t, i) => <Text key={i} style={styles.small}>{`${i + 1}. ${t}`}</Text>)}</View> : null}
       <View style={styles.row}>
         <View style={styles.stat}><Text style={styles.statNum}>{o.costPoints ? o.costPoints.toLocaleString() : tr('Free')}</Text><Text style={styles.small}>{o.costPoints ? tr('Play Points to unlock') : tr('No points needed')}</Text></View>
         {balance != null ? <View style={styles.stat}><Text style={styles.statNum}>{balance.toLocaleString()}</Text><Text style={styles.small}>{tr('Your Play Points')}</Text></View> : null}
@@ -71,15 +77,17 @@ function Body() {
         </View>
       ) : (
         <>
-          <Button label={o.costPoints ? `${tr('UNLOCK')} · ${o.costPoints.toLocaleString()} ${tr('pts')}` : tr('UNLOCK')} busy={unlock.isPending} disabled={!o.available || short} onPress={() => unlock.mutate()} />
+          <Button label={o.cta ? (o.costPoints ? `${o.cta} · ${o.costPoints.toLocaleString()} ${tr('pts')}` : o.cta) : o.costPoints ? `${tr('UNLOCK')} · ${o.costPoints.toLocaleString()} ${tr('pts')}` : tr('UNLOCK')} busy={unlock.isPending} disabled={!o.available || short} onPress={() => unlock.mutate()} />
           {!o.available && o.reason ? <Muted>{o.reason}</Muted> : null}
-          {short ? <Muted>{tr('You need more Play Points for this one.')}</Muted> : null}
+          {short ? <Muted>{`${tr('You need more Play Points for this one.')}${o.pointsShort ? ` ${o.pointsShort.toLocaleString()} ${tr('more to go.')}` : ''}`}</Muted> : null}
+          {short && o.earnMore?.route ? <Button secondary label={o.earnMore.label ?? tr('EARN POINTS')} onPress={() => go(o.earnMore!.route!)} /> : null}
           <Problem error={unlock.error} />
         </>
       )}
       {o.terms ? <Muted>{o.terms}</Muted> : null}
-      <Muted>{o.compliance?.disclosure ?? list.data?.disclosure ?? tr('Points unlock a partner promotion. You pay the merchant. No cash value.')}</Muted>
+      <Muted>{o.compliance?.disclosure ?? tr('Points unlock a partner promotion. You pay the merchant. No cash value.')}</Muted>
       {o.compliance?.affiliateDisclosure ? <Muted>{o.compliance.affiliateDisclosure}</Muted> : null}
+      {o.similar?.length ? <View style={{ gap: spacing.s }}><Text style={styles.statNum2}>{tr('Similar perks')}</Text>{o.similar.slice(0, 4).map(x => <Button key={x.offerId} secondary label={`${x.brand} · ${x.title}`} onPress={() => go(`/partner/${encodeURIComponent(x.offerId)}`)} />)}</View> : null}
     </View>
   );
 }
@@ -105,5 +113,7 @@ const styles = StyleSheet.create({
   stat: { flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.l, gap: 2 },
   statNum: { color: colors.text, fontSize: sizes.xl, ...typography.mono },
   small: { color: colors.textMuted, fontSize: sizes.s },
+  box2: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.m, gap: 2 },
+  statNum2: { color: colors.text, fontSize: sizes.m, fontWeight: '800' },
   box: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.win, borderRadius: radius.lg, padding: spacing.l, gap: spacing.m },
 });

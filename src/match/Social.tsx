@@ -9,6 +9,7 @@ import { Box, ChallengeCard, CommunityCard, More } from '@/predict/parts';
 import { useSession } from '@/state/session';
 import { colors, sizes, spacing } from '@/theme/tokens';
 import type { MatchExperience } from './api';
+import { showInSheet } from './sheetOpener';
 import { tr } from '@/i18n/tr';
 
 /** Where you stand, in one bar: your rank, streak, shields and badges. Opens the boards. */
@@ -23,7 +24,7 @@ export function MatchStanding({ matchId }: { matchId?: string } = {}) {
   const rank = board?.me?.rank;
   const parts = [here?.rank ? `This match #${here.rank}${here.of ? ` of ${here.of}` : ''}${here.points != null ? ` (${here.points > 0 ? '+' : ''}${here.points})` : ''}` : rank ? `Rank #${rank}` : null, `Streak ${summary.streak}`, `${summary.shields} shield${summary.shields === 1 ? '' : 's'}`, `${summary.badges?.length ?? 0} badges`].filter(Boolean);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={tr('Leaderboard, badges and shields')} style={styles.standing} onPress={() => go(boards ? '/predict/leaderboard' : '/predict/achievements')}>
+    <Pressable accessibilityRole="button" accessibilityLabel={tr('Leaderboard, badges and shields')} style={styles.standing} onPress={() => { const p = boards ? '/predict/leaderboard' : '/predict/achievements'; if (!showInSheet(p)) go(p); }}>
       <Text style={styles.standingText} numberOfLines={1}>{parts.join(' · ')}</Text>
       <Text style={styles.small}>{tr('Leaderboard · Badges and shields ›')}</Text>
     </Pressable>

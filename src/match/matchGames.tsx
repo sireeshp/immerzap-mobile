@@ -3,8 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { api } from '@/api/http';
-import { Button, Chip, Muted, Problem, requireSignIn, Wrap } from '@/components/ui';
+import { api, ApiError } from '@/api/http';
+import { showInSheet } from './sheetOpener';
+import { Button, Chip, go, Muted, Problem, requireSignIn, Wrap } from '@/components/ui';
 import { Report } from '@/social/Report';
 import { PeoplePicker, personName, type Person } from '@/social/PeoplePicker';
 import { useBuilder } from '@/shows/builder';
@@ -22,6 +23,7 @@ export interface GameRound {
 }
 export interface MatchGame {
   gameId: string; matchId: string; kind: string; title: string; rounds: GameRound[]; scoring?: { points?: number }; visibility?: string;
+  value?: { points?: number; shields?: number }; tier?: string;
   status: string; mine?: boolean; official?: boolean; participants?: number; share?: { url?: string; deepLink?: string }; message?: string;
 }
 export interface GamesList { items: MatchGame[]; mine: MatchGame[]; canCreate: boolean; reason?: string }
@@ -36,6 +38,13 @@ const left = (iso?: string) => {
   if (!iso) return '';
   const s = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
   return s <= 0 ? '' : s >= 3600 ? `${Math.round(s / 3600)} h left` : s >= 60 ? `${Math.ceil(s / 60)} min left` : `${s}s left`;
+};
+
+/** A 403 from answering a question of a level this person has not unlocked: what is missing. */
+const tierLock = (e: unknown): { text: string }[] | null => {
+  if (!(e instanceof ApiError) || e.status !== 403) return null;
+  const d = e.detail && typeof e.detail === 'object' ? (e.detail as { tier?: string; missing?: { text: string }[] }) : null;
+  return d?.tier && d.missing?.length ? d.missing : null;
 };
 
 function Round({ g, r }: { g: MatchGame; r: GameRound }) {
@@ -71,7 +80,12 @@ function Round({ g, r }: { g: MatchGame; r: GameRound }) {
       {r.status === 'locked' ? <Muted>{tr('Answers are closed. The result is coming.')}</Muted> : null}
       {r.status === 'void' ? <Muted>{tr('No result for this round, so nobody wins or loses.')}</Muted> : null}
       {r.status === 'settled' && r.you?.answered ? <Muted>{r.you.correct ? `${tr('You were right')}${r.you.points ? ` +${r.you.points} pts` : ''}` : r.you.correct === false ? tr('Not this time') : ''}</Muted> : null}
-      <Problem error={answer.error ?? reveal.error} />
+      {tierLock(answer.error) ? (
+        <View style={{ gap: spacing.xs }}>
+          <Muted>{tierLock(answer.error)!.map(m => m.text).join(' ')}</Muted>
+          <Button secondary label={tr('SEE LEVELS')} onPress={() => { if (!showInSheet('/predict/tiers')) go('/predict/tiers'); }} />
+        </View>
+      ) : <Problem error={answer.error ?? reveal.error} />}
     </View>
   );
 }
@@ -139,7 +153,7 @@ export function GameCard({ g }: { g: MatchGame }) {
       {panel === 'share' && g.share?.url ? <ShareChannels link={{ url: g.share.url, text: `${g.title} on Immerzap: ${g.share.url}`, title: g.title }} /> : null}
       {!g.mine && !g.official ? <Report path={`/match-games/${encodeURIComponent(g.gameId)}/report`} what="game" reasons={builder.data?.reportReasons} /> : null}
       <View style={styles.between}>
-        <Text style={styles.small}>{pts ? `${pts} ${tr('Play Points per right answer')}` : tr('Play Points')}</Text>
+        <Text style={styles.small}>{[pts ? `${g.value?.points ?? pts} ${tr('Play Points per right answer')}` : tr('Play Points'), g.value?.shields ? `🛡 ${g.value.shields}` : null].filter(Boolean).join(' · ')}</Text>
         <View style={{ flexDirection: 'row', gap: spacing.m }}>
           {g.share?.url ? <Pressable accessibilityRole="button" onPress={() => setPanel(p => (p === 'share' ? '' : 'share'))}><Text style={styles.link}>{tr('Share')}</Text></Pressable> : null}
           {g.mine ? <Pressable accessibilityRole="button" onPress={() => del.mutate()}><Text style={styles.link}>{tr('Delete')}</Text></Pressable> : null}

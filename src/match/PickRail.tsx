@@ -1,10 +1,13 @@
 /** The pick or bet beside the match: the main market as big tiles, other markets under it, then your slip. */
+import { showInSheet } from '@/match/sheetOpener';
 import { BoostChips, CardBuilder, TailFeed } from './Extras';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { toggleLeg, useSlip } from '@/play/betting';
-import { pickRefusal, setShield, useShieldPref, useSubmitPick } from '@/play/submitPick';
+import { appRoute } from '@/api/navigation';
+import { UpgradeNotice } from '@/components/UpgradeCard';
+import { pickRefusal, pickUpgrade, setShield, useShieldPref, useSubmitPick } from '@/play/submitPick';
 import { useSession } from '@/state/session';
 import { go, Windowed } from '@/components/ui';
 import { isPredict, resultWords, useExperience, usePredictSummary } from '@/play/betMode';
@@ -22,7 +25,24 @@ import { tr } from '@/i18n/tr';
 /** The server says quick markets are paused (`freshness.quickMarketsPaused`); the same markets also come back suspended. */
 export const quickPausedOf = (d: MatchExperience) => !!d.freshness?.quickMarketsPaused;
 
-function MarketBlock({ market, data, main, startOpen = true }: { market: Market; data: MatchExperience; main?: boolean; startOpen?: boolean }) {
+/** Why a question pays nothing for this viewer, with the server's upgrade card and the Season Pass button. */
+function EarnCard({ earn, picked }: { earn: NonNullable<Market['earn']>; picked: boolean }) {
+  const u = earn.upgrade;
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <Text style={styles.small}>{picked ? tr('Picked for fun. No points on this question.') : (earn.reason ?? tr('You can pick for fun. Points need a paid plan or the Season Pass.'))}</Text>
+      {u && !picked ? (
+        <Pressable accessibilityRole="button" onPress={() => go(`${appRoute(u.action?.route ?? '/account/plans')}${u.action?.planId ? `?plan=${encodeURIComponent(u.action.planId)}` : ''}`)}>
+          <Text style={[styles.small, { color: colors.brandHi, fontWeight: '800' }]}>{`${u.button ?? tr('Upgrade')} · ${tr('earn up to')} ${earn.normalPoints} ${tr('pts')} ›`}</Text>
+        </Pressable>
+      ) : null}
+      {u && picked ? <UpgradeNotice card={{ title: u.title || `${tr('Earn')} +${earn.normalPoints} ${tr('pts')}`, body: u.body, button: u.button, requiredPlanName: u.requiredPlanName, priceMinorUnits: u.priceMinorUnits, currency: u.currency, action: u.action }} /> : null}
+      {u?.passButton && u.passAction?.route ? <Pressable accessibilityRole="button" onPress={() => go(`${u.passAction!.route}${u.passAction!.passId ? `?pass=${encodeURIComponent(u.passAction!.passId)}` : ''}`)}><Text style={[styles.small, { color: colors.brandHi, fontWeight: '800' }]}>{u.passButton}</Text></Pressable> : null}
+    </View>
+  );
+}
+
+export function MarketBlock({ market, data, main, startOpen = true }: { market: Market; data: MatchExperience; main?: boolean; startOpen?: boolean }) {
   const exp = useExperience();
   // Markets below the main one are compact rows that fold open and shut, so a long list stays scannable.
   const [folded, setFolded] = useState(!main && !startOpen);
@@ -36,13 +56,17 @@ function MarketBlock({ market, data, main, startOpen = true }: { market: Market;
   // A pick whose lock time has passed can no longer change: its tile shows a lock instead of a tick.
   const heldLocked = !!chosen && placed.some(p => p.selectionId === chosen.selectionId && !!p.lockAt && Date.parse(p.lockAt) <= Date.now());
   const submit = useSubmitPick();
+  // A question that earns only on a paid plan or the Season Pass: free viewers can still pick for fun, at 0 points.
+  const earns = market.earn ?? { points: exp.rewardPoints, normalPoints: exp.rewardPoints, locked: false };
+  const earnsText = earns.locked ? `0 ${tr('pts')} · ${tr('for fun')}` : `+${earns.points} ${tr('pts')}`;
   // A refusal is a moment's news (such as a pause after a wicket): it clears itself, and when the market list updates.
   useEffect(() => {
-    if (!submit.error) return;
+    // An upgrade card stays until it is dealt with; a plain refusal clears itself.
+    if (!submit.error || pickUpgrade(submit.error)) return;
     const t = setTimeout(submit.reset, 6000);
     return () => clearTimeout(t);
   }, [submit.error, submit.reset]);
-  useEffect(() => { if (submit.error) submit.reset(); }, [data.revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (submit.error && !pickUpgrade(submit.error)) submit.reset(); }, [data.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   // A delayed feed pauses picking: the server's own freshness says when, so nothing is sent on old numbers.
   const delayed = data.feed ? !!data.feed.predictionsPaused : !!data.freshness?.stale;
   // Quick markets (next ball, this over) pause on their own when the feed is older than the server allows.
@@ -62,7 +86,7 @@ function MarketBlock({ market, data, main, startOpen = true }: { market: Market;
         <>
           <View style={styles.head}>
             <Text style={styles.small}>{isOver(data.match.status) ? 'Closed' : 'Closes when the match ends'}</Text>
-            {predict ? <Text style={[styles.pts, { color: tint }]}>+{exp.rewardPoints} {tr('pts')}</Text> : null}
+            {predict ? <Text style={[styles.pts, { color: earns.locked ? colors.textMuted : tint }]}>{earnsText}</Text> : null}
           </View>
           <Text style={styles.title}>{market.event ?? market.name}</Text>
         </>
@@ -70,7 +94,7 @@ function MarketBlock({ market, data, main, startOpen = true }: { market: Market;
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: !folded }} accessibilityLabel={market.name} style={styles.head} onPress={() => setFolded(f => !f)}>
           <Text style={styles.rowTitle}>{market.name}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
-            {predict ? <Text style={[styles.pts, { color: tint }]}>+{exp.rewardPoints} {tr('pts')}</Text> : null}
+            {predict ? <Text style={[styles.pts, { color: earns.locked ? colors.textMuted : tint }]}>{earnsText}</Text> : null}
             <MaterialIcons name={folded ? 'expand-more' : 'expand-less'} size={22} color={colors.textMuted} />
           </View>
         </Pressable>
@@ -106,7 +130,9 @@ function MarketBlock({ market, data, main, startOpen = true }: { market: Market;
           );
         })}
       </View>
-      {!readOnly && submit.error && submit.pendingId && market.selections.some(x => x.selectionId === submit.pendingId) ? <Text style={styles.err}>{pickRefusal(submit.error)}</Text> : null}
+      {earns.locked && !folded ? <EarnCard earn={earns} picked={!!chosen} /> : null}
+      {!readOnly && submit.error && submit.pendingId && market.selections.some(x => x.selectionId === submit.pendingId)
+        ? (pickUpgrade(submit.error) ? <UpgradeNotice message={pickUpgrade(submit.error)!.message} card={pickUpgrade(submit.error)!.card as never} /> : <Text style={styles.err}>{pickRefusal(submit.error)}</Text>) : null}
       </>}
     </View>
   );
@@ -221,14 +247,14 @@ export function PickRail({ data, between, flash: flashAllowed = true, mode }: { 
                 <Text style={styles.small}>{p.market}</Text>
                 <BoostChips pick={p} matchId={data.matchId} />
               </View>
-              <Text style={[styles.small, { textAlign: 'right' }]}>{resultWords(exp.labels, p.result)}{p.result !== 'pending' && p.pointsEarned ? ` ${p.pointsEarned > 0 ? '+' : '−'}${Math.abs(p.pointsEarned)}` : ''}</Text>
+              <Text style={[styles.small, { textAlign: 'right' }]}>{p.earn?.locked ? tr('For fun') : resultWords(exp.labels, p.result)}{!p.earn?.locked && p.result !== 'pending' && p.pointsEarned ? ` ${p.pointsEarned > 0 ? '+' : '−'}${Math.abs(p.pointsEarned)}` : ''}</Text>
             </View>
           )} /> : <Windowed items={pickedMarkets} step={10} noun="markets" render={m => <MarketBlock key={m.marketKey} market={m} data={data} main={m === main} />} />}
           {/* The picked markets above already show each answer and its lock, so Predict adds only a link to the full list; cash keeps its slip and open bets. */}
           {predict ? (
             <>
               <CardBuilder picks={history} matchId={data.matchId} />
-              <Pressable accessibilityRole="button" style={styles.create} onPress={() => go('/betting/bets')}><Text style={styles.createText}>{tr('View my picks')}</Text></Pressable>
+              <Pressable accessibilityRole="button" style={styles.create} onPress={() => { if (!showInSheet('/betting/bets')) go('/betting/bets'); }}><Text style={styles.createText}>{tr('View my picks')}</Text></Pressable>
             </>
           ) : (
             <>

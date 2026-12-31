@@ -96,7 +96,7 @@ export function OpenSummary({ data }: { data: MatchExperience }) {
         const locked = m.suspended || paused;
         const when = m.lockOptions.find(o => o.available)?.text;
         return (
-          <View key={m.marketKey} style={styles.item}>
+          <Pressable key={m.marketKey} accessibilityRole="button" accessibilityLabel={m.name} style={styles.item} onPress={() => { showInSheet(`/market/${encodeURIComponent(data.matchId)}/${encodeURIComponent(m.marketKey)}`); }}>
             <View style={{ flex: 1 }}>
               <Text style={styles.itemName} numberOfLines={1}>{m.name}</Text>
               <Text style={styles.itemSub} numberOfLines={1}>{locked ? tr('Locked for now') : when ?? tr('Open now')}</Text>
@@ -104,7 +104,7 @@ export function OpenSummary({ data }: { data: MatchExperience }) {
             <View style={[styles.chip, { borderColor: locked ? colors.warning : colors.win }]}>
               <Text style={[styles.chipText, { color: locked ? colors.warning : colors.win }]}>{locked ? tr('Locked') : tr('Open')}</Text>
             </View>
-          </View>
+          </Pressable>
         );
       })}
     </View>

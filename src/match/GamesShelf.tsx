@@ -21,6 +21,7 @@ export function MakeGame({ matchId }: { matchId: string }) {
   const items: { key: string; title: string; text: string; run: () => void }[] = [
     ...(on('betting') ? [{ key: 'pick', title: tr('Make a pick'), text: tr('Ask your friends a question about this match.'), run: () => { if (requireSignIn(signedIn)) open(`/predict/create?matchId=${m}`); } }] : []),
     ...(on('match_games') && games?.canCreate ? [{ key: 'game', title: tr('Make a game for this match'), text: tr('Over or under, trivia, spot it and more. Friends play along.'), run: () => open(`/match-games/new?matchId=${m}`) }] : []),
+    ...(on('betting') ? [{ key: 'tiers', title: tr('Levels and drops'), text: tr('Harder questions, shields and badges you earn by playing.'), run: () => open('/predict/tiers') }] : []),
     ...(on('game_shows') ? [{ key: 'room', title: tr('Play a game show'), text: tr('Party games to play together while you watch.'), run: () => open('/shows') }] : []),
     ...(on('game_builder') ? [{ key: 'make', title: tr('Make your own game'), text: tr('Build it by hand, or tell the AI what you want.'), run: () => { if (requireSignIn(signedIn)) open('/shows/create'); } }] : []),
   ];

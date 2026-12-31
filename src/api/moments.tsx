@@ -1,4 +1,5 @@
 /** A match moment from the server ("Innings break: confirm your picks"): a card over any screen until it is used or dismissed. */
+import { matchTab } from '@/match/tabName';
 import { useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,7 +21,7 @@ export function showMoment(p: Record<string, any>, id: string) {
 export function momentRoute(m: Moment): string {
   const id = m.action?.matchId ?? m.matchId;
   if (!id) return m.action?.route ? appRoute(m.action.route) : '/';
-  return `/match/${encodeURIComponent(id)}${m.action?.tab ? `?tab=${encodeURIComponent(m.action.tab)}` : ''}`;
+  return `/match/${encodeURIComponent(id)}${m.action?.tab ? `?tab=${encodeURIComponent(matchTab(m.action.tab))}` : ''}`;
 }
 
 export function MomentBanner() {

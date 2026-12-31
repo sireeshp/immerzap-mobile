@@ -28,6 +28,7 @@ import { useCan } from '@/predict/api';
 import { useSession } from '@/state/session';
 import { BallCompare, OverByOver, PhaseAnalysis, SeriesLeaders, WinProbability } from '@/match/Live';
 import { MatchMomentum } from '@/match/Momentum';
+import { matchTab } from '@/match/tabName';
 import { MatchTabs, registerScroller, showTab, type MatchTab } from '@/match/Tabs';
 import { ScorecardPanel } from '@/match/Scorecard';
 import { AtTheCrease, Compare, Charts, Players, Stats, Timeline } from '@/match/Sections';
@@ -35,6 +36,8 @@ import { FinishedHero, MatchWrapup, ResultTab } from '@/match/Result';
 import { AnalysisDepth, MatchScenarios, ParallelCard } from '@/match/Games';
 import { MarketView } from '@/match/Extras';
 import { Together } from '@/match/Together';
+import { MatchBrief } from '@/match/Brief';
+import { BiggestCalls } from '@/match/BiggestCalls';
 import { MakeGame, MatchGamesList } from '@/match/GamesShelf';
 import { StatTiles } from '@/match/StatTiles';
 import { LiveMoments } from '@/match/LiveMoments';
@@ -200,8 +203,10 @@ export default function MatchScreen() {
   useEffect(() => {
     if (!wantTab || !d || opened.current === wantTab) return;
     opened.current = wantTab;
+    // An old link that says tab=play becomes tab=predict, in the address too.
+    if (matchTab(wantTab) !== wantTab) router.setParams({ tab: matchTab(wantTab) });
     if (wantTab === 'fantasy') showInSheet(`/fantasy/${encodeURIComponent(matchId)}`);
-    else setTimeout(() => showTab(wantTab), 200);
+    else setTimeout(() => showTab(matchTab(wantTab)), 200);
   }, [wantTab, !!d]);
   if (unknown) return null;
 
@@ -231,6 +236,8 @@ export default function MatchScreen() {
         ].filter(Boolean) as ReactNode[] },
         ...(!over && !blocked ? [{ id: 'all', label: 'All markets', nodes: [<PickRail key="all" data={d} flash={p.flashOn} mode="all" />] }] : []),
         { id: 'insights', label: 'Insights', nodes: [
+          <BiggestCalls key="biggest" matchId={d.matchId} on={!blocked && !over} />,
+          <MatchBrief key="brief" matchId={d.matchId} on={!blocked} />,
           <AnalystPicks key="analysts" matchId={d.matchId} on={!blocked && !over} />,
           <CrowdBar key="crowd" matchId={d.matchId} on={!blocked && !over} />,
           <MatchTop10 key="top10" matchId={d.matchId} />,

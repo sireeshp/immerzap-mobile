@@ -11,7 +11,7 @@ export interface FantasyAction { actionId: string; label: string; type?: string;
 export interface Team { teamId: string; matchId: string; name?: string | null; number?: number; players: string[]; captain?: string; viceCaptain?: string; credits?: number; backups?: string[]; points?: number }
 export interface Contest {
   contestId: string; matchId: string; name: string; kind: string; currency: string; entryFee: number; maxEntries: number; entries: number; spotsLeft: number;
-  prizePool: number; status: string; locked?: boolean; owner?: boolean | null; official?: boolean; code?: string; startsAt?: string;
+  prizePool: number; beginner?: boolean; beginnerNote?: string | null; status: string; locked?: boolean; owner?: boolean | null; official?: boolean; code?: string; startsAt?: string;
 }
 export interface Standings { contest: Contest; locked: boolean; final: boolean; entries: number; standings: { rank: number; entryId: string; user: string; team?: string; points: number; prize: number; me: boolean }[] }
 export interface MyEntry { entryId: string; contestId: string; contest: string; matchId: string; teamName?: string; status: string; points?: number; rank?: number; prize: number; currency: string }
