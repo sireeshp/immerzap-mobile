@@ -35,6 +35,7 @@ import { FinishedHero, MatchWrapup, ResultTab } from '@/match/Result';
 import { AnalysisDepth, MatchScenarios, ParallelCard } from '@/match/Games';
 import { MarketView } from '@/match/Extras';
 import { Together } from '@/match/Together';
+import { MakeGame, MatchGamesList } from '@/match/GamesShelf';
 import { StatTiles } from '@/match/StatTiles';
 import { LiveMoments } from '@/match/LiveMoments';
 import { FanWall } from '@/match/Wall';
@@ -226,7 +227,6 @@ export default function MatchScreen() {
           over ? null
             : blocked ? <View key="blocked" style={styles.restricted}><Text style={styles.restrictedText}>{exp.restriction?.message ?? exp.message ?? 'Not available where you are.'}</Text></View>
             : <View key="pick" style={styles.col}><MatchStanding matchId={d.matchId} /><PickRail data={d} flash={p.flashOn} mode="open" /></View>,
-          <LiveMoments key="moments" matchId={d.matchId} status={d.match.status} over={over} />,
           <MatchAd key="ad-picks" data={d} slot="below_picks" />,
         ].filter(Boolean) as ReactNode[] },
         ...(!over && !blocked ? [{ id: 'all', label: 'All markets', nodes: [<PickRail key="all" data={d} flash={p.flashOn} mode="all" />] }] : []),
@@ -234,10 +234,7 @@ export default function MatchScreen() {
           <AnalystPicks key="analysts" matchId={d.matchId} on={!blocked && !over} />,
           <CrowdBar key="crowd" matchId={d.matchId} on={!blocked && !over} />,
           <MatchTop10 key="top10" matchId={d.matchId} />,
-          <MatchCommunity key="community" data={d} />,
           <MatchMomentum key="momentum" matchId={d.matchId} live={d.match.status === 'live' && !blocked && ['cricket', 'football'].includes(d.match.sport)} />,
-          <MatchScenarios key="scen" matchId={d.matchId} on={!blocked} cricket={d.experience.layout ? d.experience.layout.family === 'cricket' : d.match.sport === 'cricket'} status={d.match.status} />,
-          <ParallelCard key="par" matchId={d.matchId} on={!blocked && !over} />,
           <MarketView key="market" matchId={d.matchId} home={d.match.teams[0]?.name ?? 'Home'} away={d.match.teams[1]?.name ?? 'Away'} on={!blocked} />,
         ] },
         { id: 'mine', label: 'My picks', nodes: [<PickRail key="mine" data={d} flash={false} mode="picked" />] },
@@ -255,6 +252,14 @@ export default function MatchScreen() {
       <MatchFriends key="friends" data={d} />,
       <Together key="more" matchId={d.matchId} over={over} live={d.match.status === 'live'} cricket={d.experience.layout ? d.experience.layout.family === 'cricket' : d.match.sport === 'cricket'} part="more" />,
     ] },
+    { id: 'games', label: 'Games', nodes: [
+      <LiveMoments key="moments" matchId={d.matchId} status={d.match.status} over={over} />,
+      <MatchGamesList key="games" matchId={d.matchId} />,
+      <MatchScenarios key="scen" matchId={d.matchId} on={!blocked} cricket={d.experience.layout ? d.experience.layout.family === 'cricket' : d.match.sport === 'cricket'} status={d.match.status} />,
+      <ParallelCard key="par" matchId={d.matchId} on={!blocked && !over} />,
+      <MatchCommunity key="community" data={d} />,
+      <MakeGame key="make" matchId={d.matchId} />,
+    ] },
     { id: 'intel', label: 'Stats', alias: ['ai', 'analysis', 'stats', 'players', 'overs'], nodes: [
       p.tabs.length ? <MatchTabs key="pills" tabs={p.tabs} /> : null,
       // Ask AI sits at the foot of the tab, where the thumb is.
@@ -262,7 +267,7 @@ export default function MatchScreen() {
     ...(over ? [{ id: 'result', label: 'Result', alias: ['result'], nodes: [<MatchWrapup key="wrap2" data={d} />, <ResultTab key="report" data={d} />, <NextUp key="next" data={d} />] }] : []),
   ] : [];
   // Predict first, then Together, then Stats & AI, then the rest in the order they were built.
-  const ORDER = over ? ['result', 'predict', 'together', 'intel'] : ['predict', 'together', 'intel'];
+  const ORDER = over ? ['result', 'predict', 'games', 'together', 'intel'] : ['predict', 'games', 'together', 'intel'];
   tabs.sort((x, y) => (ORDER.indexOf(x.id) + 1 || 99) - (ORDER.indexOf(y.id) + 1 || 99));
 
   return (

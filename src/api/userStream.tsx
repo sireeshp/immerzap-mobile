@@ -19,7 +19,7 @@ const KEYS: Record<string, string[][]> = {
   'wallet.updated': [['betting']], 'reward.credited': [['betting'], ['predictions']],
   'prediction.settled': [['predictions'], ['betting']], 'match.wrapup': [['predictions']], 'invite.joined': [['invites'], ['predictions']], 'badge.unlocked': [['predictions']], 'shield.upgraded': [['predictions']],
   'challenge.received': [['predictions']], 'challenge.accepted': [['predictions']], 'challenge.expired': [['predictions']],
-  'leaderboard.updated': [['predictions']], 'eligibility.changed': [['betting'], ['access'], ['kyc']], 'identity_check': [['kyc'], ['access']], 'approval.updated': [['approvals']],
+  'leaderboard.updated': [['predictions']], 'match_game.updated': [['match-games']], 'match_game.invited': [['match-games']], 'eligibility.changed': [['betting'], ['access'], ['kyc']], 'identity_check': [['kyc'], ['access']], 'approval.updated': [['approvals']],
 };
 
 /** A reward line with its sign: a wrong pick now costs points (a negative value, status "deducted"). */
@@ -41,6 +41,7 @@ export function sayEvent(type: string, p: Record<string, any> = {}): { text: str
     case 'shield.upgraded': return { text: 'Your shield was upgraded', to: '/predict/achievements', tone: 'good' };
     case 'challenge.received': return { text: `${p.createdByName ?? 'A friend'} challenged you`, to: '/predict/challenges', tone: 'info' };
     case 'challenge.accepted': return { text: 'A friend took your challenge', to: '/predict/challenges', tone: 'info' };
+    case 'match_game.invited': return { text: `${p.by ?? 'A friend'} invited you to ${p.title ?? 'a game'}`, to: p.matchId ? `/match/${encodeURIComponent(p.matchId)}` : undefined, tone: 'info' };
     default: return null;
   }
 }

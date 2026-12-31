@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '@/api/http';
 import { Button, Field, go, Heading, Loading, Muted, Problem, Screen, SignedIn, Windowed } from '@/components/ui';
+import { ShareChannels } from '@/share/channels';
+import { ContactsInvite } from '@/share/ContactsInvite';
 import { contactOf, dialFor, maskContact, sendInvites, useInvites, useInviteSummary, useRefreshInvites, worth, type InviteResult } from '@/auth/invite';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
@@ -72,8 +74,11 @@ function Body() {
             <View style={{ flex: 1 }}><Button label={copied ? 'COPIED' : 'COPY LINK'} secondary onPress={() => { Clipboard.setStringAsync(s.link).then(() => setCopied(true)).catch(() => undefined); }} /></View>
             <View style={{ flex: 1 }}><Button label={tr('SHARE')} onPress={() => { Share.share({ message: `Join me on Immerzap: ${s.link}`, url: s.link }).catch(() => undefined); }} /></View>
           </View>
+          <ShareChannels link={{ url: s.link, text: `Join me on Immerzap: ${s.link}`, title: 'Join me on Immerzap' }} />
         </View>
       ) : null}
+
+      {s?.link ? <ContactsInvite link={s.link} context={context ? (context.kind === 'match' ? { matchId: context.target } : { roomId: context.target, kind: context.kind }) : undefined} /> : null}
 
       <View style={styles.card}>
         <Heading>{tr('Invite by email or phone')}</Heading>

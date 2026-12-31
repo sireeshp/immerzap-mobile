@@ -1,11 +1,11 @@
 /** Make a game: pick a format, let the AI write it or write it yourself, name it, host it. `?gameId=` edits one. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { useRouteParams } from '@/components/sheetContext';
 import { useEffect, useState } from 'react';
 import { Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/api/http';
-import { Button, Card, Field, Heading, Loading, Muted, Problem, Screen, SignedIn, leave, useFloating } from '@/components/ui';
+import { Button, Card, Field, Heading, Loading, Muted, Problem, Screen, SignedIn, go, leave, swap, useFloating } from '@/components/ui';
 import { confirm } from '@/shop/api';
 import { enc } from '@/social/api';
 import type { Room } from '@/shows/api';
@@ -41,7 +41,7 @@ function Editor({ form, saved }: { form: Builder; saved?: UserGame }) {
   const fee = member ? undefined : points.data?.createGamePoints;
   const instant = useMutation({
     mutationFn: () => api<UserGame & { note?: string }>('/game-shows/builder/instant', { body: { prompt: idea.trim(), templateId: 'auto', count: 10, language: about.language ?? 'en', visibility: 'private' } }),
-    onSuccess: g => { refresh(); client.invalidateQueries({ queryKey: ['points'] }); router.replace(`/shows/create?gameId=${enc(g.gameId)}` as Href); },
+    onSuccess: g => { refresh(); client.invalidateQueries({ queryKey: ['points'] }); swap(`/shows/create?gameId=${enc(g.gameId)}`); },
   });
   const [game, setGame] = useState(saved);
   // Changed since it was saved: hosting would play the old one.
@@ -78,7 +78,7 @@ function Editor({ form, saved }: { form: Builder; saved?: UserGame }) {
   });
   const host = useMutation({
     mutationFn: () => api<Room>('/game-shows/rooms', { body: { gameId: game!.gameId, public: !!room.public, bots: Number(room.bots ?? 0) } }),
-    onSuccess: r => router.push(`/shows/room/${enc(r.roomId)}` as Href),
+    onSuccess: r => go(`/shows/room/${enc(r.roomId)}`),
   });
   const remove = useMutation({
     mutationFn: () => api(`/game-shows/my-games/${enc(game!.gameId)}`, { method: 'DELETE' }),
@@ -231,7 +231,7 @@ function Create({ gameId }: { gameId?: string }) {
 }
 
 export default function CreateGameScreen() {
-  const { gameId } = useLocalSearchParams<{ gameId?: string }>();
+  const { gameId } = useRouteParams<{ gameId?: string }>();
   return (
     <Screen title={gameId ? 'Your game' : 'Make a game'}>
       <SignedIn why={tr('Sign in to make and host your own games.')}><Create key={gameId} gameId={gameId} /></SignedIn>

@@ -1,6 +1,14 @@
 {
   "routes": [
     {
+      "route": "/.well-known/apple-app-site-association",
+      "rewrite": "/.well-known/aasa.json",
+      "headers": {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-cache"
+      }
+    },
+    {
       "route": "/l/*",
       "rewrite": "/api/link"
     },
@@ -25,6 +33,7 @@
   "navigationFallback": {
     "rewrite": "/index.html",
     "exclude": [
+      "/.well-known/*",
       "/assets/*",
       "/_expo/*",
       "/api/*",

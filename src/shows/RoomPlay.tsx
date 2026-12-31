@@ -1,13 +1,12 @@
 /** A game-show room. The server runs the game; this draws it. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useGate } from '@/api/gate';
 import { api } from '@/api/http';
 import { useRememberGame } from './resume';
 import { useChannel } from '@/api/realtime';
 import { allowLandscape, GameBoard, LockableScroll, Tabs } from '@/components/layout';
-import { Body, Button, Card, Chip, Field, go, Heading, leave, Loading, money, Muted, PlayerPhoto, Problem, useLeaveIfDisabled, Wrap } from '@/components/ui';
+import { Body, Button, Card, Chip, Field, go, Heading, leave, Loading, money, Muted, PlayerPhoto, Problem, swap, useLeaveIfDisabled, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { CreditsFor } from '@/components/Credits';
 import { CHIPS_NOTICE } from '@/play/chips';
@@ -162,7 +161,7 @@ function Show({ nightId }: { nightId: string }) {
   if (!n) return <Problem error={night.error} />;
   const next = () => act.mutate(async () => {
     const room = await api<Room>(`/game-shows/nights/${enc(nightId)}/join`, { body: {} });
-    router.replace(`/shows/room/${enc(room.roomId)}?night=${enc(nightId)}` as never);
+    swap(`/shows/room/${enc(room.roomId)}?night=${enc(nightId)}`);
   });
   return (
     <Card title={n.title} detail={n.state === 'break' ? `Break · ${n.secondsLeft}s` : n.state === 'finished' ? 'The show is over' : `Game ${(n.segment ?? 0) + 1} of ${n.segments.length}`}>
@@ -365,7 +364,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
         <>
           <Results room={room} before={badgesBefore} />
           <Reveal room={room} options={asked.current.before ?? asked.current.now} title={tr('How the last round went')} />
-          {!nightId && !embedded ? <Button label={tr('PLAY AGAIN')} onPress={() => router.replace((room.customGameId ? '/shows/community' : `/shows/${enc(room.gameId)}`) as never)} /> : null}
+          {!nightId && !embedded ? <Button label={tr('PLAY AGAIN')} onPress={() => swap(room.customGameId ? '/shows/community' : `/shows/${enc(room.gameId)}`)} /> : null}
         </>
       ) : null}
     </>
@@ -487,7 +486,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
           send={data => post({ type: 'move', data })} start={() => post({ type: 'start' })} startBusy={act.isPending}
           invite={inRoom ? <Invite roomId={room.roomId} code={room.code} /> : undefined}
           voice={inRoom && (room.talk?.voice?.open ?? voiceOn) ? <Voice roomId={room.roomId} /> : undefined}
-          onAgain={room.status === 'finished' && !nightId && !embedded ? () => router.replace('/shows/invisible_hand' as never) : undefined} />
+          onAgain={room.status === 'finished' && !nightId && !embedded ? () => swap('/shows/invisible_hand') : undefined} />
         {safety}
         {inRoom && room.status !== 'finished' ? (
           <Button secondary label={tr('LEAVE ROOM')} disabled={act.isPending}
@@ -509,7 +508,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
           send={data => (data && typeof data === 'object' && 'chat' in data) ? chat((data as { chat: string }).chat) : post({ type: 'move', data })} start={() => post({ type: 'start' })} startBusy={act.isPending}
           invite={inRoom ? <Invite roomId={room.roomId} code={room.code} /> : undefined}
           voice={inRoom && (room.talk?.voice?.open ?? voiceOn) ? <Voice roomId={room.roomId} /> : undefined}
-          onAgain={room.status === 'finished' && !nightId && !embedded ? () => router.replace('/shows/majority_trap' as never) : undefined} />
+          onAgain={room.status === 'finished' && !nightId && !embedded ? () => swap('/shows/majority_trap') : undefined} />
         {safety}
         {inRoom && room.status !== 'finished' ? (
           <Button secondary label={tr('LEAVE ROOM')} disabled={act.isPending}
@@ -543,7 +542,7 @@ export function RoomPlay({ code, nightId, embedded }: { code: string; nightId?: 
               if (!embedded) leave();
             })} />
         ) : null}
-        {room.status === 'finished' && !nightId && !embedded ? <Button secondary label={tr('PLAY AGAIN')} onPress={() => router.replace('/shows/secret_circle' as never)} /> : null}
+        {room.status === 'finished' && !nightId && !embedded ? <Button secondary label={tr('PLAY AGAIN')} onPress={() => swap('/shows/secret_circle')} /> : null}
       </>
     );
     return embedded ? game_ : <LockableScroll contentStyle={gamePage}>{game_}</LockableScroll>;

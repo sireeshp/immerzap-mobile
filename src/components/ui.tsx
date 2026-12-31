@@ -7,6 +7,7 @@ import pages from '@/web/pages.json';
 import { MaterialIcons } from '@expo/vector-icons';
 import { usePathname, router, type Href } from 'expo-router';
 import { SheetContext } from '@/components/sheetContext';
+import { closeSheet, stayInSheet } from '@/match/sheetOpener';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text,
@@ -34,8 +35,12 @@ export function useFloating(node: ReactNode) {
   useEffect(() => () => set(null), [set]);
 }
 
-export const go = (path: string) => router.push(path as Href);
-export const leave = () => (router.canGoBack() ? router.back() : router.replace('/' as Href));
+/** Inside the match dialog, moving on stays in the dialog so the match never goes away; anywhere else it is a normal push. */
+export const go = (path: string) => { if (!stayInSheet(path)) router.push(path as Href); };
+/** Like `go`, but replaces the current page in the history. */
+export const swap = (path: string) => { if (!stayInSheet(path)) router.replace(path as Href); };
+/** Back: closes the match dialog when one is showing, otherwise goes back a page. */
+export const leave = () => { if (closeSheet()) return; if (router.canGoBack()) router.back(); else router.replace('/' as Href); };
 
 /** Guests can look; this opens sign-in the moment they try to do something. */
 export function requireSignIn(signedIn: boolean): boolean {

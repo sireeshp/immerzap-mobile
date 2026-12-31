@@ -20,20 +20,23 @@ import Billboards from '../../app/billboards/[matchId]';
 import Tactics from '../../app/tactics/[matchId]';
 import Coach from '../../app/coach/[matchId]';
 import AddStream from './AddStream';
+import ShowsSheet from './ShowsSheet';
+import MakeMatchGame from './MakeMatchGame';
 import { tr } from '@/i18n/tr';
-import { parse, setSheetOpener, showInSheet, type Want } from './sheetOpener';
+import { markSheet, parse, setSheetOpener, showInSheet, type Want } from './sheetOpener';
 
 export { showInSheet };
 
 export function MatchSheetHost() {
   const [want, setWant] = useState<Want | null>(null);
   const path = usePathname();
-  useEffect(() => { setSheetOpener(setWant); return () => { setSheetOpener(null); }; }, []);
+  useEffect(() => { setSheetOpener(setWant); return () => { setSheetOpener(null); markSheet(false); }; }, []);
+  useEffect(() => { markSheet(!!want); }, [want]);
   // Going anywhere else (sign-in, a room) closes the dialog.
   useEffect(() => { setWant(null); }, [path]);
   if (!want) return null;
   const close = () => setWant(null);
-  const Body = { hitormiss: HitOrMiss, xi: PredictXi, screen: ServerScreenView, invite: Invite, room: NewRoom, challenge: CreateChallenge, fantasy: Fantasy, product: Product, stream: AddStream, golive: GoLive, rooms: Rooms, momentum: Momentum, squad: Squad, billboards: Billboards, tactics: Tactics, coach: Coach }[want.kind];
+  const Body = { hitormiss: HitOrMiss, xi: PredictXi, screen: ServerScreenView, invite: Invite, room: NewRoom, challenge: CreateChallenge, fantasy: Fantasy, product: Product, stream: AddStream, golive: GoLive, rooms: Rooms, momentum: Momentum, squad: Squad, billboards: Billboards, tactics: Tactics, coach: Coach, shows: ShowsSheet, makegame: MakeMatchGame }[want.kind];
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View style={styles.wrap}>

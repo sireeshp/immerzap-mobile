@@ -1,9 +1,8 @@
 /** Rooms anyone may join, and games other people made. */
 import { useQuery } from '@tanstack/react-query';
-import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { api } from '@/api/http';
-import { Button, Card, Chip, Empty, Heading, Loading, Problem, requireSignIn, Screen, Windowed, Wrap } from '@/components/ui';
+import { Button, Card, Chip, Empty, go, Heading, Loading, Problem, requireSignIn, Screen, Windowed, Wrap } from '@/components/ui';
 import { useSession } from '@/state/session';
 import { enc, useAct } from '@/social/api';
 import { Report } from '@/social/Report';
@@ -22,7 +21,7 @@ export default function CommunityScreen() {
   const builder = useBuilder();
   const open = (path: string, body: object) => requireSignIn(signedIn) && act.mutate(async () => {
     const room = await api<Room>(path, { body });
-    router.push(`/shows/room/${enc(room.roomId)}` as Href);
+    go(`/shows/room/${enc(room.roomId)}`);
   });
   const formats = [...new Set(games.data?.items.map(g => g.templateId))];
   const shown = games.data?.items.filter(g => !format || g.templateId === format);

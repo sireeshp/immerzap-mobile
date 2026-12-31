@@ -1,5 +1,5 @@
 /** Which dialog a match-page path opens, and the hook the match page's dialog host registers. A file of its own so screens can ask for a dialog without importing the dialog's contents (that made a loop). */
-export type Want = { kind: 'hitormiss' | 'xi' | 'screen' | 'invite' | 'room' | 'challenge' | 'fantasy' | 'product' | 'stream' | 'golive' | 'rooms' | 'momentum' | 'squad' | 'billboards' | 'tactics' | 'coach'; params: Record<string, string> };
+export type Want = { kind: 'hitormiss' | 'xi' | 'screen' | 'invite' | 'room' | 'challenge' | 'fantasy' | 'product' | 'stream' | 'golive' | 'rooms' | 'momentum' | 'squad' | 'billboards' | 'tactics' | 'coach' | 'shows' | 'makegame'; params: Record<string, string> };
 let opener: ((w: Want | null) => void) | null = null;
 
 /** Which dialog a path belongs to, or null when it has to be a page. */
@@ -28,10 +28,28 @@ export function parse(path: string): Want | null {
   if (m) return { kind: 'room', params: { matchId: m[1]! } };
   m = path.match(/^\/predict\/create\?matchId=([^&]+)/);
   if (m) return { kind: 'challenge', params: { matchId: m[1]! } };
+  m = path.match(/^\/match-games\/new\?matchId=([^&]+)/);
+  if (m) return { kind: 'makegame', params: { matchId: decodeURIComponent(m[1]!) } };
+  // Game shows: the list, one game, a room being played, and the maker. Inside the dialog these stay in it.
+  m = path.match(/^\/shows(?:\/(room\/[^/?]+|[^/?]+))?(?:\?(.*))?$/);
+  if (m) {
+    const [, sub, query] = m;
+    const params: Record<string, string> = { route: path, ...Object.fromEntries(new URLSearchParams(query ?? '')) };
+    if (sub?.startsWith('room/')) params.code = decodeURIComponent(sub.slice(5));
+    else if (sub && !['create', 'mine', 'community', 'results', 'stats', 'leaderboard', 'daily'].includes(sub)) params.gameId = decodeURIComponent(sub);
+    return { kind: 'shows', params };
+  }
   m = path.match(/^\/(live\/go|rooms)\?(.*)$/);
   if (m) return { kind: m[1] === 'rooms' ? 'rooms' : 'golive', params: Object.fromEntries(new URLSearchParams(m[2])) };
   return null;
 }
+
+let sheetOpen = false;
+/** The dialog host says whether one is showing, so "back" can close it instead of leaving the match. */
+export const markSheet = (open: boolean) => { sheetOpen = open; };
+/** Opens the path in the dialog only when one is already showing: moving around inside it keeps the match behind it. */
+export const stayInSheet = (path: string): boolean => sheetOpen && showInSheet(path);
+export const closeSheet = (): boolean => { if (!sheetOpen || !opener) return false; opener(null); return true; };
 
 /** Opens the dialog when a match page is showing; false means nothing can show it and the caller should navigate. */
 export function showInSheet(path: string): boolean {

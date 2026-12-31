@@ -2,7 +2,7 @@
 import { Image } from 'expo-image';
 import { radius } from '@/theme/tokens';
 import { useQuery } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useRouteParams } from '@/components/sheetContext';
 import { useState } from 'react';
 import { api, ApiError } from '@/api/http';
 import { Body, Button, Chip, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, Wrap } from '@/components/ui';
@@ -19,7 +19,7 @@ import { RankCard, useRank } from '@/shows/Rank';
 const catalogTiers = (c?: Catalog): Tier[] => c?.entryTiers ?? [];
 
 export default function ShowGameScreen() {
-  const { gameId } = useLocalSearchParams<{ gameId: string }>();
+  const { gameId } = useRouteParams<{ gameId: string }>();
   const { signedIn } = useSession();
   const catalog = useQuery({ queryKey: ['show-catalog'], queryFn: () => api<Catalog>('/game-shows/catalog'), select: flatCatalog });
   const game = catalog.data?.items.find(g => g.gameId === gameId);
@@ -52,15 +52,15 @@ export default function ShowGameScreen() {
   const fill = bots ?? startingBots(game);
   const create = () => requireSignIn(signedIn) && act.mutate(async () => {
     const room = await api<Room>('/game-shows/rooms', { body: { gameId, bots: fill, region, language, ...(gameId === 'secret_circle' ? { difficulty } : {}), ...(gameId === 'invisible_hand' ? { pace } : {}), ...(table ? { entryPoints: table } : {}), contentPackIds: pack ? [pack] : [], ...(open ? { public: true } : {}) } });
-    router.push(`/shows/room/${enc(room.roomId)}` as never);
+    go(`/shows/room/${enc(room.roomId)}`);
   });
   const playNow = () => requireSignIn(signedIn) && act.mutate(async () => {
     const room = await api<Room>(game.playNow!, { body: { gameId, region, language, ...(gameId === 'invisible_hand' ? { pace } : {}), ...(gameId === 'secret_circle' ? { difficulty, ...(bots !== undefined ? { bots: Math.max(1, bots) } : {}) } : {}), ...(table ? { entryPoints: table } : {}) } });
-    router.push(`/shows/room/${enc(room.roomId)}` as never);
+    go(`/shows/room/${enc(room.roomId)}`);
   });
   const createTrap = (x: RoomSetup) => requireSignIn(signedIn) && act.mutate(async () => {
     const room = await api<Room>('/game-shows/rooms', { body: { gameId, bots: x.ai, maxPlayers: x.seats, pace: x.pace, region, language, public: x.isPublic, ranked: x.ranked, ...(x.surprise ? { aiSurprise: true } : { aiSeats: x.aiSeats }) } });
-    router.push(`/shows/room/${enc(room.roomId)}` as never);
+    go(`/shows/room/${enc(room.roomId)}`);
   });
   const openField = catalog.data!.roomFields?.find(f => f.key === 'public');
   const needsAge = game.minimumAge >= 18 && act.error instanceof ApiError && act.error.status === 403;

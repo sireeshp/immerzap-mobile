@@ -11,6 +11,7 @@
       "supportsTablet": true,
       "requireFullScreen": true,
       "bundleIdentifier": "com.immerzap.mobile",
+      "appleTeamId": "7B9YC95BGZ",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSSupportsLiveActivities": true,
@@ -19,11 +20,14 @@
         "NSCameraUsageDescription": "Immerzap uses the camera to scan headset sign-in codes and, if you choose to verify your identity, to photograph your ID.",
         "NSMicrophoneUsageDescription": "Immerzap uses the microphone for live chat, watch-together rooms and talking with the AI assistant.",
         "NSPhotoLibraryUsageDescription": "Immerzap accesses your photo library when you save or share content.",
+        "NSContactsUsageDescription": "Immerzap reads your contacts only when you choose to invite friends from them. They are not uploaded unless you send an invite.",
+        "LSApplicationQueriesSchemes": ["whatsapp", "tg", "instagram", "instagram-stories", "snssdk1233", "fb-messenger", "fb", "twitter", "linkedin", "sms", "mailto"],
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoadsInWebContent": true
         }
       },
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "associatedDomains": ["applinks:app.immerzap.com", "applinks:immerzap.com"]
     },
     "android": {
       "adaptiveIcon": {
@@ -40,6 +44,23 @@
         "android.permission.WAKE_LOCK",
         "android.permission.HIGH_SAMPLING_RATE_SENSORS",
         "android.permission.ACCESS_COARSE_LOCATION"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "app.immerzap.com", "pathPrefix": "/l" },
+            { "scheme": "https", "host": "app.immerzap.com", "pathPrefix": "/g" },
+            { "scheme": "https", "host": "app.immerzap.com", "pathPrefix": "/match" },
+            { "scheme": "https", "host": "app.immerzap.com", "pathPrefix": "/join" },
+            { "scheme": "https", "host": "immerzap.com", "pathPrefix": "/l" },
+            { "scheme": "https", "host": "immerzap.com", "pathPrefix": "/g" },
+            { "scheme": "https", "host": "immerzap.com", "pathPrefix": "/match" },
+            { "scheme": "https", "host": "immerzap.com", "pathPrefix": "/join" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
       ],
       "blockedPermissions": [
         "android.permission.ACCESS_FINE_LOCATION"
@@ -95,6 +116,7 @@
           "photosPermission": false
         }
       ],
+      ["expo-contacts", { "contactsPermission": "Immerzap reads your contacts only when you choose to invite friends from them." }],
       "@bacons/apple-targets"
     ],
     "experiments": {

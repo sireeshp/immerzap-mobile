@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["7B9YC95BGZ.com.immerzap.mobile"],
+        "components": [
+          { "/": "/l/*" },
+          { "/": "/g/*" },
+          { "/": "/match/*" },
+          { "/": "/join*" }
+        ]
+      }
+    ]
+  }
+}

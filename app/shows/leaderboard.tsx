@@ -1,6 +1,6 @@
 /** This season's scores: all games, Game Night only, and the best rooms. */
 import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
+import { useRouteParams } from '@/components/sheetContext';
 import { useState } from 'react';
 import { api } from '@/api/http';
 import { Card, Chip, Empty, Loading, Problem, Screen, Wrap } from '@/components/ui';
@@ -14,7 +14,7 @@ const BOARDS = { all: '/game-shows/leaderboard?board=all', night: '/game-shows/l
 
 export default function ShowLeaderboardScreen() {
   const { user } = useSession();
-  const { gameId } = useLocalSearchParams<{ gameId?: string }>();
+  const { gameId } = useRouteParams<{ gameId?: string }>();
   const [board, setBoard] = useState<keyof typeof BOARDS | 'touch' | 'vr' | 'game'>(gameId ? 'touch' : 'all');
   // Skill and 360 games are not equal on a phone and in a headset, so each is ranked apart.
   const catalog = useQuery({ queryKey: ['show-catalog'], queryFn: () => api<Catalog>('/game-shows/catalog'), select: flatCatalog });

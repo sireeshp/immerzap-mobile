@@ -1,12 +1,13 @@
 /** A game-show room from lobby to results. */
-import { router, useLocalSearchParams } from 'expo-router';
+import { useRouteParams } from '@/components/sheetContext';
+import { swap } from '@/components/ui';
 import { Button, Muted, Screen, SignedIn } from '@/components/ui';
 import { ROOM_WIDTH, RoomPlay } from '@/shows/RoomPlay';
 import { useSession } from '@/state/session';
 import { tr } from '@/i18n/tr';
 
 export default function ShowRoomScreen() {
-  const { code, night } = useLocalSearchParams<{ code: string; night?: string }>();
+  const { code, night } = useRouteParams<{ code: string; night?: string }>();
   const { signedIn } = useSession();
   return (
     <Screen title={tr('Game room')} fill={signedIn} wide={ROOM_WIDTH}>
@@ -23,7 +24,7 @@ export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<vo
     <Screen title={tr('Game room')}>
       <Muted>{tr('This screen hit a problem. Your game carries on. Try again or go back to the games.')}</Muted>
       <Button label={tr('TRY AGAIN')} onPress={() => { void retry(); }} />
-      <Button secondary label={tr('BACK TO GAMES')} onPress={() => router.replace('/shows' as never)} />
+      <Button secondary label={tr('BACK TO GAMES')} onPress={() => swap('/shows')} />
     </Screen>
   );
 }

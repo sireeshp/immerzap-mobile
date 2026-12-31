@@ -1,6 +1,5 @@
 /** Game shows: Game Night, joining a room, every room game, and the games with their own screens. */
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { api } from '@/api/http';
 import { Button, Card, Field, go, Heading, Loading, Muted, Problem, requireSignIn, Screen, useLeaveIfDisabled } from '@/components/ui';
@@ -26,7 +25,7 @@ export default function ShowsScreen() {
 
   const enter = (path: string, body: object = {}, night?: string) => requireSignIn(signedIn) && act.mutate(async () => {
     const room = await api<Room>(path, { body });
-    router.push(`/shows/room/${enc(room.roomId)}${night ? `?night=${enc(night)}` : ''}` as never);
+    go(`/shows/room/${enc(room.roomId)}${night ? `?night=${enc(night)}` : ''}`);
   });
   const games = (catalog.data?.items ?? []).filter(g => g.available && g.playAt === '/game-shows/rooms');
   const families = [...new Set(games.map(g => g.family))];
