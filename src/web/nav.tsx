@@ -1,14 +1,10 @@
 /** The website's header and footer. Phones keep their tab bar and never draw these. */
-import { useExperience } from '@/play/betMode';
-import { InstallLink } from '@/web/install';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Link, usePathname, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { useLayout } from '@/api/client';
 import { appRoute, useNavigation } from '@/api/navigation';
-import { matchOnlyRoute } from '@/api/menu';
-import { BEFORE_LAYOUT, linksThatFit, tabsOf } from '@/api/nav';
+import { linksThatFit } from '@/api/nav';
 import { HeaderActions, useMoreLinks } from '@/components/HeaderActions';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
@@ -17,14 +13,8 @@ export const isWeb = Platform.OS === 'web';
 /** Narrower than this, the menu folds behind a button. */
 const WIDE = 900;
 
-/** The website's header is the same navigation the phone's tabs are. */
-export function useMenu(): { id: string; path: string; label: string; section?: string; icon?: string }[] {
-  const server = useNavigation()?.tabs?.all;
-  // Every hook runs on every render, before any early return.
-  const items = useLayout().data?.navigation?.items;
-  if (server?.length) return server.filter(t => !!t.route && t.scope !== 'match' && t.scope !== 'room' && !matchOnlyRoute(t.route)).map(t => ({ id: t.id, path: appRoute(t.route), label: t.label, section: t.section, icon: t.icon }));
-  return tabsOf(items?.length ? items : BEFORE_LAYOUT).map(t => ({ id: t.item.itemId ?? t.path, path: t.path, label: t.item.label ?? '' }));
-}
+export { useMenu } from '@/web/useMenu';
+import { useMenu } from '@/web/useMenu';
 
 function Item({ path, label, on }: { path: string; label: string; on: boolean }) {
   return (
@@ -80,26 +70,7 @@ export function TopNav() {
   );
 }
 
-const FOOTER: [string, string][] = [
-  ['/', 'Home'], ['/live', 'Live'], ['/passes', 'Event passes'], ['/account/plans', 'Plans'],
-  ['/wellbeing', 'Safer play'], ['/account/privacy', 'Privacy'], ['/report', 'Report a problem'],
-];
-
-export function WebFooter() {
-  const exp = useExperience();
-  const betting = exp.mode === 'bet' && exp.money && !exp.legacy;
-  const server = useNavigation()?.web?.footer;
-  if (!isWeb) return null;
-  return (
-    <View style={styles.footer} role="contentinfo">
-      <View style={styles.footerLinks}>
-        {(server?.length ? server.filter(i => i.route || i.url).map((i): [string, string] => [i.route ? appRoute(i.route) : i.url!, i.label]) : FOOTER).map(([path, label]) => <Link key={path + label} href={path as Href} style={styles.footerLink}>{path === '/wellbeing' && !betting ? 'Parental controls' : label}</Link>)}
-        <InstallLink />
-      </View>
-      <Text style={styles.small}>{tr('Immerzap — live sports, entertainment and immersive experiences.')}</Text>
-    </View>
-  );
-}
+export { WebFooter } from '@/web/Footer';
 
 const styles = StyleSheet.create({
   bar: { backgroundColor: colors.ink, borderBottomWidth: 1, borderBottomColor: colors.border, zIndex: 10 },
@@ -121,8 +92,4 @@ const styles = StyleSheet.create({
   },
   moreHidden: { display: 'none' },
   drop: { padding: spacing.m, gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border },
-  footer: { marginTop: spacing.xxl, borderTopWidth: 1, borderTopColor: colors.border, padding: spacing.l, gap: spacing.m, alignItems: 'center' },
-  footerLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.l, justifyContent: 'center' },
-  footerLink: { color: colors.textMuted, fontSize: sizes.s },
-  small: { color: colors.textDim, fontSize: sizes.xs },
 });

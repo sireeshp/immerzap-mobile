@@ -18,7 +18,9 @@ type Turn = { id: number; role: 'user' | 'assistant'; text: string; error?: stri
 
 const SIZE = 56;
 const PILL = 120;
-const HIDDEN = [/^\/sign-in/, /^\/shows\/room\//, /^\/live\/go/];
+// Not on sign-in, the welcome tour, joining by link, checkout, or account settings and security; there is nothing to ask there.
+const HIDDEN = [/^\/sign-in/, /^\/welcome/, /^\/join/, /^\/shows\/room\//, /^\/live\/go/,
+  /^\/account\/(checkout|security|verify|link|handoff|devices|privacy|blocked|address|location|language|appearance|alerts|avatar|details|codes|connected)/];
 const TOPICS: Record<string, string[]> = {
   'This match': ['Who has the edge in this match?', "Summarise today's play so far", 'Which players should I watch?'],
   'Picks & points': ['Explain how predictions work', 'How do I earn Play Points?', 'What makes a good pick?'],

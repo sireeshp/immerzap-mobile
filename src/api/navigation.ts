@@ -10,7 +10,10 @@ import { tr } from '@/i18n/tr';
 import { Alert, Linking } from 'react-native';
 import { api } from '@/api/http';
 import { signOut } from '@/auth/signIn';
-import { go } from '@/components/ui';
+import { router, type Href } from 'expo-router';
+
+/** Same as `go` in the shared screen pieces, kept here so this file does not import them (that made a loop). */
+const go = (path: string) => router.push(path as Href);
 import { chosenLanguage } from '@/i18n/language';
 import { useSession } from '@/state/session';
 

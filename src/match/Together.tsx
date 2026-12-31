@@ -5,7 +5,7 @@ import { api } from '@/api/http';
 import { canOpen, pathForScreen } from '@/api/menu';
 import { useScreens } from '@/api/screens';
 import { go, Heading, Muted, requireSignIn } from '@/components/ui';
-import { showInSheet } from './MatchSheet';
+import { showInSheet } from './sheetOpener';
 import { makeLink, shareLink } from '@/share/api';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';

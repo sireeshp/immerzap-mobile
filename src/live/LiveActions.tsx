@@ -1,5 +1,5 @@
 /** "Go live" and "Create room" beside a page's own streams and rooms. */
-import { showInSheet } from '@/match/MatchSheet';
+import { showInSheet } from '@/match/sheetOpener';
 import { View } from 'react-native';
 import { Button, go } from '@/components/ui';
 import { useLockedAction } from '@/components/UpgradeCard';

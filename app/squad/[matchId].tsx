@@ -7,7 +7,7 @@ import { useRouteParams } from '@/components/sheetContext';
 import { api } from '@/api/http';
 import { Button, Card, Chip, Field, go, Heading, Loading, Muted, Problem, Screen, SignedIn, Wrap } from '@/components/ui';
 import { useMyRooms } from '@/share/fanroom';
-import { showInSheet } from '@/match/MatchSheet';
+import { showInSheet } from '@/match/sheetOpener';
 import { enc } from '@/social/api';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';

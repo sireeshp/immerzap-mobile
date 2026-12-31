@@ -1,0 +1,46 @@
+/** Which dialog a match-page path opens, and the hook the match page's dialog host registers. A file of its own so screens can ask for a dialog without importing the dialog's contents (that made a loop). */
+export type Want = { kind: 'hitormiss' | 'xi' | 'screen' | 'invite' | 'room' | 'challenge' | 'fantasy' | 'product' | 'stream' | 'golive' | 'rooms' | 'momentum' | 'squad' | 'billboards' | 'tactics' | 'coach'; params: Record<string, string> };
+let opener: ((w: Want | null) => void) | null = null;
+
+/** Which dialog a path belongs to, or null when it has to be a page. */
+export function parse(path: string): Want | null {
+  let m = path.match(/^\/hitormiss\/([^/?]+)/);
+  if (m) return { kind: 'hitormiss', params: { matchId: m[1]! } };
+  m = path.match(/^\/(billboards|tactics|coach)\/([^/?]+)/);
+  if (m) return { kind: m[1] as 'billboards' | 'tactics' | 'coach', params: { matchId: m[2]! } };
+  m = path.match(/^\/squad\/([^/?]+)/);
+  if (m) return { kind: 'squad', params: { matchId: m[1]! } };
+  m = path.match(/^\/momentum\/([^/?]+)/);
+  if (m) return { kind: 'momentum', params: { matchId: m[1]! } };
+  m = path.match(/^\/fantasy\/xi\/([^/?]+)/);
+  if (m) return { kind: 'xi', params: { matchId: m[1]! } };
+  m = path.match(/^\/fantasy\/([^/?]+)(?:\?contest=([^&]+))?$/);
+  if (m) return { kind: 'fantasy', params: { matchId: m[1]!, ...(m[2] ? { contest: m[2] } : {}) } };
+  m = path.match(/^\/sheet\/stream\/([^/?]+)/);
+  if (m) return { kind: 'stream', params: { matchId: m[1]! } };
+  m = path.match(/^\/shop\/(?!cart|wishlist|orders|auctions|moments|coupons|design|checkout|products)([^/?]+)$/);
+  if (m) return { kind: 'product', params: { id: m[1]! } };
+  m = path.match(/^\/screen\/([^/?]+)(?:\?matchId=([^&]+))?/);
+  if (m) return { kind: 'screen', params: { screenId: m[1]!, ...(m[2] ? { matchId: m[2] } : {}) } };
+  m = path.match(/^\/invite\?kind=match&target=([^&]+)/);
+  if (m) return { kind: 'invite', params: { kind: 'match', target: m[1]! } };
+  m = path.match(/^\/fanroom\/new\?matchId=([^&]+)/);
+  if (m) return { kind: 'room', params: { matchId: m[1]! } };
+  m = path.match(/^\/predict\/create\?matchId=([^&]+)/);
+  if (m) return { kind: 'challenge', params: { matchId: m[1]! } };
+  m = path.match(/^\/(live\/go|rooms)\?(.*)$/);
+  if (m) return { kind: m[1] === 'rooms' ? 'rooms' : 'golive', params: Object.fromEntries(new URLSearchParams(m[2])) };
+  return null;
+}
+
+/** Opens the dialog when a match page is showing; false means nothing can show it and the caller should navigate. */
+export function showInSheet(path: string): boolean {
+  const w = opener && parse(path);
+  if (!w) return false;
+  opener!(w);
+  return true;
+}
+
+
+/** The dialog host tells this file how to open one; it lets go when the match page closes. */
+export function setSheetOpener(fn: ((w: Want | null) => void) | null) { opener = fn; }

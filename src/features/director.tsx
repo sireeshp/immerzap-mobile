@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { api } from '@/api/http';
 import { Button, Card, Chip, go, Heading, Loading, Muted, Problem, Wrap } from '@/components/ui';
-import { showInSheet } from '@/match/MatchSheet';
+import { showInSheet } from '@/match/sheetOpener';
 import { enc } from '@/social/api';
 import { useSession } from '@/state/session';
 import { spacing } from '@/theme/tokens';

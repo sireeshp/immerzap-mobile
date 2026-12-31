@@ -1,7 +1,7 @@
 import { cash } from '@/play/cash';
 /** Shared building blocks for the account and play screens. */
 import { Image } from 'expo-image';
-import { WebFooter } from '@/web/nav';
+import { WebFooter } from '@/web/Footer';
 import { Seo } from '@/web/Seo';
 import pages from '@/web/pages.json';
 import { MaterialIcons } from '@expo/vector-icons';

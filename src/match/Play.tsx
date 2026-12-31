@@ -19,7 +19,7 @@ import type { MatchExperience, MatchStream } from './api';
 import { Embed, ImmerzapStream } from './Around';
 import { makeLink, shareLink } from '@/share/api';
 import { showTab } from './Tabs';
-import { showInSheet } from './MatchSheet';
+import { showInSheet } from './sheetOpener';
 import { tr } from '@/i18n/tr';
 
 /** In a dialog over the match when it can be (the score stays in view), otherwise its own page. */

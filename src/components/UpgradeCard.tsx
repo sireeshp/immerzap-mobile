@@ -1,13 +1,14 @@
 /** The server's upgrade card, drawn as sent: title, body, one button to the plans screen, and a way to dismiss it. */
 import { useEffect, useId, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { usePathname } from 'expo-router';
+import { router, usePathname, type Href } from 'expo-router';
 import { appRoute } from '@/api/navigation';
 import { claim, dismissUpgrade, release, useDismissed, useFeature, useStartTrial, useUpgradeFor, type UpgradeCardData } from '@/api/entitlements';
-import { go } from '@/components/ui';
+
 import { tr } from '@/i18n/tr';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
 
+const go = (path: string) => router.push(path as Href);
 const open = (c: UpgradeCardData) => go(appRoute(c.action?.route ?? '/subscriptions') + (c.action?.planId ? `?plan=${encodeURIComponent(c.action.planId)}` : ''));
 
 /** A card that must show (a blocked action's answer): no dismissing, no limits. */

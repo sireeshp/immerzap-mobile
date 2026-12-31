@@ -14,7 +14,7 @@ import { productId, useProducts } from '@/shop/api';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { isOver, type MatchExperience } from './api';
-import { showInSheet } from './MatchSheet';
+import { showInSheet } from './sheetOpener';
 import { kickoff, lateBy } from './time';
 import { tr } from '@/i18n/tr';
 

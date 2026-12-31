@@ -46,6 +46,8 @@ import { LiveActions } from '@/live/LiveActions';
 interface ContainerScreenProps {
   containerId: string;
   title: string;
+  /** The screen around this one draws the title row itself (Home does, so the plan banner and the tabs can sit under it). */
+  bare?: boolean;
 }
 
 // Floating tab bar height + safe area. Increased from 40 to ensure last row clears
@@ -66,7 +68,7 @@ export function centred(modules: ContainerModule[]): ContainerModule[] {
   return [...others.slice(0, middle), modules[at]!, ...others.slice(middle)];
 }
 
-export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
+export function ContainerScreen({ containerId, title, bare }: ContainerScreenProps) {
   const roomy = useRoomy();
   const { gutter } = roomy;
   const [openPanel, setOpenPanel] = useState<string>();
@@ -155,11 +157,11 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
   const featuredHere = tabs.length <= 1 || !!current?.items?.some(i => i.contentId === data?.featured?.contentId);
 
   return (
-    <SafeAreaView style={[styles.root, brand?.backgroundColorHex ? { backgroundColor: brand.backgroundColorHex } : null]} edges={['top']}>
+    <SafeAreaView style={[styles.root, brand?.backgroundColorHex ? { backgroundColor: brand.backgroundColorHex } : null]} edges={bare ? [] : ['top']}>
       <StatusBar style="light" />
       {PAGE[containerId] ? <Seo title={pages[PAGE[containerId]]![0]!} description={pages[PAGE[containerId]]![1]} /> : null}
 
-      <View style={[styles.header, { paddingHorizontal: gutter }, isWeb && styles.page]}>
+      {bare ? null : <View style={[styles.header, { paddingHorizontal: gutter }, isWeb && styles.page]}>
         {brand?.logoUrl ? <Image source={{ uri: brand.logoUrl }} style={styles.logo} contentFit="contain" /> : null}
         <View style={{ flex: 1, gap: 2 }}>
           {isWeb ? null : (
@@ -176,7 +178,7 @@ export function ContainerScreen({ containerId, title }: ContainerScreenProps) {
             <HeaderActions />
           </>
         )}
-      </View>
+      </View>}
 
       {containerId === 'container_home' ? <View style={isWeb && styles.page}><ConsentBanner /></View> : null}
       <View style={[{ paddingHorizontal: gutter, paddingBottom: spacing.s }, isWeb && styles.page]}><OfferSlot surface={containerId.replace('container_', '').replace('bet', 'predict')} /></View>

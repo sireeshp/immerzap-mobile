@@ -6,7 +6,7 @@ import { useGate, featureForPath } from '@/api/gate';
 import { go } from '@/components/ui';
 import { useCan } from '@/predict/api';
 import { useLockedAction } from '@/components/UpgradeCard';
-import { showInSheet } from './MatchSheet';
+import { showInSheet } from './sheetOpener';
 import { showTab } from './Tabs';
 import { colors, radius, sizes, spacing } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';

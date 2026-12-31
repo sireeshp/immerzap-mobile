@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { Card, go, Loading, Muted, Problem } from '@/components/ui';
 import { productId, useProducts } from '@/shop/api';
 import { spacing } from '@/theme/tokens';
-import { showInSheet } from './MatchSheet';
+import { showInSheet } from './sheetOpener';
 import { tr } from '@/i18n/tr';
 
 export function MatchMerch() {

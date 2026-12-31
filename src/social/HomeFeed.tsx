@@ -41,11 +41,12 @@ export function HomeFeed() {
       <SignedIn why={tr('Sign in to post and follow the feed.')}><Composer /></SignedIn>
       <Wrap>{([['forYou', 'For you'], ['following', 'Following'], ['trending', 'Trending']] as const).map(([k, l]) => <Chip key={k} label={tr(l)} on={tab === k} onPress={() => setTab(k)} />)}</Wrap>
       <Heading>{tr('Browse by')}</Heading>
-      <Wrap>
+      {/* One row that scrolls sideways, instead of three rows of tags. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: spacing.s, paddingRight: spacing.l }}>
         <Chip label={tr('Everything')} on={!filter} onPress={() => setFilter('')} />
         {SPORTS.map(s => <Chip key={s} label={`#${s}`} on={filter === s} onPress={() => setFilter(filter === s ? '' : s)} />)}
         {tags.map(t => <Chip key={t} label={`#${t}`} on={filter === t} onPress={() => setFilter(filter === t ? '' : t)} />)}
-      </Wrap>
+      </ScrollView>
       {feed.isLoading ? <Loading /> : null}
       <Problem error={feed.error} />
       {!filter && !signedIn ? <Muted>{tr('Sign in to see the people and communities you follow. Pick a sport above to read what fans are saying.')}</Muted> : null}

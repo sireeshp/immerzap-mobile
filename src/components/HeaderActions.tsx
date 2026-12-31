@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/api/http';
 import { openNavItem, useNavigation, type NavItem } from '@/api/navigation';
 import { go } from '@/components/ui';
-import { useMenu } from '@/web/nav';
+import { useMenu } from '@/web/useMenu';
 import { APP_ONLY } from '@/account/appOnly';
 import { useGate, featureForPath } from '@/api/gate';
 import { tr } from '@/i18n/tr';

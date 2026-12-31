@@ -1,7 +1,8 @@
 /** Top of Home: what the next plan up adds, for everyone who is not already on the top one. */
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '@/api/http';
 import { useFeatures } from '@/api/client';
 import { go } from '@/components/ui';
@@ -27,7 +28,29 @@ export function nextPlan(tiers: Tier[], current: string): { plan: Tier; gains: s
   return { plan, gains };
 }
 
+const HIDE_KEY = 'immerzap.upgrade.hidden';
+const HIDE_DAYS = 7;
+/** Closing the banner hides that plan's offer on this device for a week. */
+function hiddenFor(planId: string): boolean {
+  try {
+    const raw = Platform.OS === 'web' ? (typeof localStorage !== 'undefined' ? localStorage.getItem(HIDE_KEY) : null)
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      : (require('expo-secure-store') as { getItem: (k: string) => string | null }).getItem(HIDE_KEY);
+    const v = raw ? JSON.parse(raw) as { plan?: string; at?: number } : null;
+    return !!v && v.plan === planId && Date.now() - (v.at ?? 0) < HIDE_DAYS * 86_400_000;
+  } catch { return false; }
+}
+function hide(planId: string) {
+  const value = JSON.stringify({ plan: planId, at: Date.now() });
+  try {
+    if (Platform.OS === 'web') localStorage.setItem(HIDE_KEY, value);
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    else (require('expo-secure-store') as { setItem: (k: string, v: string) => void }).setItem(HIDE_KEY, value);
+  } catch { /* not kept: it comes back next time */ }
+}
+
 export function UpgradeBanner() {
+  const [closed, setClosed] = useState(false);
   const { tier, signedIn } = useSession();
   const sub = useQuery({ queryKey: ['subscription'], enabled: signedIn, retry: false, staleTime: 120_000, queryFn: () => api<{ trial?: TrialState | null }>('/me/subscription') });
   const { gutter } = useRoomy();
@@ -55,16 +78,20 @@ export function UpgradeBanner() {
   const next = nextPlan(tiers.data.tiers, tier);
   if (!next) return null;
   const { plan, gains } = next;
+  if (closed || hiddenFor(plan.planId)) return null;
   return (
     <View style={[styles.page, { paddingHorizontal: gutter }]}>
     <View style={styles.bar}>
       <MaterialIcons name="workspace-premium" size={26} color={colors.brand} />
-      <View style={{ flex: 1, minWidth: 180 }}>
+      <View style={{ flex: 1, minWidth: 100 }}>
         <Text style={styles.title}>{`${tr('Upgrade to')} ${plan.name}${plan.display ? ` · ${plan.display}` : ''}`}</Text>
         {gains.length ? <Text style={styles.detail} numberOfLines={2}>{gains.join(' · ')}</Text> : null}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={`${tr('Upgrade to')} ${plan.name}`} onPress={() => go(`/account/plans?plan=${encodeURIComponent(plan.planId)}`)} style={styles.button}>
         <Text style={styles.buttonText}>{tr('UPGRADE')}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Close')} hitSlop={12} onPress={() => { hide(plan.planId); setClosed(true); }} style={styles.close}>
+        <MaterialIcons name="close" size={20} color={colors.textMuted} />
       </Pressable>
     </View>
     </View>
@@ -77,5 +104,6 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: sizes.m, fontWeight: '700' },
   detail: { color: colors.textMuted, fontSize: sizes.s, marginTop: 2 },
   button: { backgroundColor: colors.brand, borderRadius: radius.pill, paddingHorizontal: spacing.l, paddingVertical: spacing.s },
+  close: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   buttonText: { color: colors.textInverse, fontSize: sizes.s, ...typography.eyebrow },
 });
