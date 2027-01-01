@@ -1,0 +1,266 @@
+[
+  {
+    "file": "logo/logo-dark.svg",
+    "alt": "Immerzap logo: a gradient ring with a lightning bolt, wordmark in white, for dark backgrounds",
+    "section": "brand",
+    "size": "420x100"
+  },
+  {
+    "file": "logo/logo-light.svg",
+    "alt": "Immerzap logo: a gradient ring with a lightning bolt, wordmark in near-black, for light backgrounds",
+    "section": "brand",
+    "size": "420x100"
+  },
+  {
+    "file": "logo/mark.svg",
+    "alt": "Immerzap mark: gradient ring with a lightning bolt",
+    "section": "brand",
+    "size": "100x100"
+  },
+  {
+    "file": "favicon/favicon.svg",
+    "alt": "Immerzap app icon on a midnight tile",
+    "section": "brand",
+    "size": "100x100"
+  },
+  {
+    "file": "icons/predict.svg",
+    "alt": "Target icon for Predict",
+    "section": "feature icons",
+    "size": "512x512"
+  },
+  {
+    "file": "icons/fantasy.svg",
+    "alt": "Star icon for Fantasy",
+    "section": "feature icons",
+    "size": "512x512"
+  },
+  {
+    "file": "icons/play.svg",
+    "alt": "Game controller icon for Play",
+    "section": "feature icons",
+    "size": "512x512"
+  },
+  {
+    "file": "icons/watch.svg",
+    "alt": "Headset icon for Watch together",
+    "section": "feature icons",
+    "size": "512x512"
+  },
+  {
+    "file": "icons/create.svg",
+    "alt": "Pencil icon for Create and earn",
+    "section": "feature icons",
+    "size": "512x512"
+  },
+  {
+    "file": "icons/shop.svg",
+    "alt": "Shopping bag icon for Shop and perks",
+    "section": "feature icons",
+    "size": "512x512"
+  },
+  {
+    "file": "icons/learn.svg",
+    "alt": "Graduation cap icon for Academy",
+    "section": "feature icons",
+    "size": "512x512"
+  },
+  {
+    "file": "icons/safety.svg",
+    "alt": "Shield with tick icon for Safety and trust",
+    "section": "feature icons",
+    "size": "512x512"
+  },
+  {
+    "file": "images/hero-home@1x.png",
+    "alt": "Immerzap home hero: phone screens showing a live prediction, a fantasy team and a watch room beside a VR headset, on a midnight background",
+    "section": "1 Home",
+    "size": "1200x675"
+  },
+  {
+    "file": "images/hero-home.png",
+    "alt": "Immerzap home hero: phone screens showing a live prediction, a fantasy team and a watch room beside a VR headset, on a midnight background",
+    "section": "1 Home",
+    "size": "2400x1350"
+  },
+  {
+    "file": "images/feature-predict@1x.png",
+    "alt": "Phone showing a next-ball prediction question with four options worth Play Points",
+    "section": "2 Predict",
+    "size": "800x500"
+  },
+  {
+    "file": "images/feature-predict.png",
+    "alt": "Phone showing a next-ball prediction question with four options worth Play Points",
+    "section": "2 Predict",
+    "size": "1600x1000"
+  },
+  {
+    "file": "images/feature-fantasy@1x.png",
+    "alt": "Phone showing a fantasy team with a captain, vice-captain and a free AI Coach card",
+    "section": "3 Fantasy",
+    "size": "800x500"
+  },
+  {
+    "file": "images/feature-fantasy.png",
+    "alt": "Phone showing a fantasy team with a captain, vice-captain and a free AI Coach card",
+    "section": "3 Fantasy",
+    "size": "1600x1000"
+  },
+  {
+    "file": "images/feature-play@1x.png",
+    "alt": "Game show question card with three answers and a streak score in Play Points",
+    "section": "4 Play",
+    "size": "800x500"
+  },
+  {
+    "file": "images/feature-play.png",
+    "alt": "Game show question card with three answers and a streak score in Play Points",
+    "section": "4 Play",
+    "size": "1600x1000"
+  },
+  {
+    "file": "images/feature-watch@1x.png",
+    "alt": "A VR headset above rows of stadium seats, with friends' avatars and chat",
+    "section": "5 Watch together",
+    "size": "800x500"
+  },
+  {
+    "file": "images/feature-watch.png",
+    "alt": "A VR headset above rows of stadium seats, with friends' avatars and chat",
+    "section": "5 Watch together",
+    "size": "1600x1000"
+  },
+  {
+    "file": "images/feature-create@1x.png",
+    "alt": "Game builder card with a round editor, a share button and a creator reward in Play Points",
+    "section": "7 Create and earn",
+    "size": "800x500"
+  },
+  {
+    "file": "images/feature-create.png",
+    "alt": "Game builder card with a round editor, a share button and a creator reward in Play Points",
+    "section": "7 Create and earn",
+    "size": "1600x1000"
+  },
+  {
+    "file": "images/feature-shop@1x.png",
+    "alt": "Three generic fan-store items with Play Points prices",
+    "section": "9 Shop and perks",
+    "size": "800x500"
+  },
+  {
+    "file": "images/feature-shop.png",
+    "alt": "Three generic fan-store items with Play Points prices",
+    "section": "9 Shop and perks",
+    "size": "1600x1000"
+  },
+  {
+    "file": "images/brands-advertising@1x.png",
+    "alt": "A generic advert card inside a feed with a reach chart, no real brand shown",
+    "section": "Brands and advertising",
+    "size": "1200x500"
+  },
+  {
+    "file": "images/brands-advertising.png",
+    "alt": "A generic advert card inside a feed with a reach chart, no real brand shown",
+    "section": "Brands and advertising",
+    "size": "2400x1000"
+  },
+  {
+    "file": "images/developers@1x.png",
+    "alt": "A code window with an API request and a JSON response, with a lightning bolt mark",
+    "section": "Developers",
+    "size": "1200x500"
+  },
+  {
+    "file": "images/developers.png",
+    "alt": "A code window with an API request and a JSON response, with a lightning bolt mark",
+    "section": "Developers",
+    "size": "2400x1000"
+  },
+  {
+    "file": "images/share@1x.png",
+    "alt": "Immerzap share image: the logo and \"Predict it. Play it. Watch it together.\" on a midnight gradient",
+    "section": "Social share",
+    "size": "1200x630"
+  },
+  {
+    "file": "images/share.png",
+    "alt": "Immerzap share image: the logo and \"Predict it. Play it. Watch it together.\" on a midnight gradient",
+    "section": "Social share",
+    "size": "2400x1260"
+  },
+  {
+    "file": "screens/predict-question.png",
+    "alt": "App screen: a live next-ball prediction question with four options and Play Points",
+    "section": "App screens",
+    "size": "1170x2532"
+  },
+  {
+    "file": "screens/predict-question@2x.png",
+    "alt": "App screen: a live next-ball prediction question with four options and Play Points",
+    "section": "App screens",
+    "size": "780x1688"
+  },
+  {
+    "file": "screens/fantasy-team.png",
+    "alt": "App screen: a fantasy team with captain, vice-captain and the free AI Coach",
+    "section": "App screens",
+    "size": "1170x2532"
+  },
+  {
+    "file": "screens/fantasy-team@2x.png",
+    "alt": "App screen: a fantasy team with captain, vice-captain and the free AI Coach",
+    "section": "App screens",
+    "size": "780x1688"
+  },
+  {
+    "file": "screens/live-room.png",
+    "alt": "App screen: a live match watch room with friends, chat and a quick pick",
+    "section": "App screens",
+    "size": "1170x2532"
+  },
+  {
+    "file": "screens/live-room@2x.png",
+    "alt": "App screen: a live match watch room with friends, chat and a quick pick",
+    "section": "App screens",
+    "size": "780x1688"
+  },
+  {
+    "file": "favicon/favicon-16.png",
+    "alt": "Immerzap app icon",
+    "section": "brand",
+    "size": "16x16"
+  },
+  {
+    "file": "favicon/favicon-32.png",
+    "alt": "Immerzap app icon",
+    "section": "brand",
+    "size": "32x32"
+  },
+  {
+    "file": "favicon/favicon-48.png",
+    "alt": "Immerzap app icon",
+    "section": "brand",
+    "size": "48x48"
+  },
+  {
+    "file": "favicon/apple-touch-icon.png",
+    "alt": "Immerzap app icon",
+    "section": "brand",
+    "size": "180x180"
+  },
+  {
+    "file": "favicon/icon-192.png",
+    "alt": "Immerzap app icon",
+    "section": "brand",
+    "size": "192x192"
+  },
+  {
+    "file": "favicon/icon-512.png",
+    "alt": "Immerzap app icon",
+    "section": "brand",
+    "size": "512x512"
+  }
+]

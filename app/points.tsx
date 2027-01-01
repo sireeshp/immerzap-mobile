@@ -1,11 +1,12 @@
 /** Play points: your balance, the daily bonus, packs to buy, and what came and went. They have no cash value. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useEffect } from 'react';
 import { useDigitalCheckout } from '@/api/access';
 import { api } from '@/api/http';
-import { Button, go, Heading, Loading, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled } from '@/components/ui';
+import { Button, Field, go, Heading, Loading, Muted, Problem, Screen, SignedIn, useLeaveIfDisabled } from '@/components/ui';
 import { openPayment } from '@/shop/api';
 import { useSession } from '@/state/session';
 import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
@@ -46,6 +47,12 @@ export default function PointsScreen() {
     mutationFn: () => api<{ points: number; streak: number; collectables?: { name?: string; title?: string }[] }>('/points/daily', { method: 'POST' }),
     onSuccess: reload,
   });
+  const [code, setCode] = useState('');
+  const redeem = useMutation({
+    mutationFn: () => api<{ credited?: boolean; repeat?: boolean; points?: number; partner?: string; notice?: string }>('/points/redeem', { body: { code: code.trim() } }),
+    onSuccess: () => { setCode(''); reload(); },
+  });
+  const held = useQuery({ queryKey: ['points-held'], queryFn: () => api<{ pointsOnHold?: number }>('/partner-perks/mine'), enabled: signedIn, retry: false });
   const buy = useMutation({
     mutationFn: async (packId: string) => {
       const res = await api<{ checkoutUrl?: string }>(`/points/packs/${encodeURIComponent(packId)}/purchase`, { body: { hosted: true } });
@@ -94,13 +101,14 @@ export default function PointsScreen() {
     >
       <SignedIn why={tr('Sign in to see your play points.')}>
         {points.isLoading ? <Loading /> : null}
-        <Problem error={points.error ?? daily.error ?? buy.error} />
+        <Problem error={points.error ?? daily.error ?? buy.error ?? redeem.error} />
         {d ? (
           <View style={{ gap: spacing.l }}>
             <View style={s.hero}>
               <Text style={s.eyebrow}>{tr('YOUR PLAY POINTS')}</Text>
               <Text style={s.balance}>{d.points.toLocaleString()}</Text>
               <Muted>{d.notice}</Muted>
+              {held.data?.pointsOnHold ? <Text style={s.small}>{`${held.data.pointsOnHold.toLocaleString()} ${tr('Points on hold')}`}</Text> : null}
               {d.earnCapToday ? (
                 <View style={{ gap: 4 }}>
                   <View style={s.track}><View style={[s.fill, { width: `${Math.min(100, ((d.earnedToday ?? 0) / d.earnCapToday) * 100)}%` }]} /></View>
@@ -114,6 +122,13 @@ export default function PointsScreen() {
               <Muted>{d.daily.available ? `${tr('Claim')} ${d.daily.nextPoints} ${tr('points. Keep the streak going for more.')}` : tr('Claimed. Come back tomorrow to keep your streak.')}</Muted>
               <Button label={d.daily.available ? `${tr('CLAIM')} ${d.daily.nextPoints} ${tr('POINTS')}` : tr('CLAIMED TODAY')} disabled={!d.daily.available} busy={daily.isPending} onPress={() => daily.mutate()} />
               {daily.isSuccess ? <Muted>{`${tr('You got')} ${daily.data.points} ${tr('points.')}${won?.length ? ` ${tr('You earned')}: ${won.join(', ')}.` : ''}`}</Muted> : null}
+            </View>
+
+            <View style={s.panel}>
+              <View style={s.head}><MaterialIcons name="redeem" size={20} color={colors.brand} /><Text style={s.title}>{tr('Redeem a code')}</Text></View>
+              <Field value={code} onChangeText={setCode} placeholder={tr('Enter your code')} autoCapitalize="characters" autoCorrect={false} />
+              <Button label={tr('REDEEM')} busy={redeem.isPending} disabled={!code.trim()} onPress={() => redeem.mutate()} />
+              {redeem.data ? <Muted>{redeem.data.repeat ? tr('You already used this code.') : `${tr('You got')} ${(redeem.data.points ?? 0).toLocaleString()} ${tr('points')}${redeem.data.partner ? ` ${tr('from')} ${redeem.data.partner}` : ''}.`}{redeem.data.notice ? ` ${redeem.data.notice}` : ''}</Muted> : null}
             </View>
 
             <Heading>{tr('What points do')}</Heading>

@@ -15,7 +15,7 @@ interface Offer {
   offerId: string; brand: string; title: string; description?: string; discountText?: string; costPoints: number; terms?: string; endsAt?: string | null;
   unlocked: boolean; available: boolean; reason?: string | null; category?: string;
 }
-interface Unlocked { offerId: string; brand: string; title: string; discountText?: string; code?: string; link?: string; terms?: string }
+interface Unlocked { offerId: string; brand: string; title: string; discountText?: string; code?: string; link?: string; terms?: string; codeExpiresAt?: string | null; pointsOnHold?: number; shieldsOnHold?: number; itemOnHold?: { label?: string } | null; holdNote?: string; compliance?: { promoter?: string } }
 
 /** Where a perk that is not bought here is used. */
 const ROUTE_PERKS: Record<string, { to: string; label: string }> = {
@@ -33,7 +33,10 @@ function Got({ u }: { u: Unlocked }) {
     <Card title={`${u.brand} · ${u.title}`} detail={u.discountText}>
       {u.code ? <CopyCode code={u.code} /> : null}
       {u.link ? <Button label={tr('OPEN OFFER')} onPress={() => { WebBrowser.openBrowserAsync(u.link!.startsWith('/') ? `${apiBase()}${u.link}` : u.link!).catch(() => undefined); }} /> : null}
+      {u.code && u.codeExpiresAt ? <Muted>{`${tr('Code valid until')} ${new Date(u.codeExpiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`}</Muted> : null}
+      {(u.pointsOnHold || u.shieldsOnHold || u.itemOnHold) ? <Muted>{`${[u.pointsOnHold ? `${u.pointsOnHold.toLocaleString()} ${tr('Points')}` : '', u.shieldsOnHold ? `${u.shieldsOnHold} ${tr('shields')}` : '', u.itemOnHold?.label ?? ''].filter(Boolean).join(' + ')} ${tr('on hold')}${u.holdNote ? `. ${u.holdNote}` : ''}`}</Muted> : null}
       {u.terms ? <Muted>{u.terms}</Muted> : null}
+      {u.compliance?.promoter ? <Muted>{u.compliance.promoter}</Muted> : null}
     </Card>
   );
 }
@@ -41,8 +44,8 @@ function Got({ u }: { u: Unlocked }) {
 function Screen2() {
   const client = useQueryClient();
   const perks = useQuery({ queryKey: ['perks'], queryFn: () => api<{ pointsBalance: number; items: Perk[] }>('/perks'), retry: false });
-  const partner = useQuery({ queryKey: ['partner-perks'], queryFn: () => api<{ enabled?: boolean; pointsBalance?: number; label?: string; disclosure?: string; notice?: string; items: Offer[] }>('/partner-perks'), retry: false });
-  const mine = useQuery({ queryKey: ['partner-perks', 'mine'], queryFn: () => api<{ items: Unlocked[] }>('/partner-perks/mine'), retry: false });
+  const partner = useQuery({ queryKey: ['partner-perks'], queryFn: () => api<{ enabled?: boolean; pointsBalance?: number; label?: string; disclosure?: string; notice?: string; compliance?: { promoter?: string }; items: Offer[] }>('/partner-perks'), retry: false });
+  const mine = useQuery({ queryKey: ['partner-perks', 'mine'], queryFn: () => api<{ pointsOnHold?: number; items: Unlocked[] }>('/partner-perks/mine'), retry: false });
   const [got, setGot] = useState<Unlocked>();
   const after = () => { client.invalidateQueries({ queryKey: ['perks'] }); client.invalidateQueries({ queryKey: ['partner-perks'] }); client.invalidateQueries({ queryKey: ['points'] }); };
   const redeem = useMutation({ mutationFn: (id: string) => api(`/perks/${encodeURIComponent(id)}/redeem`, { body: { idempotencyKey: `${id}-${Date.now()}` } }), onSuccess: after });
@@ -57,6 +60,7 @@ function Screen2() {
         <Text style={{ color: colors.textDim, fontSize: sizes.xs, fontWeight: '800', letterSpacing: 1 }}>{tr('YOUR POINTS').toUpperCase()}</Text>
         <Text style={{ color: colors.text, fontSize: sizes.xl, fontWeight: '800' }}>{balance != null ? balance.toLocaleString() : '…'}</Text>
         <Muted>{tr('Play Points have no cash value. Earn them by playing; spend them here.')}</Muted>
+        {mine.data?.pointsOnHold ? <Muted>{`${mine.data.pointsOnHold.toLocaleString()} ${tr('Points on hold')}`}</Muted> : null}
       </View>
       <Button secondary label={tr('EARN MORE POINTS')} onPress={() => go('/points')} />
       <Problem error={perks.error ?? redeem.error ?? unlock.error} />
@@ -83,6 +87,7 @@ function Screen2() {
 
       <Heading>{partner.data?.label ?? tr('Partner offers')}</Heading>
       <Muted>{partner.data?.disclosure ?? tr('Points unlock a partner promotion. You pay the merchant. No cash value.')}</Muted>
+      {partner.data?.compliance?.promoter ? <Muted>{partner.data.compliance.promoter}</Muted> : null}
       {partner.isLoading ? <Loading /> : null}
       {partner.data && !offers.length ? <Empty>{tr('No partner offers in your country right now. New ones are added often.')}</Empty> : null}
       {offers.map(o => (

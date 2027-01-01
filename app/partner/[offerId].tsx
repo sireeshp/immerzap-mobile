@@ -15,16 +15,16 @@ import { colors, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
 
 interface Offer {
-  offerId: string; brand: string; title: string; description?: string; category?: string; imageUrl?: string; discountText?: string; costPoints: number;
+  offerId: string; brand: string; title: string; description?: string; category?: string; imageUrl?: string; discountText?: string; costPoints: number; costItem?: { itemId?: string; label?: string } | string | null;
   terms?: string; endsAt?: string | null; stockLeft?: number | null; unlocked: boolean; available: boolean; reason?: string | null;
-  compliance?: { disclosure?: string; affiliateDisclosure?: string };
+  compliance?: { disclosure?: string; affiliateDisclosure?: string; promoter?: string };
   /** What the person really gets: a code, a deal, or only a link to the store (no discount promised). */
   benefit?: { type?: 'code' | 'deal' | 'link'; headline?: string; detail?: string }; blurb?: string; howItWorks?: string[]; cta?: string;
   pointsBalance?: number; canAfford?: boolean; pointsShort?: number; needsPoints?: boolean; earnMore?: { text?: string; route?: string; label?: string } | null;
-  mine?: { code?: string; openUrl?: string; link?: string } | null; similar?: Offer[];
+  mine?: { code?: string; openUrl?: string; link?: string; codeExpiresAt?: string | null; pointsOnHold?: number; shieldsOnHold?: number; itemOnHold?: { itemId?: string; label?: string } | null; holdNote?: string } | null; similar?: Offer[];
 }
 interface Offers { pointsBalance?: number; disclosure?: string; notice?: string; items: Offer[] }
-interface Got { code?: string; link?: string; pointsBalance?: number; terms?: string }
+interface Got { code?: string; link?: string; pointsBalance?: number; terms?: string; codeExpiresAt?: string | null; pointsOnHold?: number; shieldsOnHold?: number; itemOnHold?: { itemId?: string; label?: string } | null; holdNote?: string; compliance?: { promoter?: string } }
 export const absolute = (link: string) => (link.startsWith('/') ? `${apiBase()}${link}` : link);
 const ICON: Record<string, keyof typeof MaterialIcons.glyphMap> = { travel: 'flight', food: 'restaurant', shopping: 'shopping-bag', tickets: 'confirmation-number', fashion: 'checkroom', tech: 'devices' };
 
@@ -33,6 +33,7 @@ function Body() {
   const client = useQueryClient();
   const [got, setGot] = useState<Got | null>(null);
   const [copied, setCopied] = useState(false);
+  const [sure, setSure] = useState(false);
   const list = useQuery({ queryKey: ['partner-perks', 'one', offerId], enabled: !!offerId, queryFn: () => api<Offer>(`/partner-perks/${encodeURIComponent(offerId!)}`), retry: false });
   const mine = useQuery({ queryKey: ['partner-perks', 'mine'], queryFn: () => api<{ items: (Got & { offerId: string })[] }>('/partner-perks/mine'), retry: false });
   const unlock = useMutation({
@@ -42,8 +43,9 @@ function Body() {
   if (list.isLoading) return <Loading />;
   const o = list.data;
   if (!o) return <><Problem error={list.error} /><Muted>{tr('This offer is not available in your country right now.')}</Muted></>;
-  const held = got ?? (o.mine ? { code: o.mine.code, link: o.mine.openUrl ?? o.mine.link } : null) ?? mine.data?.items.find(i => i.offerId === offerId) ?? null;
+  const held = got ?? (o.mine ? { code: o.mine.code, link: o.mine.openUrl ?? o.mine.link, codeExpiresAt: o.mine.codeExpiresAt, pointsOnHold: o.mine.pointsOnHold, itemOnHold: (o.mine as Got).itemOnHold, holdNote: o.mine.holdNote } : null) ?? mine.data?.items.find(i => i.offerId === offerId) ?? null;
   const balance = got?.pointsBalance ?? o.pointsBalance;
+  const itemLabel = typeof o.costItem === 'string' ? o.costItem : o.costItem?.label;
   const short = !held && (o.canAfford === false || (balance != null && o.costPoints > balance));
   const open = (l: string) => { WebBrowser.openBrowserAsync(absolute(l)).catch(() => undefined); };
   return (
@@ -73,11 +75,14 @@ function Body() {
         <View style={styles.box}>
           <Text style={styles.statNum}>{tr('Unlocked')}</Text>
           {held.code ? <Button secondary label={copied ? `\u2713 ${tr('COPIED')}` : `${tr('COPY CODE')} ${held.code}`} onPress={async () => { await Clipboard.setStringAsync(held.code!); setCopied(true); setTimeout(() => setCopied(false), 2000); }} /> : null}
+          {held.code && held.codeExpiresAt ? <Muted>{`${tr('Code valid until')} ${new Date(held.codeExpiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`}</Muted> : null}
+          {(held.pointsOnHold || held.shieldsOnHold || held.itemOnHold) ? <Muted>{`${[held.pointsOnHold ? `${held.pointsOnHold.toLocaleString()} ${tr('Points')}` : '', held.shieldsOnHold ? `${held.shieldsOnHold} ${tr('shields')}` : '', held.itemOnHold?.label ?? ''].filter(Boolean).join(' + ')} ${tr('on hold')}${held.holdNote ? `. ${held.holdNote}` : ''}`}</Muted> : null}
           {held.link ? <Button label={tr('OPEN OFFER')} onPress={() => open(held.link!)} /> : null}
         </View>
       ) : (
         <>
-          <Button label={o.cta ? (o.costPoints ? `${o.cta} · ${o.costPoints.toLocaleString()} ${tr('pts')}` : o.cta) : o.costPoints ? `${tr('UNLOCK')} · ${o.costPoints.toLocaleString()} ${tr('pts')}` : tr('UNLOCK')} busy={unlock.isPending} disabled={!o.available || short} onPress={() => unlock.mutate()} />
+          {itemLabel && sure ? <Muted>{`${tr('This uses your')} ${itemLabel}. ${tr('Tap again to confirm.')}`}</Muted> : null}
+          <Button label={o.cta ? (o.costPoints ? `${o.cta} · ${o.costPoints.toLocaleString()} ${tr('pts')}` : o.cta) : o.costPoints ? `${tr('UNLOCK')} · ${o.costPoints.toLocaleString()} ${tr('pts')}` : tr('UNLOCK')} busy={unlock.isPending} disabled={!o.available || short} onPress={() => { if (itemLabel && !sure) { setSure(true); return; } unlock.mutate(); }} />
           {!o.available && o.reason ? <Muted>{o.reason}</Muted> : null}
           {short ? <Muted>{`${tr('You need more Play Points for this one.')}${o.pointsShort ? ` ${o.pointsShort.toLocaleString()} ${tr('more to go.')}` : ''}`}</Muted> : null}
           {short && o.earnMore?.route ? <Button secondary label={o.earnMore.label ?? tr('EARN POINTS')} onPress={() => go(o.earnMore!.route!)} /> : null}
@@ -87,6 +92,7 @@ function Body() {
       {o.terms ? <Muted>{o.terms}</Muted> : null}
       <Muted>{o.compliance?.disclosure ?? tr('Points unlock a partner promotion. You pay the merchant. No cash value.')}</Muted>
       {o.compliance?.affiliateDisclosure ? <Muted>{o.compliance.affiliateDisclosure}</Muted> : null}
+      {got?.compliance?.promoter ?? o.compliance?.promoter ? <Muted>{(got?.compliance?.promoter ?? o.compliance?.promoter)!}</Muted> : null}
       {o.similar?.length ? <View style={{ gap: spacing.s }}><Text style={styles.statNum2}>{tr('Similar perks')}</Text>{o.similar.slice(0, 4).map(x => <Button key={x.offerId} secondary label={`${x.brand} · ${x.title}`} onPress={() => go(`/partner/${encodeURIComponent(x.offerId)}`)} />)}</View> : null}
     </View>
   );
